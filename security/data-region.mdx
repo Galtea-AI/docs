@@ -44,15 +44,15 @@ The region does not cover the calls that Galtea sends to your own endpoint, and 
 A metric runs on one judge model. In an EU-only organization, that judge needs an EU deployment that answers. Galtea reads this from its LLM gateway and refreshes it on a schedule.
 
 - The judge picker offers only judge models that have an EU deployment. A judge that Galtea has not checked yet is not offered.
-- A metric whose judge has no EU deployment shows as **Unavailable** in the dashboard, with the reason. The API returns the reason as `unavailableReason` on the metric, and the field is `null` for a metric that can run. An endpoint that does not read your data region, such as the metrics of a specification, leaves the field out.
+- A metric whose judge has no EU deployment shows as **Disabled** in the dashboard, with the reason. The API returns the reason as `unavailableReason` on the metric, and the field is `null` for a metric that can run. On `/v2`, its `availability` is `DISABLED` with the cause `NOT_IN_DATA_REGION` and the reason in `availability.reason`. An endpoint that does not read your data region, such as the metrics of a specification, leaves the field out.
 - An evaluation of such a metric is skipped with the same reason. It is not run elsewhere.
 - A metric keeps its judge. For a metric of your organization, create a revision with another judge: the metric page has a **New Revision** button for this. Galtea manages its own metrics, so you cannot revise one. Create a metric of your own with another judge instead: the metric page has a **Use as Template** button for this. Then run the evaluation again with the new revision or metric.
 
 A metric whose judge Galtea has not checked yet keeps running until the check says the judge has no EU deployment.
 
-A judge has one name in every organization. Its EU deployment can retire on another date than its other deployments, so Galtea warns an EU-only organization with the date of the EU deployment. Each evaluation records the region it ran in, as `dataRegion` in the API.
+A judge has one name in every organization. Its EU deployment can retire on another date than its other deployments, so Galtea warns an EU-only organization with the date of the EU deployment, and the revision list shows the metric as **Disabling Soon** with that date. The metric library shows the date in its **Disabled at** column once you show that column. Other screens do not show it yet. Each evaluation records the region it ran in, as `dataRegion` in the API.
 
-A decision metric runs on a decision model, and the same rules apply to it. A decision model has an EU deployment when the model itself or its EU copy answers in the EU. The decision model picker offers only those, and the metric shows as **Unavailable** with the name of the decision model in the reason.
+A decision metric runs on a decision model, and the same rules apply to it. A decision model has an EU deployment when the model itself or its EU copy answers in the EU. The decision model picker offers only those, and the metric shows as **Disabled** with the name of the decision model in the reason.
 
 ## What a switch means
 
