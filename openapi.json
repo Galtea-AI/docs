@@ -478,7 +478,13 @@
         "properties": {
           "id": {
             "type": "string",
-            "example": "metric_123"
+            "example": "revision_123",
+            "description": "The revision id."
+          },
+          "metricId": {
+            "type": "string",
+            "example": "metric_123",
+            "description": "The metric the revision belongs to, as annotations take it."
           },
           "name": {
             "type": "string",
@@ -528,6 +534,7 @@
         },
         "required": [
           "id",
+          "metricId",
           "name",
           "isCompatible",
           "relevance"
@@ -8657,6 +8664,33 @@
             "format": "date-time",
             "readOnly": true,
             "description": "When this revision was excluded from analytics. Null when its results still count. The other revisions of the metric are unaffected."
+          },
+          "agreement": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "example": 87.5,
+            "description": "How close the judge's scores are to the human annotations, in percent: 100 minus the average distance between the two scores, where \"Partially correct\" is 0.5. Higher is better. Null below `minAnnotationsForAgreement` annotated evaluations, and for a Human Evaluation metric, which has no judge."
+          },
+          "annotationCount": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 24,
+            "description": "Evaluations of this revision that carry both the judge's score and a human annotation, on the products the caller reads. An annotation counts for every revision of its metric that judged the same case."
+          },
+          "evaluationCount": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 310,
+            "description": "Successful evaluations of this revision, annotated or not, on the products the caller reads."
+          },
+          "minAnnotationsForAgreement": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 10,
+            "description": "The fewest annotated evaluations that show an `agreement`."
           }
         },
         "required": [
@@ -8667,7 +8701,11 @@
           "evaluationParams",
           "disabledAt",
           "optimizationStatus",
-          "excludedFromAnalyticsAt"
+          "excludedFromAnalyticsAt",
+          "agreement",
+          "annotationCount",
+          "evaluationCount",
+          "minAnnotationsForAgreement"
         ]
       },
       "MetricV2": {
@@ -8745,7 +8783,7 @@
               {
                 "nullable": true,
                 "readOnly": true,
-                "description": "The label, judge settings and dates of the active revision, so a list shows them without reading each revision. Null when no revision is active."
+                "description": "The label, judge settings, dates and judge figures of the active revision, so a list shows them without reading each revision. Null when no revision is active."
               }
             ]
           },
@@ -9621,6 +9659,13 @@
             "readOnly": true,
             "description": "User who excluded this revision from analytics. A repeated exclusion keeps the first user."
           },
+          "unavailableReason": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true,
+            "description": "Why the caller's organization cannot run this revision, or null when it can. Set only for an organization whose data region is EU and a revision whose judge, or, for a decision metric, whose decision model, has no healthy EU deployment.",
+            "example": null
+          },
           "activatedAt": {
             "type": "string",
             "nullable": true,
@@ -9666,6 +9711,7 @@
           "userGroupIds",
           "excludedFromAnalyticsAt",
           "excludedByUserId",
+          "unavailableReason",
           "activatedAt",
           "activatedByUserId",
           "createdAt"
@@ -10150,6 +10196,13 @@
             "readOnly": true,
             "description": "User who excluded this revision from analytics. A repeated exclusion keeps the first user."
           },
+          "unavailableReason": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true,
+            "description": "Why the caller's organization cannot run this revision, or null when it can. Set only for an organization whose data region is EU and a revision whose judge, or, for a decision metric, whose decision model, has no healthy EU deployment.",
+            "example": null
+          },
           "activatedAt": {
             "type": "string",
             "nullable": true,
@@ -10216,6 +10269,7 @@
           "userGroupIds",
           "excludedFromAnalyticsAt",
           "excludedByUserId",
+          "unavailableReason",
           "activatedAt",
           "activatedByUserId",
           "createdAt",
@@ -10561,6 +10615,140 @@
         "required": [
           "productId",
           "count"
+        ]
+      },
+      "RevisionComparisonJudgment": {
+        "type": "object",
+        "properties": {
+          "evaluationId": {
+            "type": "string",
+            "description": "The revision's latest judgment of the case."
+          },
+          "score": {
+            "type": "number",
+            "example": 0.5,
+            "description": "The judge's score, 0 to 1."
+          },
+          "judgeInputTokens": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Tokens the judge received. Null when it reported no usage, or without `evaluation.readInference` on the product."
+          },
+          "judgeOutputTokens": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Tokens the judge produced, reasoning included. Null as `judgeInputTokens`."
+          },
+          "judgeReasoningTokens": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Reasoning tokens, counted inside `judgeOutputTokens`. Null as `judgeInputTokens`."
+          }
+        },
+        "required": [
+          "evaluationId",
+          "score",
+          "judgeInputTokens",
+          "judgeOutputTokens",
+          "judgeReasoningTokens"
+        ]
+      },
+      "RevisionComparisonRow": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string",
+            "description": "The product of the case's session."
+          },
+          "inferenceResultId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The turn of a turn-level case. Null for a session-level case."
+          },
+          "humanScore": {
+            "type": "number",
+            "example": 1,
+            "description": "The case's human annotation, 0 to 1."
+          },
+          "from": {
+            "$ref": "#/components/schemas/RevisionComparisonJudgment"
+          },
+          "to": {
+            "$ref": "#/components/schemas/RevisionComparisonJudgment"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "worse",
+              "better",
+              "same"
+            ],
+            "description": "`better` when the `with` judge is closer to the human score than the path revision's judge, `worse` when further, `same` when both agreements show as the same percent, at one decimal."
+          }
+        },
+        "required": [
+          "sessionId",
+          "productId",
+          "inferenceResultId",
+          "humanScore",
+          "from",
+          "to",
+          "change"
+        ]
+      },
+      "RevisionComparisonSummary": {
+        "type": "object",
+        "properties": {
+          "paired": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Annotated cases that both revisions judged, on the products the caller reads. Each revision counts its latest live judgment of a case."
+          },
+          "better": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "worse": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "same": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "paired",
+          "better",
+          "worse",
+          "same"
+        ]
+      },
+      "RevisionComparison": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevisionComparisonRow"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RevisionComparisonSummary"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Cases that match `changes`, across every page."
+          }
+        },
+        "required": [
+          "rows",
+          "summary",
+          "total"
         ]
       },
       "RevisionAnnotatedCaseCount": {
@@ -14374,12 +14562,12 @@
                     "error"
                   ]
                 },
-                "description": "One entry per failed session, naming why it failed"
+                "description": "One entry per failed session. A metric replay lists one per refused or skipped case instead, so a session can appear more than once. Each entry names its session and why it failed"
               },
               "message": {
                 "type": "string",
                 "example": "28 sessions evaluated, 56 evaluations created. 2 skipped: 2 whose specification the run being repeated did not score.",
-                "description": "Human-readable outcome. A skipped session counts toward neither total, so this is the only place its cause is named."
+                "description": "Human-readable outcome. When sessions are scored, a skipped session counts toward neither total, so this is the only place its cause is named. A metric replay counts a session whose cases were all skipped or refused as failed, and names each cause in failures."
               }
             },
             "required": [
@@ -32054,10 +32242,10 @@
               "items": {
                 "type": "string"
               },
-              "description": "Sort instructions (field and direction pairs). Sorting by `confidence` puts evaluations with no confidence last in both directions. Sorting by `humanScore`, `humanEvaluatorId` or `humanEvaluatorFinishedAt` orders by the value each evaluation reports: the case annotation on an AI-judged metric, the evaluation itself on a HUMAN_EVALUATION one. Evaluations with no such value come last ascending and first descending, and ties go by id. A caller gets 400 for a sort on a field it sees as null on any product the list reaches (`evaluation.readInference`)."
+              "description": "Sort instructions (field and direction pairs). Sorting by `confidence` puts evaluations with no confidence last in both directions. Sorting by `agreement` orders by the agreement of the judge score with the reported human score, and puts evaluations with no agreement (no judge score or no human score) last in both directions. Sorting by `humanScore`, `humanEvaluatorId` or `humanEvaluatorFinishedAt` orders by the value each evaluation reports: the case annotation on an AI-judged metric, the evaluation itself on a HUMAN_EVALUATION one. Evaluations with no such value come last ascending and first descending, and ties go by id. A caller gets 400 for a sort on a field it sees as null on any product the list reaches (`evaluation.readInference`)."
             },
             "required": false,
-            "description": "Sort instructions (field and direction pairs). Sorting by `confidence` puts evaluations with no confidence last in both directions. Sorting by `humanScore`, `humanEvaluatorId` or `humanEvaluatorFinishedAt` orders by the value each evaluation reports: the case annotation on an AI-judged metric, the evaluation itself on a HUMAN_EVALUATION one. Evaluations with no such value come last ascending and first descending, and ties go by id. A caller gets 400 for a sort on a field it sees as null on any product the list reaches (`evaluation.readInference`).",
+            "description": "Sort instructions (field and direction pairs). Sorting by `confidence` puts evaluations with no confidence last in both directions. Sorting by `agreement` orders by the agreement of the judge score with the reported human score, and puts evaluations with no agreement (no judge score or no human score) last in both directions. Sorting by `humanScore`, `humanEvaluatorId` or `humanEvaluatorFinishedAt` orders by the value each evaluation reports: the case annotation on an AI-judged metric, the evaluation itself on a HUMAN_EVALUATION one. Evaluations with no such value come last ascending and first descending, and ties go by id. A caller gets 400 for a sort on a field it sees as null on any product the list reaches (`evaluation.readInference`).",
             "style": "form",
             "explode": true,
             "name": "sort",
@@ -32238,6 +32426,46 @@
             "required": false,
             "description": "Keep evaluations whose human review score is less than or equal to this value (0 to 1). An evaluation with no human score never matches. A value outside 0 to 1 returns 400.",
             "name": "humanScoreLte",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "number",
+              "description": "Keep evaluations whose agreement with the human review is greater than this value (0 to 1). Agreement is 1 minus the distance between the judge score and the human score, so 1 means the same score. An evaluation with no judge score or no human score never matches. A value outside 0 to 1 returns 400."
+            },
+            "required": false,
+            "description": "Keep evaluations whose agreement with the human review is greater than this value (0 to 1). Agreement is 1 minus the distance between the judge score and the human score, so 1 means the same score. An evaluation with no judge score or no human score never matches. A value outside 0 to 1 returns 400.",
+            "name": "agreementGt",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "number",
+              "description": "Keep evaluations whose agreement with the human review is greater than or equal to this value (0 to 1). Agreement is 1 minus the distance between the judge score and the human score, so 1 means the same score. An evaluation with no judge score or no human score never matches. A value outside 0 to 1 returns 400."
+            },
+            "required": false,
+            "description": "Keep evaluations whose agreement with the human review is greater than or equal to this value (0 to 1). Agreement is 1 minus the distance between the judge score and the human score, so 1 means the same score. An evaluation with no judge score or no human score never matches. A value outside 0 to 1 returns 400.",
+            "name": "agreementGte",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "number",
+              "description": "Keep evaluations whose agreement with the human review is less than this value (0 to 1). Agreement is 1 minus the distance between the judge score and the human score, so 1 means the same score. An evaluation with no judge score or no human score never matches. A value outside 0 to 1 returns 400."
+            },
+            "required": false,
+            "description": "Keep evaluations whose agreement with the human review is less than this value (0 to 1). Agreement is 1 minus the distance between the judge score and the human score, so 1 means the same score. An evaluation with no judge score or no human score never matches. A value outside 0 to 1 returns 400.",
+            "name": "agreementLt",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "number",
+              "description": "Keep evaluations whose agreement with the human review is less than or equal to this value (0 to 1). Agreement is 1 minus the distance between the judge score and the human score, so 1 means the same score. An evaluation with no judge score or no human score never matches. A value outside 0 to 1 returns 400."
+            },
+            "required": false,
+            "description": "Keep evaluations whose agreement with the human review is less than or equal to this value (0 to 1). Agreement is 1 minus the distance between the judge score and the human score, so 1 means the same score. An evaluation with no judge score or no human score never matches. A value outside 0 to 1 returns 400.",
+            "name": "agreementLte",
             "in": "query"
           },
           {
@@ -36596,7 +36824,7 @@
           "annotations"
         ],
         "summary": "Create annotation",
-        "description": "Score a session, or one turn of it, on a metric. The caller becomes the annotator. The metricId is a metric id, never a revision id. A Human Evaluation metric is scored on its evaluation instead and answers 400. An annotation belongs to a case (a session, or one turn of it) and a metric, not to an evaluation: every revision of the metric shows it. See [Evaluations](https://docs.galtea.ai/concepts/product/version/session/evaluation).",
+        "description": "Score a session, or one turn of it, on a metric. The caller becomes the annotator. The metricId is a metric id, never a revision id. A Human Evaluation metric is scored on its evaluation instead and answers 400. A seed session, a test case's predefined conversation, is never annotated and answers 400. An annotation belongs to a case (a session, or one turn of it) and a metric, not to an evaluation: every revision of the metric shows it. See [Evaluations](https://docs.galtea.ai/concepts/product/version/session/evaluation).",
         "security": [
           {
             "bearerAuth": []
@@ -36660,7 +36888,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body, a score outside 0 to 1, a turn that is not a turn of the session, or a Human Evaluation metric",
+            "description": "Invalid request body, a score outside 0 to 1, a turn that is not a turn of the session, a Human Evaluation metric, or a seed session",
             "content": {
               "application/json": {
                 "schema": {
@@ -36790,7 +37018,7 @@
           "annotations"
         ],
         "summary": "Update annotation",
-        "description": "Correct the score and reason of an annotation, for every revision of its metric. The caller becomes the annotator. The id is an annotation id. See [Evaluations](https://docs.galtea.ai/concepts/product/version/session/evaluation).",
+        "description": "Correct the score and reason of an annotation, for every revision of its metric. The caller becomes the annotator. An annotation of a seed session answers 400. The id is an annotation id. See [Evaluations](https://docs.galtea.ai/concepts/product/version/session/evaluation).",
         "security": [
           {
             "bearerAuth": []
@@ -36874,7 +37102,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body, or a score outside 0 to 1",
+            "description": "Invalid request body, a score outside 0 to 1, or a seed session",
             "content": {
               "application/json": {
                 "schema": {
@@ -38240,7 +38468,7 @@
           "metrics-v2"
         ],
         "summary": "List metrics",
-        "description": "List metrics, each once, with the id of its active revision and no revision inline. The list holds the metrics of the caller's organization and the Galtea metrics. An admin names another organization with `organizationId`. A caller limited to the products its user groups grant also sees only the metrics those products use, and the Galtea metrics. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "List metrics, each once, with the id of its active revision and no revision inline. The list holds the metrics of the caller's organization and the Galtea metrics. An admin names another organization with `organizationId`. A caller limited to the products its user groups grant also sees only the metrics those products use, and the Galtea metrics. The active revision carries its agreement with human annotations and its annotation and evaluation counts, over the evaluations of the products the caller reads. A Galtea metric counts only the caller's organization, or the one an admin names. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -38427,10 +38655,10 @@
               "items": {
                 "type": "string"
               },
-              "description": "Sort instructions (field and direction pairs). The fields are `name` and `createdAt`."
+              "description": "Sort instructions (field and direction pairs). The fields are `name`, `createdAt`, and the active revision's `agreement` and `annotationCount`. Sorted by `agreement`, a metric with no agreement comes last in both directions. Sorted by `agreement` or `annotationCount`, a metric with no active revision comes last in both directions."
             },
             "required": false,
-            "description": "Sort instructions (field and direction pairs). The fields are `name` and `createdAt`.",
+            "description": "Sort instructions (field and direction pairs). The fields are `name`, `createdAt`, and the active revision's `agreement` and `annotationCount`. Sorted by `agreement`, a metric with no agreement comes last in both directions. Sorted by `agreement` or `annotationCount`, a metric with no active revision comes last in both directions.",
             "style": "form",
             "explode": true,
             "name": "sort",
@@ -39781,6 +40009,156 @@
           },
           "404": {
             "description": "Revision or product not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/revisions/{id}/comparison": {
+      "get": {
+        "operationId": "compareRevisions",
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Compare the judges of two revisions on the same annotated cases",
+        "description": "For each annotated case that both revisions judged, the human score, each revision's latest judgment and whether the `with` revision's judge got closer to the human score (`better`), further (`worse`) or stayed as close (`same`). Ordered worse first, then better, then same, the largest change first. The summary counts every change, whatever `changes` lists. Both ids are revision ids of the same metric; a metric id answers 404. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "compare",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+              "example": "revision_123"
+            },
+            "required": true,
+            "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The revision to compare with, of the same metric. Better and Worse say how its judge moved against the judge of the revision in the path. A metric ID answers 404.",
+              "example": "revision_456"
+            },
+            "required": true,
+            "description": "The revision to compare with, of the same metric. Better and Worse say how its judge moved against the judge of the revision in the path. A metric ID answers 404.",
+            "name": "with",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "worse",
+                  "better",
+                  "same"
+                ]
+              },
+              "description": "List only the cases of these changes. Empty lists every change."
+            },
+            "required": false,
+            "description": "List only the cases of these changes. Empty lists every change.",
+            "style": "form",
+            "explode": true,
+            "name": "changes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 20,
+              "description": "Maximum number of results"
+            },
+            "required": false,
+            "description": "Maximum number of results",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Number of results to skip"
+            },
+            "required": false,
+            "description": "Number of results to skip",
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The compared cases",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "description": "Pagination range as `rows <offset>-<upperBound>/<total>`."
+                },
+                "required": true,
+                "description": "Pagination range as `rows <offset>-<upperBound>/<total>`."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionComparison"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter, a missing `with`, `with` equal to the path revision, revisions of different metrics, or a Human Evaluation metric, which has no judge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A revision's metric is outside the products the caller's user groups grant, or no user group of the caller lists metric.read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Revision not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -42314,7 +42692,7 @@
           "runs"
         ],
         "summary": "Run a run again",
-        "description": "Repeats a run and answers with the new one, which names the run it came from. The kind of the source decides the form: a run the platform launched drives the agent again and scores the new sessions, while a run that scored sessions which already existed scores them again and creates none. A run the client performed carries no kind to read, so its own evaluations name the sessions and metrics to score again; no new session is created, because only that client can produce one. A repetition that scores sessions answers with a \"report\" of what it scored, skipped and failed; one that drives the agent again reports null there, because that work is queued.",
+        "description": "Repeats a run and answers with the new one, which names the run it came from. The kind of the source decides the form: a run the platform launched drives the agent again and scores the new sessions, while a run that replayed a metric repeats each of its cases, a turn by its id and a session as a whole, and is refused with a 400 above 1000 cases. Any other run that scored sessions which already existed scores them again and creates none. A run the client performed carries no kind to read, so its own evaluations name the sessions and metrics to score again; no new session is created, because only that client can produce one. A repetition that scores sessions answers with a \"report\" of what it scored, skipped and failed; one that drives the agent again reports null there, because that work is queued.",
         "security": [
           {
             "bearerAuth": []

@@ -4,6 +4,54 @@ description: "The updates for Galtea"
 icon: "newspaper"
 ---
 
+<Update label="5.24.0" description="2026-11-30">
+
+## Mail Failures in the Self-Check Say Why
+
+When the API cannot reach your SMTP relay, the self-check row now names the kind of failure: `connect failed`, `timed out`, `tls failed`, `auth rejected` or `failed`, followed by the driver's message. An Admin also sees the relay `host:port`, and the installer Verify output shows the reason without it. The configured SMTP user and password are removed from the text, in clear text and in their base64 forms, and the probe gives up after 8 seconds instead of reporting that the relay did not answer in time.
+
+## Sort a Metric's Evaluations by Agreement
+
+On a metric's **Evaluations** tab, click the **Agreement** header to sort every evaluation that the filters match, lowest agreement first. The evaluations where the judge and the person disagree most come first, ready to fix in the judge prompt. Evaluations with no human score come last. `GET /evaluations` takes `sort=agreement` too.
+
+## Compare Metric Revisions in a Table
+
+The Revision History tab of a metric now lists every revision in a table, with its status, its agreement with your annotations and the revision it came from. Sort and filter the revisions, add the created date, activation date and average judge tokens from the Columns menu, and open any revision from its row menu. The Graph view still shows how the revisions descend from each other.
+
+## Annotate a Session or a Turn From Its Page
+
+The session page lists the AI-judged metrics that evaluate it or that you annotated, with their human scores. The turn view has an **Annotations** tab that works the same way. **Add annotation** scores the case on any other metric, picked from a table you can search. A metric that can no longer score the case keeps its score, read-only. You can annotate a case from either without opening an evaluation, even one no revision has scored. Before you save, the dialog names the case and the metric, and says every revision shows the score. Annotating from an evaluation opens the same annotation to edit.
+
+## See Which Judges Disagree Most With Humans
+
+The Metric library now shows, for each metric's active revision, its agreement with human annotations, the number of annotations, and the number of evaluations, and opens on the worst agreement first. **Sort by** also orders it by the best agreement, the fewest annotations or the name. `GET /v2/metrics` returns the same figures on each active revision and sorts by `agreement` and `annotationCount`.
+
+## A Session Too Large to Evaluate Is Skipped at Once, With the Reason
+
+An evaluation whose session is too large to send to the evaluator now ends **Skipped** right away, with a message that gives the size and the limit. It used to stay **Pending** for 24 hours and then fail with a message that only said no result arrived. A retry sends the same session, so these evaluations cannot be retried. When the message broker does not answer, an evaluation now ends **Failed** right away instead of staying **Pending**, and it can be retried.
+
+## Turns Show the Message Text of Chat Payloads
+
+A Trace now shows the user's message and the assistant's reply. This holds for a Trace built from OpenTelemetry spans or a trace import, when a span holds a list of chat messages or a raw model response. Before, it showed the whole list as JSON. This covers OpenTelemetry GenAI and OpenLLMetry message lists. It also covers raw OpenAI, Anthropic and Gemini responses, such as MLflow autolog stores. Metrics now score that text, and each Span still keeps the full value.
+
+## Run again on a metric replay scores the same turns
+
+[Running a Run again](/concepts/product/run#running-a-run-again) on a metric replay now scores each turn the replay scored, instead of each whole session. The repeat holds the same cases, evaluation count and credit charge as the Run it repeats, so you can compare the two. A replay of more than 1000 cases, which the same request used to repeat as whole sessions, is now refused with a 400 that names the limit, so repeat it from the sessions list in batches.
+
+## Compare Two Revisions of a Metric on the Same Evaluations
+
+On a metric's **Evaluations** tab, **+ Compare with** picks a second revision. The tab then lists the evaluations both revisions judged and a person annotated. It marks each one Better, Worse or Same, by whether the second revision's judge scored closer to the human score. Same means both agreements show the same percent. Two cards show each revision's agreement with the difference, and how many evaluations got worse, better or stayed the same. The alpha API reads the same comparison at `GET /v2/revisions/{id}/comparison`.
+
+## Mark an Older Revision Active from the Dashboard
+
+An older [revision](/concepts/metric#revisions-and-analytics) of a metric now shows a yellow band with **Mark as active**. A **Now active** banner then offers **Undo**, which makes the former revision active again.
+
+## See How Close a Metric's Judge Is to Human Scores
+
+A metric's **Evaluations** tab now shows, for the revision you pick, its agreement with human scores and how many evaluations carry one. It opens on the evaluations where the judge and the person disagree most, with an **Agreement** column and filter in place of **Score gap**. The **Details** tab shows the same agreement on the **Revision** card, and `GET /evaluations` takes `agreementGt`, `agreementGte`, `agreementLt` and `agreementLte`.
+
+</Update>
+
 <Update label="5.23.0" description="2026-11-25">
 
 ## Data Augmentation Keeps Generated Cases When the Model Breaks the Format Once
