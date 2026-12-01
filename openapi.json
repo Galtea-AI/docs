@@ -8636,12 +8636,53 @@
             ],
             "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
           },
-          "disabledAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time",
-            "readOnly": true,
-            "description": "Earliest non-null of the metric's disabled date and this revision's evaluator model's `disabledAt`."
+          "availability": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "AVAILABLE",
+                  "DISABLING_SOON",
+                  "DISABLED"
+                ],
+                "description": "Whether the caller's organization can run this revision. AVAILABLE: it scores. DISABLING_SOON: it scores until `at`. DISABLED: its evaluations are skipped. Depends on the caller's data region.",
+                "example": "AVAILABLE"
+              },
+              "at": {
+                "type": "string",
+                "nullable": true,
+                "format": "date-time",
+                "description": "When the revision was or will be disabled. Null when AVAILABLE, and when DISABLED with no known date, as for NOT_IN_DATA_REGION."
+              },
+              "cause": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "METRIC_DISABLED",
+                  "MODEL_RETIRED",
+                  "GATEWAY_OUTAGE",
+                  "NOT_IN_DATA_REGION",
+                  null
+                ],
+                "description": "Why, null when AVAILABLE. METRIC_DISABLED: the metric was deprecated, or the revision is a failed optimization attempt. MODEL_RETIRED: its judge model retires. GATEWAY_OUTAGE: the judge model stopped answering. NOT_IN_DATA_REGION: the judge model has no deployment in the data region of the caller, today an EU organization and a model with no EU deployment. Read an unknown value as a cause you cannot name.",
+                "example": null
+              },
+              "reason": {
+                "type": "string",
+                "nullable": true,
+                "description": "The text to show for a NOT_IN_DATA_REGION cause: the model, and what the organization can do instead. Null for every other cause.",
+                "example": null
+              }
+            },
+            "required": [
+              "state",
+              "at",
+              "cause",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "readOnly": true
           },
           "optimizationStatus": {
             "type": "string",
@@ -8699,7 +8740,7 @@
           "name",
           "evaluatorModelName",
           "evaluationParams",
-          "disabledAt",
+          "availability",
           "optimizationStatus",
           "excludedFromAnalyticsAt",
           "agreement",
@@ -9231,6 +9272,54 @@
             "readOnly": true,
             "description": "Earliest non-null of the metric's disabled date and this revision's evaluator model's `disabledAt`."
           },
+          "availability": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "AVAILABLE",
+                  "DISABLING_SOON",
+                  "DISABLED"
+                ],
+                "description": "Whether the caller's organization can run this revision. AVAILABLE: it scores. DISABLING_SOON: it scores until `at`. DISABLED: its evaluations are skipped. Depends on the caller's data region.",
+                "example": "AVAILABLE"
+              },
+              "at": {
+                "type": "string",
+                "nullable": true,
+                "format": "date-time",
+                "description": "When the revision was or will be disabled. Null when AVAILABLE, and when DISABLED with no known date, as for NOT_IN_DATA_REGION."
+              },
+              "cause": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "METRIC_DISABLED",
+                  "MODEL_RETIRED",
+                  "GATEWAY_OUTAGE",
+                  "NOT_IN_DATA_REGION",
+                  null
+                ],
+                "description": "Why, null when AVAILABLE. METRIC_DISABLED: the metric was deprecated, or the revision is a failed optimization attempt. MODEL_RETIRED: its judge model retires. GATEWAY_OUTAGE: the judge model stopped answering. NOT_IN_DATA_REGION: the judge model has no deployment in the data region of the caller, today an EU organization and a model with no EU deployment. Read an unknown value as a cause you cannot name.",
+                "example": null
+              },
+              "reason": {
+                "type": "string",
+                "nullable": true,
+                "description": "The text to show for a NOT_IN_DATA_REGION cause: the model, and what the organization can do instead. Null for every other cause.",
+                "example": null
+              }
+            },
+            "required": [
+              "state",
+              "at",
+              "cause",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "readOnly": true
+          },
           "definition": {
             "type": "string",
             "nullable": true,
@@ -9692,6 +9781,7 @@
           "isActive",
           "legacyAt",
           "disabledAt",
+          "availability",
           "definition",
           "judgePrompt",
           "evaluatorModelName",
@@ -9767,6 +9857,54 @@
             "format": "date-time",
             "readOnly": true,
             "description": "Earliest non-null of the metric's disabled date and this revision's evaluator model's `disabledAt`."
+          },
+          "availability": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "AVAILABLE",
+                  "DISABLING_SOON",
+                  "DISABLED"
+                ],
+                "description": "Whether the caller's organization can run this revision. AVAILABLE: it scores. DISABLING_SOON: it scores until `at`. DISABLED: its evaluations are skipped. Depends on the caller's data region.",
+                "example": "AVAILABLE"
+              },
+              "at": {
+                "type": "string",
+                "nullable": true,
+                "format": "date-time",
+                "description": "When the revision was or will be disabled. Null when AVAILABLE, and when DISABLED with no known date, as for NOT_IN_DATA_REGION."
+              },
+              "cause": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "METRIC_DISABLED",
+                  "MODEL_RETIRED",
+                  "GATEWAY_OUTAGE",
+                  "NOT_IN_DATA_REGION",
+                  null
+                ],
+                "description": "Why, null when AVAILABLE. METRIC_DISABLED: the metric was deprecated, or the revision is a failed optimization attempt. MODEL_RETIRED: its judge model retires. GATEWAY_OUTAGE: the judge model stopped answering. NOT_IN_DATA_REGION: the judge model has no deployment in the data region of the caller, today an EU organization and a model with no EU deployment. Read an unknown value as a cause you cannot name.",
+                "example": null
+              },
+              "reason": {
+                "type": "string",
+                "nullable": true,
+                "description": "The text to show for a NOT_IN_DATA_REGION cause: the model, and what the organization can do instead. Null for every other cause.",
+                "example": null
+              }
+            },
+            "required": [
+              "state",
+              "at",
+              "cause",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "readOnly": true
           },
           "definition": {
             "type": "string",
@@ -10250,6 +10388,7 @@
           "isActive",
           "legacyAt",
           "disabledAt",
+          "availability",
           "definition",
           "judgePrompt",
           "evaluatorModelName",
