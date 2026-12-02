@@ -1,6 +1,6 @@
 ---
 title: "Connect a Streaming Agent"
-description: "Connect an agent that streams its reply (SSE, NDJSON or WebSocket) to Galtea with an Endpoint Connection, map the answer, the retrieved context and the conversation id, and test it."
+description: "Connect an agent that streams its reply (SSE, NDJSON, WebSocket or gRPC) to Galtea with an Endpoint Connection, map the answer, the retrieved context and the conversation id, and test it."
 icon: "wave-pulse"
 ---
 
@@ -37,6 +37,8 @@ Look at the `Content-Type` header of the response:
 The header only helps you choose. Galtea reads the stream with the **Format** you set, whatever the header says. Some servers send NDJSON as `text/plain`: pick NDJSON when each line is one JSON value.
 
 If your agent's URL starts with `wss://`, it answers over a WebSocket. Pick format **WebSocket** and see [Example 3](#example-3-a-websocket-agent).
+
+If your agent is a gRPC service with a `.proto` file, pick format **gRPC** and see [Example 4](#example-4-a-grpc-agent).
 
 Most agent stacks stream when you ask them to: the OpenAI and Anthropic APIs with `"stream": true`, a Google ADK server at `/run_sse`, and a Vercel AI SDK route that returns a UI message stream. If your agent can answer both ways, a JSON reply is the simpler choice. Pick streaming when the stream is the only way your agent answers, or when you want to test the exact endpoint your users call.
 
@@ -232,6 +234,68 @@ A WebSocket agent gets the question as one message and answers in several messag
 
 Galtea opens a new socket for each turn and closes it when the answer ends. An agent that keeps the conversation state only on the socket starts a new conversation on every turn. Sending the conversation id helps only when your agent can resume its state from that id on a new socket. Return the id in a message and send it back on the next turn, as in the [next section](#the-conversation-id). The close codes and limits are in [WebSocket Agents](/concepts/product/endpoint-connection-configuration#websocket-agents).
 
+## Example 4: A gRPC Agent
+
+A gRPC agent has a `.proto` file that gives its services and message types. Galtea calls one method for each turn. The method can be unary (one reply message) or server streaming (many reply messages). Take this invented agent:
+
+```protobuf assistant.proto
+syntax = "proto3";
+package assistant.v1;
+
+message ChatRequest {
+  string message = 1;
+  string session_id = 2;
+}
+
+message ChatChunk {
+  string delta = 1;
+  string session_id = 2;
+}
+
+service Assistant {
+  rpc Chat(ChatRequest) returns (stream ChatChunk);
+}
+```
+
+<Steps>
+  <Step title="Set the URL and the format">
+    The URL path names the method: `/<package>.<Service>/<Method>`. For this agent, enter `https://agent.example.com/assistant.v1.Assistant/Chat`. Set **Reply type** to **Streamed reply**, **Format** to **gRPC** and **Preset** to **Custom**. The method is always POST.
+  </Step>
+  <Step title="Give the schema">
+    Under **Schema**, paste the text of the `.proto` file, or click **Load file**. A `.proto` file may import only the `google/protobuf` files, `google/rpc/status.proto`, and these `google/api` files: `annotations.proto`, `client.proto`, `field_behavior.proto`, `http.proto`, `launch_stage.proto` and `resource.proto`. If your schema has several files, build a descriptor set and load that file instead:
+
+    ```bash
+    protoc --include_imports --descriptor_set_out=assistant.pb assistant.proto
+    ```
+
+    Galtea checks the schema when you save. The method of the URL must be in it. Otherwise the error lists the methods that Galtea can call.
+  </Step>
+  <Step title="Write the request">
+    The Input Template renders the request message as JSON. Each key is a field of `ChatRequest`, by its lowerCamelCase or its proto name:
+
+    ```json Input Template
+    {"message": "{{ input.user_message }}", "sessionId": "{{ session_id }}"}
+    ```
+  </Step>
+  <Step title="Read the messages">
+    Each reply message is one chunk, as JSON with lowerCamelCase names. A `ChatChunk` reads as `{"delta": "...", "sessionId": "..."}`:
+
+    | Field | Value | Why |
+    |-------|-------|-----|
+    | **Text path** | `$.delta` | Each message holds a new piece of the answer in `delta`. |
+    | **Mode** | Append | Each message adds to the answer. |
+
+    The answer ends when the call ends. You do not need an End marker.
+  </Step>
+  <Step title="Set the TLS options, if your agent needs them">
+    Open **TLS options**. Paste a **Server CA certificate** when a private CA signed the certificate of your agent. Paste a **Client certificate** and its **Client key** when your agent asks for one (mutual TLS). Galtea stores the certificate and the key encrypted. On an edit, leave them blank to keep the stored ones.
+  </Step>
+</Steps>
+
+The custom headers and the authentication go as gRPC metadata. To keep the conversation, put the id in a field of the request, as `sessionId` above, and read it back from a reply message. Read it from `$.final.sessionId` when the last message carries it, or from `$.byEvent.message[0].sessionId` when the first one does. A reply message holds every field of its type: a field that your agent did not set reads as an empty value, such as `""`. See [the next section](#the-conversation-id).
+
+Some gRPC services also answer over HTTP and JSON, through a Connect server or a JSON transcoding gateway (for example Envoy or grpc-gateway). You can connect to that route as a JSON reply instead. Use the gRPC format when your agent speaks only gRPC, or to test the exact call that your clients make. Every gRPC rule and status is in [gRPC Agents](/concepts/product/endpoint-connection-configuration#grpc-agents).
+
 ## The Conversation Id
 
 Most agents keep a conversation by an id: a thread id, a session id, a response id. Galtea stores the id your agent returns and sends it back on the next turn as `{{ session_id }}`. The form fills only `output: $.text`, and only on a Conversation connection, so add the `session_id` key yourself.
@@ -308,14 +372,21 @@ Test Connection reads at most 1 MB of the reply. A very long sample answer can f
 | `session_id` stays empty | No value extracted | Check the path in **Raw Response**. An event name with a dot needs the [bracket form](#the-conversation-id). |
 | A WebSocket turn fails on close | `The WebSocket closed with code <N>: <reason>` | Your agent closed the socket with an error code. Only `1000`, `1001` or a close with no code is a normal close. |
 | A WebSocket turn fails on a message | `The agent sent a binary WebSocket message. Only text messages are read.` or `The agent sent a WebSocket text message that is not valid UTF-8.` | Send each piece as a text message of valid UTF-8. The turn is not retried. |
+| A gRPC connection does not save | `The schema has no method at the path "<path>"` | The URL path must be `/<package>.<Service>/<Method>`, as the schema writes them. The message lists the methods that Galtea can call. |
+| A gRPC turn fails before the call | `The rendered request does not fit <type>: <reason>` | A key of the Input Template is not a field of the request message, or its value has the wrong type. The reason names the field. The turn is not retried. |
+| A gRPC turn fails with a status | `API responded with HTTP <code>: gRPC status <NAME> (<number>): <message>` | Your agent ended the call with an error. The `<code>` decides the retry, as for any HTTP status: `UNAVAILABLE` is 503, so it is retried by default. |
+| A gRPC turn fails to connect | `gRPC connection failed: The server did not agree to HTTP/2 by ALPN (h2), so it is not a gRPC server` | The URL reaches a server that speaks only HTTP/1, often a load balancer in front of the agent. Turn on HTTP/2 there, or use the address of the agent. |
+| A gRPC turn fails on a reply message | `A reply message does not decode as <type>: <reason>` | The schema does not match what your agent sends. Update the schema. For a `google.protobuf.Any`, add the file of the packed type. |
 
 ## Not Supported
 
-Galtea reads streams as SSE, NDJSON or WebSocket messages. **gRPC** agents are not supported today. If your agent speaks gRPC:
+Galtea reads streams as SSE, NDJSON, WebSocket or gRPC messages. Some gRPC calls are not supported:
 
-- **Put a small adapter in front of it.** It takes Galtea's HTTP request, calls your agent, and answers with one JSON body or an SSE stream. Galtea then connects to the adapter like to any agent.
-- **Check for a gateway you already run.** gRPC services are often exposed through gRPC-Web, Connect or a JSON transcoding gateway (for example Envoy), which already speak HTTP and JSON.
-- **Run the conversation yourself.** Call your agent from your own code and send each turn to Galtea with the SDK. See [Run Dataset-Based Evaluations](/sdk/tutorials/run-dataset-based-evaluations).
+- **Client-streaming and bidirectional methods.** Galtea sends one request message, so it calls only unary and server-streaming methods.
+- **Compression and binary metadata.** Galtea asks for uncompressed replies, and a header name that ends in `-bin` is refused.
+- **gRPC-Web and server reflection.** Galtea speaks gRPC over HTTP/2 and reads the schema you give, never the agent's reflection service.
+
+For such an agent, put a small adapter in front of it that answers with one JSON body or a stream. Or call your agent from your own code and send each turn to Galtea with the SDK. See [Run Dataset-Based Evaluations](/sdk/tutorials/run-dataset-based-evaluations).
 
 **A file split across events** is only partly supported, for example audio sent as base64 pieces. Galtea reads the joined text and `json`, so put the pieces in a structured reply and map the file from `json`, or join them into one `data:` URI in the text. A bare base64 string in the text is refused. Otherwise send the whole file in one event, or a URL to it.
 

@@ -9,6 +9,8 @@ from _test_helpers import create_test_product
 from galtea import (
     EndpointConnectionType,
     Galtea,
+    GrpcSchema,
+    GrpcSchemaFormat,
     StreamAssembly,
     StreamAssemblyMode,
     StreamAssemblyPreset,
@@ -117,6 +119,52 @@ if websocket_connection is None:
 assert websocket_connection.stream_format == StreamFormat.WEBSOCKET
 assert websocket_connection.stream_assembly.quiet_period_seconds == 2
 galtea.endpoint_connections.delete(endpoint_connection_id=websocket_connection.id)
+
+# @start create_grpc
+# The schema of the agent: one proto3 file. Read it from your .proto file in your own code.
+agent_proto = """
+syntax = "proto3";
+package assistant.v1;
+
+message ChatRequest {
+  string message = 1;
+  string session_id = 2;
+}
+
+message ChatChunk {
+  string delta = 1;
+  string session_id = 2;
+}
+
+service Assistant {
+  rpc Chat(ChatRequest) returns (stream ChatChunk);
+}
+"""
+
+grpc_connection = galtea.endpoint_connections.create(
+    name="grpc-chat-api-" + run_identifier,
+    product_id=product_id,
+    # The URL path names the method: /<package>.<Service>/<Method>.
+    url="https://api.example.com/assistant.v1.Assistant/Chat",
+    type=EndpointConnectionType.CONVERSATION,
+    auth_type="BEARER",
+    auth_token="YOUR_AUTH_TOKEN",
+    # The JSON of the request message. Galtea encodes it as a ChatRequest.
+    input_template='{"message": "{{ input.user_message }}", "sessionId": "{{ session_id }}"}',
+    output_mapping={"output": "$.text", "session_id": "$.final.sessionId"},
+    stream_format=StreamFormat.GRPC,
+    # Each reply message is one chunk, as JSON with lowerCamelCase names.
+    stream_assembly=StreamAssembly(text_path="$.delta", mode="APPEND"),
+    grpc_schema=GrpcSchema(format=GrpcSchemaFormat.PROTO, content=agent_proto),
+)
+# @end create_grpc
+
+if grpc_connection is None:
+    raise ValueError("grpc_connection is None")
+assert grpc_connection.stream_format == StreamFormat.GRPC
+assert grpc_connection.grpc_schema.format == GrpcSchemaFormat.PROTO
+assert grpc_connection.has_grpc_client_certificate is False
+galtea.endpoint_connections.delete(endpoint_connection_id=grpc_connection.id)
 
 # @start list
 endpoint_connections = galtea.endpoint_connections.list(

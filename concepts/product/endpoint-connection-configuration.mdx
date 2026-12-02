@@ -227,7 +227,7 @@ If your API returns values that need to be sent in subsequent requests (e.g., `s
 
 If your agent streams its reply, Galtea reads the whole stream and joins its chunks into one object. The Output Mapping then reads that object, so every special key works as on a plain reply. For a step-by-step setup with worked examples, see [Connect a Streaming Agent](/sdk/tutorials/connect-a-streaming-agent). Set two fields on the connection:
 
-- **`streamFormat`**: `SSE` for [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html), `NDJSON` for one JSON value per line, or `WEBSOCKET` for an agent that answers over a [WebSocket](#websocket-agents). Leave it empty for a plain reply.
+- **`streamFormat`**: `SSE` for [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html), `NDJSON` for one JSON value per line, `WEBSOCKET` for an agent that answers over a [WebSocket](#websocket-agents), or `GRPC` for a [gRPC agent](#grpc-agents). Leave it empty for a plain reply.
 - **`streamAssembly`**: how the chunks become one object. Set both fields or neither: the API refuses one without the other.
 
 In the dashboard form, choose **Streamed reply** and pick your agent stack, or **Custom** to set the fields below yourself. The form sets both fields. On a Conversation connection it also sets the Output Mapping to `$.text` when it still holds the default. An Initialization connection keeps its `session_id` mapping.
@@ -245,7 +245,7 @@ You can always fill `streamAssembly` in one of two ways:
 | `eventField` | The JSONPath of the event name inside each chunk, e.g. `$.type`. Leave it null to use the SSE `event:` name. A chunk with no name is a `message` event. |
 | `terminalEvent` | The event name, or the raw data such as `[DONE]`, that ends the reply. Galtea stops reading there, even if the connection stays open. Leave it null to read until the stream closes. With `SSE`, the event needs a `data:` line, which may be empty. With `WEBSOCKET`, an unset `terminalEvent` ends the reply at the `quietPeriodSeconds` instead, because a socket does not close after a reply. |
 | `textEvent` | The only event whose chunks add text, e.g. `response.output_text.delta`. Use it when other events carry a field at the same `textPath`. Leave it null to read text from every event. |
-| `errorEvent` | The event name that reports a failure, e.g. `error`. That event fails the turn, with its data in the error. Leave it null to read every event as data. With `SSE`, the event needs a `data:` line, which may be empty. With `NDJSON` or `WEBSOCKET`, set `eventField` too: an NDJSON line or a WebSocket message has no event name of its own. |
+| `errorEvent` | The event name that reports a failure, e.g. `error`. That event fails the turn, with its data in the error. Leave it null to read every event as data. With `SSE`, the event needs a `data:` line, which may be empty. With `NDJSON`, `WEBSOCKET` or `GRPC`, set `eventField` too: an NDJSON line, a WebSocket message or a gRPC message has no event name of its own. |
 | `quietPeriodSeconds` | `WEBSOCKET` only. The reply ends after this many whole seconds (1 to 30) with no message. Leave it null to end only at the `terminalEvent`. See [WebSocket agents](#websocket-agents). |
 
 The Output Mapping reads this object:
@@ -321,6 +321,34 @@ The close code of the socket decides the turn:
 | `1000`, `1001` or no code, with a `terminalEvent` not yet seen | A [cut stream](#streamed-replies): the turn keeps the text it got and is marked truncated. |
 | `1000`, `1001` or no code, with no `terminalEvent` | The reply ends there. |
 | Any other code | The turn fails with the code and the reason, as a network error. |
+
+#### gRPC Agents
+
+Set `streamFormat` to `GRPC` for an agent that answers over [gRPC](https://grpc.io/). Galtea makes one call for each turn, to a unary or a server-streaming method. Set the schema of the agent in `grpcSchema`.
+
+- **URL:** the path names the method, as gRPC does: `https://agent.example.com/assistant.v1.Assistant/Chat`, that is `/<package>.<Service>/<Method>`. The agent must accept HTTP/2 over TLS. A plaintext `http://` URL (h2c) needs the same risk acceptance as any [`http://` URL](/concepts/product/endpoint-connection#http-endpoints).
+- **Schema:** `grpcSchema` has a `format` and a `content`. With `PROTO`, `content` is the text of one proto3 `.proto` file, at most 64 KiB. It may import only the `google/protobuf` files, `google/rpc/status.proto`, and these `google/api` files: `annotations.proto`, `client.proto`, `field_behavior.proto`, `http.proto`, `launch_stage.proto` and `resource.proto`. For a schema of several files, use `DESCRIPTOR_SET`: `content` is a base64 `FileDescriptorSet`, at most 256 KiB, that `protoc --include_imports --descriptor_set_out=agent.pb` or `buf build -o agent.pb` writes. If the set is too large, leave out its source info (`buf build --exclude-source-info`). Galtea reads the schema as data only. It never runs code from it.
+- **Method check:** on save and in Test Connection, the method that the URL names must be in the schema. The refusal lists the methods that Galtea can call. A client-streaming or bidirectional method is refused, because Galtea sends one request message.
+- **Request:** the input template renders the JSON of the request message, in [ProtoJSON](https://protobuf.dev/programming-guides/json/). A field can use its lowerCamelCase name or its proto name. A render that is not JSON, or that has an unknown field, fails the turn and is not retried. The error names the field.
+- **Metadata:** the custom headers and the authentication go as gRPC metadata, with lowercase names. The HTTP method is always `POST`. The API refuses a header that gRPC sets itself: `te`, a name that starts with `grpc-`, and the HTTP/1 connection headers. A `Content-Type` header is accepted and ignored, because Galtea always sends `application/grpc`. When your headers hold no `User-Agent`, Galtea sends `user-agent: Galtea-Endpoint-Connection/1`, because some load balancers refuse a request without one. Binary metadata (a name that ends in `-bin`) is not supported.
+- **Reply:** each reply message is one chunk, as ProtoJSON: lowerCamelCase names, default values written, enums as names, 64-bit integers as strings and `bytes` as base64. So the `textPath` uses lowerCamelCase names, such as `$.artifactUpdate.artifact.parts[*].text`. One message can hold at most 4 MiB. Galtea offers no compression, so a compressed message fails the turn.
+- **Presets:** every [stream preset](#stream-presets) streams `SSE`, so use `CUSTOM` with your own `textPath` and `mode`. An event name comes from `eventField`, as in `NDJSON`.
+- **End of the reply:** the reply ends with the call. A `terminalEvent` ends it sooner. A unary method must answer exactly one message.
+- **Timeout:** the connection [timeout](#timeout) is also sent to the agent as the `grpc-timeout` of the call. The idle timeout applies between two messages, as on an [SSE or NDJSON stream](#streamed-replies).
+- **Server CA:** `grpcServerCaCertificate` is a PEM CA certificate that this connection trusts, in addition to the public roots. Use it for an agent whose certificate a private CA signed. The certificate check is never turned off.
+- **Client certificate:** for an agent that asks for one (mutual TLS), set `grpcClientCertificate` and `grpcClientKey`, both in PEM, the key without a passphrase. Set both or neither. Galtea stores them encrypted and never returns them: a read answers `hasGrpcClientCertificate` and `hasGrpcClientKey`. On update, a blank value keeps the stored one. A `url` of another origin removes them.
+- **Finalization:** a Finalization connection cannot use `GRPC`, because the API refuses `streamFormat` there. So Galtea cannot end the session of a gRPC agent with a call of its own. An Initialization connection can use `GRPC`.
+- **Leaving gRPC:** an update to another `streamFormat` removes the schema, the server CA and the client certificate.
+- **Refused call:** when the agent answers with an HTTP status other than 200, Galtea reads it as a plain reply with that status, as on any connection.
+
+The status of the call decides the turn:
+
+| Status | Turn |
+|--------|------|
+| `OK` | The reply ends there. With a `terminalEvent` not yet seen, it is a [cut stream](#streamed-replies). |
+| Any other status, before or after the text started | The turn fails with the gRPC status and its message. The status counts as an HTTP code for [retries](#retry-configuration) and for [conversation end rules](#conversation-end-rules): `UNAVAILABLE` 503, `RESOURCE_EXHAUSTED` 429, `DEADLINE_EXCEEDED` 504, `UNAUTHENTICATED` 401, `PERMISSION_DENIED` 403, `NOT_FOUND` 404, `UNIMPLEMENTED` 501, `ALREADY_EXISTS` and `ABORTED` 409, `CANCELLED` 499, `INVALID_ARGUMENT`, `FAILED_PRECONDITION` and `OUT_OF_RANGE` 400, and any other 500. |
+| The call is reset, or the connection is lost, before the status | A network error, retried when retry is on. |
+| A message that does not decode as the reply type | The turn fails and is not retried. For a `google.protobuf.Any` of a type that the schema lacks, add the file of that type to the schema. |
 
 #### Stream Presets
 
@@ -433,13 +461,13 @@ Galtea treats a header value as a secret unless one of these is true:
 
 Galtea encrypts each secret value when you save the connection, and sends the real value to your endpoint. The Dashboard, the API, the SDK, and the CLI show a secret value as `••••••••`.
 
-Galtea binds a connection's stored secrets (auth token, password, and secret header values) to the origin they were saved for. The origin is the scheme, the host, and the port. The path does not count, and `http` to `https` on the default ports is the same origin. The exception is a stored URL with a template placeholder in its host: its origin is unknown until send time, so only the identical URL counts as the same origin, and a change of path alone clears the stored secrets. The binding covers saving and testing a connection. A real call that your endpoint redirects to another host is not covered yet.
+Galtea binds a connection's stored secrets (auth token, password, secret header values, and gRPC client certificate and key) to the origin they were saved for. The origin is the scheme, the host, and the port. The path does not count, and `http` to `https` on the default ports is the same origin. The exception is a stored URL with a template placeholder in its host: its origin is unknown until send time, so only the identical URL counts as the same origin, and a change of path alone clears the stored secrets. The binding covers saving and testing a connection. A real call that your endpoint redirects to another host is not covered yet.
 
 A test of a saved connection sends the stored secrets only to that origin, and returns what the endpoint answers. While the connection holds a saved secret, a test with a URL of another origin fails with a `400` error and sends nothing. Another path on the same origin still works, except when the stored URL has a template placeholder in its host: that origin is unknown until send time, so only the identical URL passes.
 
 A test of a saved connection needs permission to edit it, for any URL. A member who can only view the connection gets a `403` error.
 
-When you save a new URL with another origin, Galtea clears the stored auth token, password, and secret header values. Send the new token or password in the same request. Headers that are not secret stay. A URL with a template placeholder in the host is refused while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. A rename or a token rotation that leaves the URL alone still works.
+When you save a new URL with another origin, Galtea clears the stored auth token, password, secret header values, and gRPC client certificate and key. Send the new token or password in the same request. Headers that are not secret stay. A URL with a template placeholder in the host is refused while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. A rename or a token rotation that leaves the URL alone still works.
 
 In the example above, only `X-Tenant-Id` is a secret. A header imported from a cURL command, such as `CF-Access-Client-Secret`, is a secret too.
 
@@ -576,6 +604,7 @@ The rule is status code `409`, Body JSONPath `$.error.code`, and Expected Value 
 - Galtea checks the rules **before** the [retry policy](#retry-configuration). A matching reply is never retried, even when its status code is in Retryable Status Codes.
 - A reply matches when the status code is equal and, if the rule has a body match, the first value the JSONPath finds is a string, number, or boolean whose text equals the Expected Value. So the number `42` matches the Expected Value `42`.
 - A missing field, an object, an array, `null`, or a body that is not JSON never matches.
+- On a [gRPC](#grpc-agents) connection, a failed call reaches the rules as the HTTP code of its status, such as `409` for `ABORTED` and `ALREADY_EXISTS`. The body is the status message as text, so use a rule with no body match. Any call that ends with that status then ends the conversation.
 - On a [streamed](#streamed-replies) connection, the body of a `2xx` reply is the joined object, so the path reads `$.text`, `$.byEvent`, `$.final` or `$.json`. The body of any other status stays as your agent sent it.
 - Rules apply only to the conversation calls of text sessions. Initialization and finalization calls, voice sessions, and the connection test ignore them.
 

@@ -26,7 +26,7 @@ endpoint_connection = galtea.endpoint_connections.update(
   New name for the endpoint connection.
 </ResponseField>
 <ResponseField name="url" type="string" optional>
-  New endpoint URL. A URL of another origin (scheme, host, or port) clears the stored `auth_token`, `password`, and secret header values. Send the new `auth_token` or `password` in the same request when the `auth_type` needs one, or the API answers `400`. For [multi-step session lifecycles](/concepts/product/endpoint-connection#multi-step-session-lifecycle-advanced), supports a `{{ session_id }}` placeholder (requires an `INITIALIZATION` endpoint).
+  New endpoint URL. A URL of another origin (scheme, host, or port) clears the stored `auth_token`, `password`, secret header values, and gRPC client certificate and key. Send the new `auth_token` or `password` in the same request when the `auth_type` needs one, or the API answers `400`. For [multi-step session lifecycles](/concepts/product/endpoint-connection#multi-step-session-lifecycle-advanced), supports a `{{ session_id }}` placeholder (requires an `INITIALIZATION` endpoint).
 </ResponseField>
 <ResponseField name="http_method" type="string" optional>
   New HTTP method. Valid values: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`. Other string values are
@@ -89,7 +89,7 @@ endpoint_connection = galtea.endpoint_connections.update(
   New list of replies that mean your agent ended the conversation. It replaces the stored list; pass an empty list to remove every rule. Each `ConversationEndRule` has a `status_code` (100–599) and an optional `body_match` (`ConversationEndBodyMatch` with `path` and `equals`). A `2xx` rule needs a `body_match`. At most 20 rules, and only for `CONVERSATION` type. See [Conversation End Rules](/concepts/product/endpoint-connection-configuration#conversation-end-rules).
 </ResponseField>
 <ResponseField name="stream_format" type="string" optional>
-  New stream format: `SSE`, `NDJSON` or `WEBSOCKET`. `WEBSOCKET` needs a `wss://` or `ws://` URL. Pass `None` together with `stream_assembly=None` to read one plain JSON reply again. See [Streamed Replies](/concepts/product/endpoint-connection-configuration#streamed-replies).
+  New stream format: `SSE`, `NDJSON`, `WEBSOCKET` or `GRPC`. `WEBSOCKET` needs a `wss://` or `ws://` URL, and `GRPC` needs a `grpc_schema`. A format other than `GRPC` removes the stored gRPC schema, server CA and client certificate. Pass `None` together with `stream_assembly=None` to read one plain JSON reply again. See [Streamed Replies](/concepts/product/endpoint-connection-configuration#streamed-replies).
 
   <Requires sdk=">5.20">
   </Requires>
@@ -98,6 +98,30 @@ endpoint_connection = galtea.endpoint_connections.update(
   New stream assembly settings: a named preset alone, or `CUSTOM` with `text_path` and `mode`. `CUSTOM` takes the same fields as [`create`](/sdk/api/endpoint-connection/create), such as `error_event` and `quiet_period_seconds`. `GET /endpointConnections/streamPresets` lists every preset with its settings. See [Stream Presets](/concepts/product/endpoint-connection-configuration#stream-presets). It replaces the stored settings, so a setting you leave out (or set to `None`) is removed. A preset must match its stream format, so send `stream_format` too when you change the format.
 
   <Requires sdk=">5.20">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_schema" type="GrpcSchema" optional>
+  New gRPC schema, `PROTO` text or a base64 `DESCRIPTOR_SET`, as in [Create](/sdk/api/endpoint-connection/create). It replaces the stored one. See [gRPC Agents](/concepts/product/endpoint-connection-configuration#grpc-agents).
+
+  <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_client_certificate" type="string" optional>
+  New PEM client certificate, sent together with `grpc_client_key`. `None` or an empty string keeps the stored pair. A `url` of another origin removes it, so send the pair again in the same call.
+
+  <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_client_key" type="string" optional>
+  New PEM private key of the client certificate, without a passphrase. `None` or an empty string keeps the stored key.
+
+  <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_server_ca_certificate" type="string" optional>
+  New PEM CA certificate to trust. Pass `None` to remove it.
+
+  <Requires sdk=">5.26">
   </Requires>
 </ResponseField>
 

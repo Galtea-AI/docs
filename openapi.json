@@ -500,7 +500,8 @@
               "GEVAL",
               "DEEPEVAL",
               "DETERMINISTIC",
-              "DECISION"
+              "DECISION",
+              "CODE"
             ],
             "nullable": true,
             "example": "PARTIAL_PROMPT",
@@ -3784,7 +3785,7 @@
               "WEBSOCKET",
               "GRPC"
             ],
-            "description": "How the agent frames a streamed reply: SSE (Server-Sent Events), NDJSON (one JSON object per line), or WEBSOCKET (one text message per chunk, on a ws:// or wss:// URL, which no other format takes). Null reads one plain JSON reply. Set together with streamAssembly. GRPC means a newer API release saved the connection: this release reads it, and refuses to call, test or edit it."
+            "description": "How the agent frames a streamed reply: SSE (Server-Sent Events), NDJSON (one JSON object per line), WEBSOCKET (one text message per chunk, on a ws:// or wss:// URL, which no other format takes), or GRPC (one gRPC call to the unary or server-streaming method that the URL path names, as https://host/package.Service/Method; each reply message is one chunk, read as ProtoJSON; needs grpcSchema). Null reads one plain JSON reply. Set together with streamAssembly."
           },
           "streamAssembly": {
             "type": "object",
@@ -3839,7 +3840,7 @@
               "errorEvent": {
                 "type": "string",
                 "nullable": true,
-                "description": "The event name that fails the turn, with the event data in the error. Unset reads every event as data. With NDJSON or WEBSOCKET, set eventField too.",
+                "description": "The event name that fails the turn, with the event data in the error. Unset reads every event as data. With NDJSON, WEBSOCKET or GRPC, set eventField too.",
                 "example": "error"
               },
               "quietPeriodSeconds": {
@@ -3853,6 +3854,41 @@
             },
             "additionalProperties": false,
             "description": "How a streamed reply becomes one object { text, byEvent, final, json } that the output mapping reads. Required when streamFormat is set, and refused without it. Unknown keys are refused. There are two ways to fill it. A named preset fills every other field: send it with streamFormat and no other streamAssembly field. CUSTOM, or no preset, takes the fields from you: use it for an agent stack with no preset, or to change one setting of a preset. GET /endpointConnections/streamPresets lists the presets and their settings."
+          },
+          "grpcSchema": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "format": {
+                "type": "string",
+                "enum": [
+                  "PROTO",
+                  "DESCRIPTOR_SET"
+                ],
+                "example": "PROTO"
+              },
+              "content": {
+                "type": "string",
+                "example": "syntax = \"proto3\";\npackage assistant.v1;\n..."
+              }
+            },
+            "required": [
+              "format"
+            ],
+            "description": "GRPC only, and required there: the message types of the agent. Format PROTO takes the text of one proto3 .proto file, which may import only the google/protobuf files and these googleapis files: google/api/annotations.proto, google/api/client.proto, google/api/field_behavior.proto, google/api/http.proto, google/api/launch_stage.proto, google/api/resource.proto, google/rpc/status.proto. Format DESCRIPTOR_SET takes a base64 FileDescriptorSet (protoc --include_imports --descriptor_set_out), for a schema of several files; it is stored without its source info. The method that the URL path names must be in it, unary or server streaming. A list read answers the format only; a read by id adds the content."
+          },
+          "hasGrpcClientCertificate": {
+            "type": "boolean",
+            "description": "Whether a gRPC client certificate is configured (its value is not exposed)"
+          },
+          "hasGrpcClientKey": {
+            "type": "boolean",
+            "description": "Whether a gRPC client key is configured (its value is not exposed)"
+          },
+          "grpcServerCaCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only. A PEM CA certificate that this connection trusts besides the public roots, for an agent whose certificate a private CA signed. At most 65536 bytes. The certificate check is never turned off. A blank value clears it."
           },
           "createdAt": {
             "type": "string",
@@ -3893,6 +3929,14 @@
           "hasPassword": {
             "type": "boolean",
             "description": "Whether a password is configured (password value is not exposed)"
+          },
+          "hasGrpcClientCertificate": {
+            "type": "boolean",
+            "description": "Whether a gRPC client certificate is configured (its value is not exposed)"
+          },
+          "hasGrpcClientKey": {
+            "type": "boolean",
+            "description": "Whether a gRPC client key is configured (its value is not exposed)"
           },
           "createdAt": {
             "type": "string",
@@ -4145,9 +4189,10 @@
             "enum": [
               "SSE",
               "NDJSON",
-              "WEBSOCKET"
+              "WEBSOCKET",
+              "GRPC"
             ],
-            "description": "How the agent frames a streamed reply: SSE (Server-Sent Events), NDJSON (one JSON object per line), or WEBSOCKET (one text message per chunk, on a ws:// or wss:// URL, which no other format takes). Null or an empty string (what the dashboard sends for a cleared field) reads one plain JSON reply. Set together with streamAssembly."
+            "description": "How the agent frames a streamed reply: SSE (Server-Sent Events), NDJSON (one JSON object per line), WEBSOCKET (one text message per chunk, on a ws:// or wss:// URL, which no other format takes), or GRPC (one gRPC call to the unary or server-streaming method that the URL path names, as https://host/package.Service/Method; each reply message is one chunk, read as ProtoJSON; needs grpcSchema). Null or an empty string (what the dashboard sends for a cleared field) reads one plain JSON reply. Set together with streamAssembly."
           },
           "streamAssembly": {
             "type": "object",
@@ -4202,7 +4247,7 @@
               "errorEvent": {
                 "type": "string",
                 "nullable": true,
-                "description": "The event name that fails the turn, with the event data in the error. Unset reads every event as data. With NDJSON or WEBSOCKET, set eventField too.",
+                "description": "The event name that fails the turn, with the event data in the error. Unset reads every event as data. With NDJSON, WEBSOCKET or GRPC, set eventField too.",
                 "example": "error"
               },
               "quietPeriodSeconds": {
@@ -4217,6 +4262,35 @@
             "additionalProperties": false,
             "description": "How a streamed reply becomes one object { text, byEvent, final, json } that the output mapping reads. Required when streamFormat is set, and refused without it. Unknown keys are refused. There are two ways to fill it. A named preset fills every other field: send it with streamFormat and no other streamAssembly field. CUSTOM, or no preset, takes the fields from you: use it for an agent stack with no preset, or to change one setting of a preset. GET /endpointConnections/streamPresets lists the presets and their settings."
           },
+          "grpcSchema": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "format": {
+                "type": "string",
+                "enum": [
+                  "PROTO",
+                  "DESCRIPTOR_SET"
+                ],
+                "example": "PROTO"
+              },
+              "content": {
+                "type": "string",
+                "example": "syntax = \"proto3\";\npackage assistant.v1;\n..."
+              }
+            },
+            "required": [
+              "format",
+              "content"
+            ],
+            "additionalProperties": false,
+            "description": "GRPC only, and required there: the message types of the agent. Format PROTO takes the text of one proto3 .proto file, which may import only the google/protobuf files and these googleapis files: google/api/annotations.proto, google/api/client.proto, google/api/field_behavior.proto, google/api/http.proto, google/api/launch_stage.proto, google/api/resource.proto, google/rpc/status.proto. Format DESCRIPTOR_SET takes a base64 FileDescriptorSet (protoc --include_imports --descriptor_set_out), for a schema of several files; it is stored without its source info. The method that the URL path names must be in it, unary or server streaming. A list read answers the format only; a read by id adds the content."
+          },
+          "grpcServerCaCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only. A PEM CA certificate that this connection trusts besides the public roots, for an agent whose certificate a private CA signed. At most 65536 bytes. The certificate check is never turned off. A blank value clears it."
+          },
           "authToken": {
             "type": "string",
             "nullable": true,
@@ -4226,6 +4300,16 @@
             "type": "string",
             "nullable": true,
             "description": "Password (for BASIC auth). Never returned: a read answers `hasPassword`. On update, a blank value (null or empty string) keeps the stored password."
+          },
+          "grpcClientCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only. A PEM client certificate for mutual TLS, set together with grpcClientKey, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A `url` of another origin, or a format other than GRPC, drops it."
+          },
+          "grpcClientKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only. The PEM private key of grpcClientCertificate, without a passphrase, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientKey`. Blank on update keeps the stored key; it is dropped with the certificate."
           }
         },
         "required": [
@@ -4319,7 +4403,8 @@
             "enum": [
               "SSE",
               "NDJSON",
-              "WEBSOCKET"
+              "WEBSOCKET",
+              "GRPC"
             ],
             "description": "The streamFormat the connection must have. A connection with another format is refused.",
             "example": "SSE"
@@ -4375,6 +4460,14 @@
             "type": "boolean",
             "description": "Whether a password is configured (password value is not exposed)"
           },
+          "hasGrpcClientCertificate": {
+            "type": "boolean",
+            "description": "Whether a gRPC client certificate is configured (its value is not exposed)"
+          },
+          "hasGrpcClientKey": {
+            "type": "boolean",
+            "description": "Whether a gRPC client key is configured (its value is not exposed)"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4426,6 +4519,16 @@
             "type": "string",
             "nullable": true,
             "description": "Password (for BASIC auth). Never returned: a read answers `hasPassword`. On update, a blank value (null or empty string) keeps the stored password."
+          },
+          "grpcClientCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only. A PEM client certificate for mutual TLS, set together with grpcClientKey, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A `url` of another origin, or a format other than GRPC, drops it."
+          },
+          "grpcClientKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only. The PEM private key of grpcClientCertificate, without a passphrase, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientKey`. Blank on update keeps the stored key; it is dropped with the certificate."
           },
           "username": {
             "type": "string",
@@ -4636,9 +4739,10 @@
             "enum": [
               "SSE",
               "NDJSON",
-              "WEBSOCKET"
+              "WEBSOCKET",
+              "GRPC"
             ],
-            "description": "How the agent frames a streamed reply: SSE (Server-Sent Events), NDJSON (one JSON object per line), or WEBSOCKET (one text message per chunk, on a ws:// or wss:// URL, which no other format takes). Null or an empty string (what the dashboard sends for a cleared field) reads one plain JSON reply. Set together with streamAssembly."
+            "description": "How the agent frames a streamed reply: SSE (Server-Sent Events), NDJSON (one JSON object per line), WEBSOCKET (one text message per chunk, on a ws:// or wss:// URL, which no other format takes), or GRPC (one gRPC call to the unary or server-streaming method that the URL path names, as https://host/package.Service/Method; each reply message is one chunk, read as ProtoJSON; needs grpcSchema). Null or an empty string (what the dashboard sends for a cleared field) reads one plain JSON reply. Set together with streamAssembly."
           },
           "streamAssembly": {
             "type": "object",
@@ -4693,7 +4797,7 @@
               "errorEvent": {
                 "type": "string",
                 "nullable": true,
-                "description": "The event name that fails the turn, with the event data in the error. Unset reads every event as data. With NDJSON or WEBSOCKET, set eventField too.",
+                "description": "The event name that fails the turn, with the event data in the error. Unset reads every event as data. With NDJSON, WEBSOCKET or GRPC, set eventField too.",
                 "example": "error"
               },
               "quietPeriodSeconds": {
@@ -4707,6 +4811,35 @@
             },
             "additionalProperties": false,
             "description": "How a streamed reply becomes one object { text, byEvent, final, json } that the output mapping reads. Required when streamFormat is set, and refused without it. Unknown keys are refused. There are two ways to fill it. A named preset fills every other field: send it with streamFormat and no other streamAssembly field. CUSTOM, or no preset, takes the fields from you: use it for an agent stack with no preset, or to change one setting of a preset. GET /endpointConnections/streamPresets lists the presets and their settings."
+          },
+          "grpcSchema": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "format": {
+                "type": "string",
+                "enum": [
+                  "PROTO",
+                  "DESCRIPTOR_SET"
+                ],
+                "example": "PROTO"
+              },
+              "content": {
+                "type": "string",
+                "example": "syntax = \"proto3\";\npackage assistant.v1;\n..."
+              }
+            },
+            "required": [
+              "format",
+              "content"
+            ],
+            "additionalProperties": false,
+            "description": "GRPC only, and required there: the message types of the agent. Format PROTO takes the text of one proto3 .proto file, which may import only the google/protobuf files and these googleapis files: google/api/annotations.proto, google/api/client.proto, google/api/field_behavior.proto, google/api/http.proto, google/api/launch_stage.proto, google/api/resource.proto, google/rpc/status.proto. Format DESCRIPTOR_SET takes a base64 FileDescriptorSet (protoc --include_imports --descriptor_set_out), for a schema of several files; it is stored without its source info. The method that the URL path names must be in it, unary or server streaming. A list read answers the format only; a read by id adds the content."
+          },
+          "grpcServerCaCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only. A PEM CA certificate that this connection trusts besides the public roots, for an agent whose certificate a private CA signed. At most 65536 bytes. The certificate check is never turned off. A blank value clears it."
           }
         }
       },
@@ -7332,6 +7465,7 @@
               "DEEPEVAL",
               "DETERMINISTIC",
               "DECISION",
+              "CODE",
               null
             ]
           },
@@ -7525,7 +7659,8 @@
               "GEVAL",
               "DEEPEVAL",
               "DETERMINISTIC",
-              "DECISION"
+              "DECISION",
+              "CODE"
             ],
             "example": "PARTIAL_PROMPT",
             "description": "Evaluation method for the metric. `FULL_PROMPT` is deprecated for creation \u2014 `POST /metrics` rejects it with a 400. Use `PARTIAL_PROMPT` for new AI Evaluation metrics. The value remains in the enum because existing FULL_PROMPT metrics are still returned by reads and filters. `DECISION` is the decision model, accepted only where the deployment enables it."
@@ -8804,7 +8939,8 @@
               "GEVAL",
               "DEEPEVAL",
               "DETERMINISTIC",
-              "DECISION"
+              "DECISION",
+              "CODE"
             ],
             "example": "PARTIAL_PROMPT",
             "description": "Evaluation method for the metric. `FULL_PROMPT` is deprecated for creation \u2014 `POST /metrics` rejects it with a 400. Use `PARTIAL_PROMPT` for new AI Evaluation metrics. The value remains in the enum because existing FULL_PROMPT metrics are still returned by reads and filters. `DECISION` is the decision model, accepted only where the deployment enables it."
@@ -18648,6 +18784,7 @@
                   "DEEPEVAL",
                   "DETERMINISTIC",
                   "DECISION",
+                  "CODE",
                   "CLASSIFIER"
                 ]
               },
@@ -23126,7 +23263,7 @@
           "endpoint-connections"
         ],
         "summary": "Test endpoint connection",
-        "description": "Test an endpoint connection by making a sample request. Can be used in two modes: (1) Without an ID \u2014 all connection fields are required (creation flow). (2) With an ID \u2014 fetches the stored connection and applies any provided fields as overrides (update flow). The two credential fields are the exception: a blank `authToken` or `password` keeps the stored one, and changing `authType` drops the credentials the new type does not use, exactly as saving would. With an ID, the test needs permission to update the connection, whatever the `url`. While the connection holds a stored secret, a `url` of another origin (scheme, host or port) is a 400 and nothing is sent, and so is a template tag in the host. The stored URL, or another path on its origin, still works. A stored URL with a template tag in its host has no known origin, so only the identical URL passes. Without an ID, it needs permission to create one. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).\n",
+        "description": "Test an endpoint connection by making a sample request. Can be used in two modes: (1) Without an ID \u2014 all connection fields are required (creation flow). (2) With an ID \u2014 fetches the stored connection and applies any provided fields as overrides (update flow). The credential fields are the exception: a blank `authToken`, `password`, `grpcClientCertificate` or `grpcClientKey` keeps the stored one, and changing `authType` drops the credentials the new type does not use, exactly as saving would. With an ID, the test needs permission to update the connection, whatever the `url`. While the connection holds a stored secret, a `url` of another origin (scheme, host or port) is a 400 and nothing is sent, and so is a template tag in the host. The stored URL, or another path on its origin, still works. A stored URL with a template tag in its host has no known origin, so only the identical URL passes. Without an ID, it needs permission to create one. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).\n",
         "operationId": "testEndpointConnection",
         "x-cli-name": "test",
         "security": [
@@ -23202,6 +23339,7 @@
                       "SSE",
                       "NDJSON",
                       "WEBSOCKET",
+                      "GRPC",
                       ""
                     ],
                     "description": "How the agent frames a streamed reply. Null or an empty string reads one plain reply. Set together with streamAssembly. With an ID, the stored value applies when omitted."
@@ -23210,6 +23348,24 @@
                     "type": "object",
                     "nullable": true,
                     "description": "How the chunks of a streamed reply become one object for `outputMapping`, with the same keys as on a save (preset, textPath, mode, eventField, terminalEvent, textEvent, errorEvent, quietPeriodSeconds). An unknown key, or a named preset with any other key or another streamFormat, is a 400. With an ID, the stored value applies when omitted."
+                  },
+                  "grpcSchema": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "GRPC only, and required there: `{ format, content }` as on a save. The method that the URL path names must be in it, unary or server streaming. With an ID, the stored schema applies when omitted."
+                  },
+                  "grpcClientCertificate": {
+                    "type": "string",
+                    "description": "GRPC only: a PEM client certificate, sent with grpcClientKey. With an ID, a blank value keeps the stored one."
+                  },
+                  "grpcClientKey": {
+                    "type": "string",
+                    "description": "GRPC only: the PEM key of grpcClientCertificate, without a passphrase. With an ID, a blank value keeps the stored one."
+                  },
+                  "grpcServerCaCertificate": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "GRPC only: a PEM CA certificate to trust besides the public roots. With an ID, the stored one applies when omitted, and a blank value tests without it."
                   }
                 }
               }
@@ -23679,7 +23835,7 @@
           "endpoint-connections"
         ],
         "summary": "Update endpoint connection",
-        "description": "Update an existing endpoint connection. A `url` of another origin (scheme, host or port) clears the stored auth token, password and secret header values. A BEARER, API_KEY or BASIC connection must then send its new token or password in the same request, and a masked header value in that request is a 400. Non-secret headers stay. A `url` with a template tag in the host is a 400 while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
+        "description": "Update an existing endpoint connection. A `url` of another origin (scheme, host or port) clears the stored auth token, password, secret header values, and gRPC client certificate and key. A BEARER, API_KEY or BASIC connection must then send its new token or password in the same request, and a masked header value in that request is a 400. Non-secret headers stay. A `url` with a template tag in the host is a 400 while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
         "security": [
           {
             "bearerAuth": []
@@ -23765,6 +23921,26 @@
                       "textPath": "$.delta",
                       "mode": "APPEND",
                       "quietPeriodSeconds": 2
+                    }
+                  }
+                },
+                "Streamed reply, gRPC": {
+                  "summary": "Call a gRPC agent: the URL path names the method, and grpcSchema gives its .proto file",
+                  "value": {
+                    "url": "https://api.example.com/assistant.v1.Assistant/Chat",
+                    "httpMethod": "POST",
+                    "outputMapping": {
+                      "output": "$.text"
+                    },
+                    "streamFormat": "GRPC",
+                    "streamAssembly": {
+                      "preset": "CUSTOM",
+                      "textPath": "$.delta",
+                      "mode": "APPEND"
+                    },
+                    "grpcSchema": {
+                      "format": "PROTO",
+                      "content": "syntax = \"proto3\";\npackage assistant.v1;\n\nmessage ChatRequest {\n  string message = 1;\n}\n\nmessage ChatChunk {\n  string delta = 1;\n}\n\nservice Assistant {\n  rpc Chat(ChatRequest) returns (stream ChatChunk);\n}\n"
                     }
                   }
                 },
@@ -35930,6 +36106,32 @@
                       "quietPeriodSeconds": 2
                     }
                   }
+                },
+                "Streamed reply, gRPC": {
+                  "summary": "A gRPC agent: the URL path names the method, and grpcSchema gives its .proto file",
+                  "value": {
+                    "productId": "prod_123",
+                    "name": "My API Connection",
+                    "url": "https://api.example.com/assistant.v1.Assistant/Chat",
+                    "httpMethod": "POST",
+                    "type": "CONVERSATION",
+                    "authType": "BEARER",
+                    "authToken": "YOUR_AUTH_TOKEN",
+                    "inputTemplate": "{\"message\": \"{{ input.user_message }}\"}",
+                    "outputMapping": {
+                      "output": "$.text"
+                    },
+                    "streamFormat": "GRPC",
+                    "streamAssembly": {
+                      "preset": "CUSTOM",
+                      "textPath": "$.delta",
+                      "mode": "APPEND"
+                    },
+                    "grpcSchema": {
+                      "format": "PROTO",
+                      "content": "syntax = \"proto3\";\npackage assistant.v1;\n\nmessage ChatRequest {\n  string message = 1;\n}\n\nmessage ChatChunk {\n  string delta = 1;\n}\n\nservice Assistant {\n  rpc Chat(ChatRequest) returns (stream ChatChunk);\n}\n"
+                    }
+                  }
                 }
               }
             }
@@ -38685,6 +38887,7 @@
                   "DEEPEVAL",
                   "DETERMINISTIC",
                   "DECISION",
+                  "CODE",
                   "CLASSIFIER"
                 ]
               },

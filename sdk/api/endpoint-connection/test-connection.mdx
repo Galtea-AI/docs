@@ -122,7 +122,7 @@ This method can be called in two ways:
   Set to `true` to test an `http://` or `ws://` URL that is not saved yet. Required when `url` is not encrypted (HTTPS or WSS), unless the deployment allows plain HTTP for every connection. See [HTTP Endpoints](/concepts/product/endpoint-connection#http-endpoints).
 </ResponseField>
 <ResponseField name="stream_format" type="string" optional>
-  How your agent frames a streamed reply: `SSE`, `NDJSON` or `WEBSOCKET`. With an `id`, the stored value applies when omitted. See [Streamed Replies](/concepts/product/endpoint-connection-configuration#streamed-replies).
+  How your agent frames a streamed reply: `SSE`, `NDJSON`, `WEBSOCKET` or `GRPC`. With an `id`, the stored value applies when omitted. See [Streamed Replies](/concepts/product/endpoint-connection-configuration#streamed-replies).
 
   <Requires sdk=">5.20">
   </Requires>
@@ -131,6 +131,30 @@ This method can be called in two ways:
   How a streamed reply becomes one object: a named preset alone, or `CUSTOM` with `text_path` and `mode`, as in [Create](/sdk/api/endpoint-connection/create). Set it together with `stream_format`. With an `id`, the stored value applies when omitted.
 
   <Requires sdk=">5.20">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_schema" type="GrpcSchema" optional>
+  The gRPC schema, as in [Create](/sdk/api/endpoint-connection/create). The test checks that the method of the URL is in it. With an `id`, the stored value applies when omitted.
+
+  <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_client_certificate" type="string" optional>
+  A PEM client certificate, with `grpc_client_key`. With an `id`, `None` or an empty string uses the stored one.
+
+  <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_client_key" type="string" optional>
+  The PEM private key of the client certificate. With an `id`, `None` or an empty string uses the stored one.
+
+  <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_server_ca_certificate" type="string" optional>
+  A PEM CA certificate to trust. With an `id`, the stored value applies when omitted.
+
+  <Requires sdk=">5.26">
   </Requires>
 </ResponseField>
 

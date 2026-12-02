@@ -104,7 +104,7 @@ endpoint_connection = galtea.endpoint_connections.create(
   Replies that mean your agent ended the conversation. On a match, the session completes and is evaluated instead of failing, and the match is never retried. Each `ConversationEndRule` has a `status_code` (100–599) and an optional `body_match`, a `ConversationEndBodyMatch` with a JSONPath `path` and the expected value `equals`. A `2xx` rule needs a `body_match`. At most 20 rules, and only for `CONVERSATION` type. Defaults to no rules. For example, `ConversationEndRule(status_code=409, body_match=ConversationEndBodyMatch(path="$.error.code", equals="conversation_ended"))`. See [Conversation End Rules](/concepts/product/endpoint-connection-configuration#conversation-end-rules).
 </ResponseField>
 <ResponseField name="stream_format" type="string" optional>
-  How your agent frames a streamed reply: `SSE` (Server-Sent Events), `NDJSON` (one JSON object per line) or `WEBSOCKET` (one message per chunk, on a `wss://` or `ws://` URL). Defaults to `None`, which reads one plain JSON reply. Set it together with `stream_assembly`. Other string values are sent to the API unchanged, so values added in newer API versions can be used; the API rejects invalid ones. See [Streamed Replies](/concepts/product/endpoint-connection-configuration#streamed-replies).
+  How your agent frames a streamed reply: `SSE` (Server-Sent Events), `NDJSON` (one JSON object per line), `WEBSOCKET` (one message per chunk, on a `wss://` or `ws://` URL) or `GRPC` (one reply message per chunk, from the method that the URL path names; needs `grpc_schema`). Defaults to `None`, which reads one plain JSON reply. Set it together with `stream_assembly`. Other string values are sent to the API unchanged, so values added in newer API versions can be used; the API rejects invalid ones. See [Streamed Replies](/concepts/product/endpoint-connection-configuration#streamed-replies).
 
   <Requires sdk=">5.20">
   </Requires>
@@ -120,10 +120,34 @@ endpoint_connection = galtea.endpoint_connections.create(
   - `event_field`: JSONPath to the event name in each chunk. Unset uses the SSE event name.
   - `terminal_event`: the event name, or the raw chunk data (for example `[DONE]`), that ends the reply. Unset reads to the end of the stream. With `WEBSOCKET`, unset ends the reply at `quiet_period_seconds` instead.
   - `text_event`: the only event whose chunks give text. Unset takes text from every chunk.
-  - `error_event`: the event name that fails the turn, with the event data in the error. With `NDJSON` or `WEBSOCKET`, set `event_field` too. A named preset fills its own `error_event`, so the API answers `400` to a preset sent with `error_event` beside it.
+  - `error_event`: the event name that fails the turn, with the event data in the error. With `NDJSON`, `WEBSOCKET` or `GRPC`, set `event_field` too. A named preset fills its own `error_event`, so the API answers `400` to a preset sent with `error_event` beside it.
   - `quiet_period_seconds`: `WEBSOCKET` only. The reply ends after this many whole seconds (1 to 30) with no message. It starts at the first message that gives text, so a slow first token is never cut. An agent that sends heartbeat messages, or a reply with no text, needs `terminal_event`. A `WEBSOCKET` connection needs it or `terminal_event`. It needs an SDK newer than 5.21.
 
   <Requires sdk=">5.20">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_schema" type="GrpcSchema" optional>
+  `GRPC` only, and required there: the message types of your agent. `GrpcSchema(format="PROTO", content=...)` takes the text of one proto3 `.proto` file, which may import only the `google/protobuf` files, `google/rpc/status.proto`, and these `google/api` files: `annotations.proto`, `client.proto`, `field_behavior.proto`, `http.proto`, `launch_stage.proto` and `resource.proto`. `GrpcSchema(format="DESCRIPTOR_SET", content=...)` takes a base64 `FileDescriptorSet`, for a schema of several files. The method that the URL names must be in it, as a unary or a server-streaming method. A connection read from `list` holds the format only. See [gRPC Agents](/concepts/product/endpoint-connection-configuration#grpc-agents).
+
+  <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_client_certificate" type="string" optional>
+  `GRPC` only. A PEM client certificate, for an agent that asks for one (mutual TLS). Set it together with `grpc_client_key`. Galtea stores it encrypted and never returns it: a read answers `has_grpc_client_certificate`.
+
+  <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_client_key" type="string" optional>
+  `GRPC` only. The PEM private key of `grpc_client_certificate`, without a passphrase. Galtea stores it encrypted and never returns it: a read answers `has_grpc_client_key`.
+
+  <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="grpc_server_ca_certificate" type="string" optional>
+  `GRPC` only. A PEM CA certificate that this connection trusts, in addition to the public roots, for an agent whose certificate a private CA signed.
+
+  <Requires sdk=">5.26">
   </Requires>
 </ResponseField>
 
@@ -185,5 +209,46 @@ websocket_connection = galtea.endpoint_connections.create(
     stream_format=StreamFormat.WEBSOCKET,
     # Each message holds a piece of the answer in "delta". The reply ends after 2 seconds with no message.
     stream_assembly=StreamAssembly(text_path="$.delta", mode="APPEND", quiet_period_seconds=2),
+)
+```
+
+## gRPC Example
+The URL path names the method of your agent, and `grpc_schema` gives its message types. The `input_template` renders the JSON of the request message, and each reply message is one chunk with lowerCamelCase names. No preset fits gRPC, so set `text_path` and `mode` yourself. See [gRPC Agents](/concepts/product/endpoint-connection-configuration#grpc-agents).
+```python
+# The schema of the agent: one proto3 file. Read it from your .proto file in your own code.
+agent_proto = """
+syntax = "proto3";
+package assistant.v1;
+
+message ChatRequest {
+  string message = 1;
+  string session_id = 2;
+}
+
+message ChatChunk {
+  string delta = 1;
+  string session_id = 2;
+}
+
+service Assistant {
+  rpc Chat(ChatRequest) returns (stream ChatChunk);
+}
+"""
+
+grpc_connection = galtea.endpoint_connections.create(
+    name="grpc-chat-api-" + run_identifier,
+    product_id=product_id,
+    # The URL path names the method: /<package>.<Service>/<Method>.
+    url="https://api.example.com/assistant.v1.Assistant/Chat",
+    type=EndpointConnectionType.CONVERSATION,
+    auth_type="BEARER",
+    auth_token="YOUR_AUTH_TOKEN",
+    # The JSON of the request message. Galtea encodes it as a ChatRequest.
+    input_template='{"message": "{{ input.user_message }}", "sessionId": "{{ session_id }}"}',
+    output_mapping={"output": "$.text", "session_id": "$.final.sessionId"},
+    stream_format=StreamFormat.GRPC,
+    # Each reply message is one chunk, as JSON with lowerCamelCase names.
+    stream_assembly=StreamAssembly(text_path="$.delta", mode="APPEND"),
+    grpc_schema=GrpcSchema(format=GrpcSchemaFormat.PROTO, content=agent_proto),
 )
 ```
