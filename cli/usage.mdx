@@ -98,6 +98,32 @@ galtea versions create < version.json
 
 Use JSON on stdin when a value holds a comma or a brace, such as a prompt or an input template. The `key: value` form reads a comma as the start of the next field.
 
+#### Example: an endpoint connection to a gRPC agent
+
+This example connects the agent of `assistant.proto` from [Example 4: A gRPC Agent](/sdk/tutorials/connect-a-streaming-agent#example-4-a-grpc-agent). The URL path names the method, and `grpcSchema` holds the text of the `.proto` file. [jq](https://jqlang.org) builds the body, so you do not escape the file by hand.
+
+```bash
+# Build the body with jq: --rawfile puts the text of assistant.proto in one JSON string
+jq -n --rawfile proto assistant.proto '{
+  productId: "YOUR_PRODUCT_ID",
+  name: "grpc-chat-api",
+  type: "CONVERSATION",
+  url: "https://api.example.com/assistant.v1.Assistant/Chat",
+  httpMethod: "POST",
+  authType: "BEARER",
+  authToken: "YOUR_AUTH_TOKEN",
+  inputTemplate: "{\"message\": \"{{ input.user_message }}\", \"sessionId\": \"{{ session_id }}\"}",
+  outputMapping: { output: "$.text", session_id: "$.final.sessionId" },
+  streamFormat: "GRPC",
+  streamAssembly: { preset: "CUSTOM", textPath: "$.delta", mode: "APPEND" },
+  grpcSchema: { format: "PROTO", content: $proto }
+}' > grpc-connection.json
+
+galtea endpoint-connections create < grpc-connection.json
+```
+
+Each field has the meaning it has in the API. See [gRPC Agents](/concepts/product/endpoint-connection-configuration#grpc-agents) for the TLS fields and the rules.
+
 ### Finding the docs of your platform
 
 Run `galtea docs` to see where the docs of your platform version live.
