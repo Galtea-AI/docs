@@ -8847,13 +8847,13 @@
             "minimum": 0,
             "maximum": 100,
             "example": 87.5,
-            "description": "How close the judge's scores are to the human annotations, in percent: 100 minus the average distance between the two scores, where \"Partially correct\" is 0.5. Higher is better. Null below `minAnnotationsForAgreement` annotated evaluations, and for a Human Evaluation metric, which has no judge."
+            "description": "How close the judge's scores are to the human annotations, in percent: 100 minus the average distance between the two scores, where \"Partially correct\" is 0.5. A case judged several times counts once, at the mean of the agreements of its judgments. Higher is better. Null below `minAnnotationsForAgreement` annotated cases, and for a Human Evaluation metric, which has no judge."
           },
           "annotationCount": {
             "type": "integer",
             "minimum": 0,
             "example": 24,
-            "description": "Evaluations of this revision that carry both the judge's score and a human annotation, on the products the caller reads. An annotation counts for every revision of its metric that judged the same case."
+            "description": "Cases that this revision judged and that carry a human annotation, on the products the caller reads. A case judged several times counts once. An annotation counts for every revision of its metric that judged the same case."
           },
           "evaluationCount": {
             "type": "integer",
@@ -8866,7 +8866,7 @@
             "minimum": 0,
             "exclusiveMinimum": true,
             "example": 10,
-            "description": "The fewest annotated evaluations that show an `agreement`."
+            "description": "The fewest annotated cases that show an `agreement`."
           }
         },
         "required": [
@@ -10497,7 +10497,7 @@
             "type": "integer",
             "minimum": 0,
             "example": 24,
-            "description": "Evaluations of this revision that carry both the judge's score and a human annotation, on the products the caller reads. An annotation counts for every revision of its metric that judged the same case."
+            "description": "Cases that this revision judged and that carry a human annotation, on the products the caller reads. A case judged several times counts once. An annotation counts for every revision of its metric that judged the same case."
           },
           "agreement": {
             "type": "number",
@@ -10505,7 +10505,7 @@
             "minimum": 0,
             "maximum": 100,
             "example": 87.5,
-            "description": "How close the judge's scores are to the human annotations, in percent: 100 minus the average distance between the two scores, where \"Partially correct\" is 0.5. Higher is better. Null below 10 annotated evaluations, and for a Human Evaluation metric, which has no judge."
+            "description": "How close the judge's scores are to the human annotations, in percent: 100 minus the average distance between the two scores, where \"Partially correct\" is 0.5. A case judged several times counts once, at the mean of the agreements of its judgments. Higher is better. Null below 10 annotated cases, and for a Human Evaluation metric, which has no judge."
           },
           "averageJudgeTokens": {
             "type": "number",
@@ -10897,32 +10897,39 @@
         "properties": {
           "evaluationId": {
             "type": "string",
-            "description": "The revision's latest judgment of the case."
+            "description": "The latest of the revision's judgments of the case."
           },
           "score": {
             "type": "number",
             "example": 0.5,
-            "description": "The judge's score, 0 to 1."
+            "description": "The mean of the judge's scores over the revision's live judgments of the case, 0 to 1."
+          },
+          "judgmentCount": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1,
+            "description": "How many of the revision's live judgments of the case `score` averages."
           },
           "judgeInputTokens": {
             "type": "integer",
             "nullable": true,
-            "description": "Tokens the judge received. Null when it reported no usage, or without `evaluation.readInference` on the product."
+            "description": "Mean tokens the judge received, over the judgments of the case that reported usage. Null when none did, or without `evaluation.readInference` on the product."
           },
           "judgeOutputTokens": {
             "type": "integer",
             "nullable": true,
-            "description": "Tokens the judge produced, reasoning included. Null as `judgeInputTokens`."
+            "description": "Mean tokens the judge produced, reasoning included, over the judgments of the case that reported usage. Null as `judgeInputTokens`."
           },
           "judgeReasoningTokens": {
             "type": "integer",
             "nullable": true,
-            "description": "Reasoning tokens, counted inside `judgeOutputTokens`. Null as `judgeInputTokens`."
+            "description": "Mean reasoning tokens over the judgments of the case that reported usage, counted inside `judgeOutputTokens`. Null as `judgeInputTokens`, or when any of those judgments reported no reasoning."
           }
         },
         "required": [
           "evaluationId",
           "score",
+          "judgmentCount",
           "judgeInputTokens",
           "judgeOutputTokens",
           "judgeReasoningTokens"
@@ -10980,7 +10987,7 @@
           "paired": {
             "type": "integer",
             "minimum": 0,
-            "description": "Annotated cases that both revisions judged, on the products the caller reads. Each revision counts its latest live judgment of a case."
+            "description": "Annotated cases that both revisions judged, on the products the caller reads. Each revision scores a case on the mean of its live judgments of it."
           },
           "better": {
             "type": "integer",
@@ -10993,13 +11000,31 @@
           "same": {
             "type": "integer",
             "minimum": 0
+          },
+          "fromAgreement": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "example": 87.5,
+            "description": "How close the path revision's judge is to the human annotations over the `paired` cases, in percent: 100 minus the average distance between its scores of a case and the human score, one value per case, at the mean of the agreements of its judgments. Null below 10 paired cases."
+          },
+          "toAgreement": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "example": 90,
+            "description": "The same as `fromAgreement`, for the `with` revision."
           }
         },
         "required": [
           "paired",
           "better",
           "worse",
-          "same"
+          "same",
+          "fromAgreement",
+          "toAgreement"
         ]
       },
       "RevisionComparison": {
@@ -12725,6 +12750,7 @@
               "TRANSLATION",
               "CORRECTION",
               "AGENTIC_WORKFLOW",
+              "SOFTWARE_DEVELOPMENT",
               "OTHER",
               null
             ],
@@ -13046,6 +13072,7 @@
               "TRANSLATION",
               "CORRECTION",
               "AGENTIC_WORKFLOW",
+              "SOFTWARE_DEVELOPMENT",
               "OTHER",
               null
             ],
@@ -13418,6 +13445,7 @@
               "TRANSLATION",
               "CORRECTION",
               "AGENTIC_WORKFLOW",
+              "SOFTWARE_DEVELOPMENT",
               "OTHER",
               null
             ],
@@ -13516,6 +13544,7 @@
               "TRANSLATION",
               "CORRECTION",
               "AGENTIC_WORKFLOW",
+              "SOFTWARE_DEVELOPMENT",
               "OTHER",
               null
             ],
@@ -40369,7 +40398,7 @@
           "revisions"
         ],
         "summary": "Compare the judges of two revisions on the same annotated cases",
-        "description": "For each annotated case that both revisions judged, the human score, each revision's latest judgment and whether the `with` revision's judge got closer to the human score (`better`), further (`worse`) or stayed as close (`same`). Ordered worse first, then better, then same, the largest change first. The summary counts every change, whatever `changes` lists. Both ids are revision ids of the same metric; a metric id answers 404. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "For each annotated case that both revisions judged, the human score, each revision's score of the case and whether the `with` revision's judge got closer to the human score (`better`), further (`worse`) or stayed as close (`same`). A revision that judged a case several times scores it on the mean of its live judgments, so the case weighs once, and the case's agreement is the mean of the agreements of its judgments, so a judge that swings around the human score does not read as exact. Ordered worse first, then better, then same, the largest change first. The summary counts every change, whatever `changes` lists, and gives each revision's agreement over the same cases. Both ids are revision ids of the same metric; a metric id answers 404. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
