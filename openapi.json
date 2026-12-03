@@ -6050,6 +6050,123 @@
           "score"
         ]
       },
+      "CodeMetricDryRunBody": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80000,
+            "description": "The Python file to test. It defines a function named `measure`.",
+            "example": "def measure(actual_output):\n    return 1.0 if actual_output else 0.0\n"
+          },
+          "inferenceResultIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "The traces to score, 1 to 20. Results come back in this order.",
+            "example": [
+              "inferenceResult_123"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "inferenceResultIds"
+        ]
+      },
+      "CodeMetricDryRunTrace": {
+        "type": "object",
+        "properties": {
+          "inferenceResultId": {
+            "type": "string",
+            "example": "inferenceResult_123"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "scored",
+              "failed",
+              "not_run",
+              "skipped"
+            ],
+            "description": "`scored`: `measure` returned a score. `failed`: the code raised or hit a sandbox limit, and `error` says which. `not_run`: the dry run ran out of time or lost the sandbox before this trace. `skipped`: a real run would skip this trace, and `reason` says why."
+          },
+          "score": {
+            "type": "number",
+            "nullable": true,
+            "description": "From 0 to 1. Set only when `scored`."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reason `measure` returned, the skip reason, or for `not_run` `time_budget` or `runner_unavailable`."
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "What failed in the code, with its line. Set only when `failed`."
+          }
+        },
+        "required": [
+          "inferenceResultId",
+          "outcome",
+          "score",
+          "reason",
+          "error"
+        ]
+      },
+      "CodeMetricDryRun": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ran",
+              "failed"
+            ],
+            "description": "`failed`: the code does not load, and `error` says why; no trace was scored."
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the code does not load, with its line."
+          },
+          "arguments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The trace values `measure` takes.",
+            "example": [
+              "actual_output",
+              "expected_output"
+            ]
+          },
+          "runnerVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "traces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeMetricDryRunTrace"
+            },
+            "description": "One result per asked trace, in the asked order, when the code loads. Empty when it does not."
+          }
+        },
+        "required": [
+          "outcome",
+          "error",
+          "arguments",
+          "runnerVersion",
+          "traces"
+        ]
+      },
       "RevisionAnnotatedCasesEvaluation": {
         "type": "object",
         "properties": {
@@ -41138,6 +41255,105 @@
           },
           "409": {
             "description": "Another call is already evaluating the annotated cases of this revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/metrics/code/dry-run": {
+      "post": {
+        "operationId": "dryRunCodeMetric",
+        "tags": [
+          "metrics-v2"
+        ],
+        "summary": "Test a code metric on traces",
+        "description": "Runs a code metric that is not saved on 1 to 20 stored traces, in the code metric sandbox. The code is checked first: code that does not load answers its error and no trace result. Code that loads answers one result per trace. Each trace gets the values a real run of the metric would give `measure`, and a trace a real run would skip comes back skipped. Persists nothing and consumes no credits. Answers 400 where the deployment does not enable code metrics. The dry run stops starting traces after 60 seconds.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "code-dry-run",
+        "x-stability-level": "alpha",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeMetricDryRunBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The code was checked: its error when it does not load, else one result per trace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeMetricDryRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A trace was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The evaluator could not run the code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every code metric sandbox is busy: retry after the `Retry-After` seconds",
             "content": {
               "application/json": {
                 "schema": {
