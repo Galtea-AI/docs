@@ -14,6 +14,10 @@ A revision's Evaluations tab now lists every evaluation when it opens, not only 
 
 When the Galtea assistant cannot produce an answer, it now shows its retry message. Before, it showed a blank reply. The assistant can also write longer answers than before.
 
+## A Plain Endpoint Reply Over 32 MiB Now Fails the Turn
+
+When an Endpoint Connection gets a reply that is not streamed, Galtea now reads at most 32 MiB of it, counted after decompression. A larger reply fails the turn with an error that names the limit, and the turn is not retried. An error reply (not 2xx) is cut at the same size and keeps its status. A self-hosted deployment can change the limit with `ENDPOINT_REPLY_MAX_BYTES`. See [Output Mapping](/concepts/product/endpoint-connection-configuration#output-mapping).
+
 ## Clearer Metric and Revision Pages
 
 When a revision has no annotated case to score, the dialog now says why, for example that the revision already scored them all. You can annotate a skipped evaluation from its Traces tab when there is an output to judge. The Update Metric form edits tags again and gives the description several lines, and the Metric card shows when the metric was created. The evaluation list of a metric no longer reloads every few seconds while one of its revisions is optimizing.
