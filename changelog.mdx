@@ -10,6 +10,10 @@ icon: "newspaper"
 
 A product for an agent that writes, reviews, tests or fixes source code can now have the primary task `Software development`. Pick it in the dashboard, set it through the API, or let the onboarding AI suggest it from the product description. The SDK reads it as `PrimaryTask.SOFTWARE_DEVELOPMENT`.
 
+## Coding Task Datasets
+
+You can now create datasets of the new type `CODING_TASK` (`DatasetType.CODING_TASK` in the SDK) to hold coding tasks built from merged pull requests. Each test case has the issue text as input, the team's code diff as expected output, and the base commit and the tests that must pass as context. Galtea checks this shape on upload, and a dataset of any type now refuses a second test case with the same `context.instance_id`.
+
 ## Fail-to-pass and Pass-to-pass Metrics for Coding Agents
 
 Every organization now has two Galtea metrics for coding agents: [Fail-to-pass](/concepts/metric/fail-to-pass), the share of the tests a pull request adds that pass after the agent's change, and [Pass-to-pass](/concepts/metric/pass-to-pass), the share of the tests that passed before and still pass. Both are Self-Hosted: your run uploads the scores, and you can link both metrics to your specifications. A run that uses those specifications must send the score of each linked metric in its `metrics` array. Without it, a run for a single session, or a batch run that names its metrics, answers 400, and a batch run that takes its metrics from each session's specification lists the failure of each session that lacks the score. Since November 30, 2026, the names `Fail-to-pass` and `Pass-to-pass` are reserved: creating a metric with either name answers 400.
