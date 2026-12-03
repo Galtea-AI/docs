@@ -1,0 +1,42 @@
+---
+title: "Pass-to-pass"
+description: "Share of the tests that passed before the agent's change and still pass after it. A Self-Hosted metric: your coding-agent run computes the score and uploads it."
+icon: "shield-check"
+---
+
+The Pass-to-pass metric is a [Self-Hosted](/concepts/metric/evaluation-types#self-hosted) metric that Galtea provides to every organization. It scores a coding agent on the tests that already passed before its change: a good change keeps them passing. Use it with [Fail-to-pass](/concepts/metric/fail-to-pass), which checks that the change makes the new tests pass.
+
+<Note>
+Since November 30, 2026, the names `Fail-to-pass` and `Pass-to-pass` are reserved for Galtea's metrics. Creating a metric with either name answers 400.
+</Note>
+
+## Evaluation Parameters
+
+None. Galtea runs no judge for this metric: your run computes the score and uploads it.
+
+## How Is It Calculated?
+
+Your coding-agent run computes the score for each test case:
+
+```
+score = passing_tests_that_still_pass / passing_tests
+```
+
+Where `passing_tests` is the number of tests that passed before the agent's change, and `passing_tests_that_still_pass` is how many of them still pass after it. Upload the score as a number from 0 to 1, like any Self-Hosted score, for example `{'name': 'Pass-to-pass', 'score': 1.0}`.
+
+If you link Pass-to-pass to a specification and run an evaluation from that specification, send the score for Pass-to-pass in the `metrics` array of the request. Without it, a run for a single session, or a batch run that names its metrics, answers 400 and creates nothing. A batch run that takes its metrics from each session's specification lists the failure of each session that lacks the score.
+
+## Interpretation of Scores
+
+- **1.0**: the change breaks no test that passed before.
+- **0.9**: for example, 18 of 20 tests that passed before still pass.
+- **0.0**: every test that passed before now fails.
+
+The metric passes at a score of 0.5 or above.
+
+## Suggested Test Case Types
+
+Use Pass-to-pass when evaluating:
+
+- **Coding agents** that change an existing codebase, to catch regressions that the new tests do not cover.
+- **Agent comparisons** across teams or versions: every team uses the same metric, so Analytics can compare the scores within your organization.
