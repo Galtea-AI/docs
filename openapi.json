@@ -7139,7 +7139,7 @@
           "parentMetricId": {
             "type": "string",
             "nullable": true,
-            "description": "The revision this metric is revised from. The new metric joins its family and becomes the family's only active revision: the family's current active revision becomes legacy, whether it is this one or not. The parent must not be under optimization or waiting for review, and the revision must be in the parent's organization. Omit it or send null to start a new family.",
+            "description": "The revision this metric is revised from. The new metric joins its family and becomes the family's only active revision: the family's current active revision becomes legacy, whether it is this one or not. The parent must not be under optimization, and the revision must be in the parent's organization. Omit it or send null to start a new family.",
             "example": "metric_122"
           },
           "userGroupIds": {
@@ -7905,7 +7905,7 @@
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where an optimization attempt stands. Null for a metric that did not come from an optimization. A candidate waiting for review is legacy until it is activated."
+            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
           },
           "judgeGenerationSettings": {
             "type": "object",
@@ -8506,7 +8506,7 @@
                   "NOT_USED",
                   "INSUFFICIENT"
                 ],
-                "description": "`SPLIT`: some evaluations are kept for validation. `NOT_USED`: none is, and every one trains. `INSUFFICIENT`: optimize would be refused, by a count gate (too few annotations or disagreements) or because the evaluations earlier attempts kept for validation leave too few to train on."
+                "description": "`SPLIT`: some evaluations are kept for validation. `NOT_USED`: none is, and every one trains. `INSUFFICIENT`: optimize would be refused, by a count gate (too few annotations or disagreements), by a refusal of the revision itself (on `/v2/revisions` only), or because the evaluations earlier attempts kept for validation leave too few to train on."
               },
               "trainingRows": {
                 "type": "integer",
@@ -8524,6 +8524,11 @@
                 "type": "string",
                 "nullable": true,
                 "description": "The 400 message optimize would answer, from the same count gates and split the run applies. Set only when `status` is `INSUFFICIENT`."
+              },
+              "refusal": {
+                "type": "string",
+                "nullable": true,
+                "description": "Set only by `/v2/revisions`, and only when optimize refuses the revision itself (the refusals listed on `plannedSplit`): the same text as `reason`. No annotation lifts it, so a client shows it before any count gate."
               }
             },
             "required": [
@@ -8533,7 +8538,7 @@
               "reason"
             ],
             "additionalProperties": false,
-            "description": "The split the next optimize would make. Null for a metric that cannot be optimized: one with no organization, a source other than `PARTIAL_PROMPT`, or a legacy revision."
+            "description": "The split the next optimize would make. For a revision that optimize refuses (one with no organization, a source other than `PARTIAL_PROMPT`, a revision being optimized, a failed attempt, a retired judge model or a `maxOutputTokens` below the floor), `/v2/revisions` answers `INSUFFICIENT` with the refusal as `reason`, and `/metrics` answers null, as it does for any revision that is not active."
           }
         },
         "required": [
@@ -9014,7 +9019,7 @@
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where an optimization attempt stands. Null for a metric that did not come from an optimization. A candidate waiting for review is legacy until it is activated."
+            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
           },
           "excludedFromAnalyticsAt": {
             "type": "string",
@@ -9786,7 +9791,7 @@
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where an optimization attempt stands. Null for a metric that did not come from an optimization. A candidate waiting for review is legacy until it is activated."
+            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
           },
           "optimizationValidation": {
             "type": "object",
@@ -10379,7 +10384,7 @@
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where an optimization attempt stands. Null for a metric that did not come from an optimization. A candidate waiting for review is legacy until it is activated."
+            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
           },
           "optimizationValidation": {
             "type": "object",
@@ -10764,7 +10769,12 @@
             "type": "string",
             "minLength": 1,
             "example": "metric_123",
-            "description": "The metric to revise. The new revision becomes the metric's active one, and the previous active one becomes legacy."
+            "description": "The metric to revise. Unless `pendingReview` is true, the new revision becomes the metric's active one, and the previous active one becomes legacy."
+          },
+          "pendingReview": {
+            "type": "boolean",
+            "example": true,
+            "description": "When true, the new revision waits for review: the active revision stays active until you activate this one with POST /v2/revisions/{id}/activate, or discard it with POST /v2/revisions/{id}/discard. It then takes no specificationIds and no userGroupIds: activation moves the active revision's links to it. Defaults to false: the revision becomes active at once."
           },
           "parentRevisionId": {
             "type": "string",
@@ -11050,7 +11060,7 @@
             "example": [
               "ug_123"
             ],
-            "description": "User groups to link to the revision. Required for a Human Evaluation metric."
+            "description": "User groups to link to the revision. Required for a Human Evaluation metric, unless pendingReview is true; with pendingReview it must be omitted."
           },
           "specificationIds": {
             "type": "array",
@@ -11083,6 +11093,11 @@
         "required": [
           "name"
         ],
+        "additionalProperties": false
+      },
+      "OptimizeRevisionBody": {
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       },
       "RevisionReplayCandidateCount": {
@@ -38658,7 +38673,7 @@
           "metrics"
         ],
         "summary": "Optimize metric",
-        "description": "Starts an optimization run that sends the metric's human-annotated evaluations to the metrics-generator service, which uses the gap between AI and human scores to produce a candidate judge prompt. Only PARTIAL_PROMPT metrics owned by an organization can be optimized, and the source must be its family's active revision with no candidate already awaiting review. Rejected with 400 unless the metric has at least `minAnnotations` evaluations annotated by a human AND `minDisagreements` of those disagree with the AI score. A caller limited to the products its user groups grant sends, and counts, the evaluations of those products only; both thresholds are returned by `GET /metrics/{id}/human-annotation-count` (defaults `10` and `5`, configurable via the `OPTIMIZE_MIN_ANNOTATIONS_HARD` / `OPTIMIZE_MIN_DISAGREEMENTS_HARD` env vars). From 30 annotated evaluations the run holds out a validation set (one third of them, at least 10, chosen by session) that the optimizer only scores after its search and never searches on. Sessions kept from earlier attempts of the metric stay held out. The split, and the validation results once the run finishes, are on `optimizationValidation` of the metric. The caller needs `metric.create` and `metric.update` on the source, since applying or declining the candidate needs `metric.update`. Returns a placeholder metric with isBeingOptimized=true; once the run finishes, the source is untouched and the result is a candidate to review with `POST /metrics/{id}/activate-optimization` or `POST /metrics/{id}/decline-optimization`. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Starts an optimization run that sends the metric's human-annotated evaluations to the metrics-generator service, which uses the gap between AI and human scores to produce a candidate judge prompt. Only PARTIAL_PROMPT metrics owned by an organization can be optimized, and the source must be its family's active revision with no other optimization running. Rejected with 400 unless the metric has at least `minAnnotations` evaluations annotated by a human AND `minDisagreements` of those disagree with the AI score. A caller limited to the products its user groups grant sends, and counts, the evaluations of those products only; both thresholds are returned by `GET /metrics/{id}/human-annotation-count` (defaults `10` and `5`, configurable via the `OPTIMIZE_MIN_ANNOTATIONS_HARD` / `OPTIMIZE_MIN_DISAGREEMENTS_HARD` env vars). From 30 annotated evaluations the run holds out a validation set (one third of them, at least 10, chosen by session) that the optimizer only scores after its search and never searches on. Sessions kept from earlier attempts of the metric stay held out. The split, and the validation results once the run finishes, are on `optimizationValidation` of the metric. The caller needs `metric.create` and `metric.update` on the source, since activating or discarding the candidate needs `metric.update`. Returns a placeholder metric with isBeingOptimized=true; once the run finishes, the source is untouched and the result is a candidate to review with `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard`. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -38732,7 +38747,7 @@
             }
           },
           "400": {
-            "description": "Metric is not eligible for optimization \u2014 wrong source, no organizationId, the source is legacy, a candidate for this metric is already waiting for review, fewer than `minAnnotations` annotated evaluations, fewer than `minDisagreements` annotations where the human verdict flips the AI's (binarized at the metric's pass threshold), or the sessions kept from earlier attempts leave too few evaluations or disagreements to optimize on. For a caller limited to the products its user groups grant, only the evaluations of those products count. Read both thresholds and the current counts from `GET /metrics/{id}/human-annotation-count`.",
+            "description": "Metric is not eligible for optimization \u2014 wrong source, no organizationId, the source is legacy, fewer than `minAnnotations` annotated evaluations, fewer than `minDisagreements` annotations where the human verdict flips the AI's (binarized at the metric's pass threshold), or the sessions kept from earlier attempts leave too few evaluations or disagreements to optimize on. For a caller limited to the products its user groups grant, only the evaluations of those products count. Read both thresholds and the current counts from `GET /metrics/{id}/human-annotation-count`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -38781,7 +38796,7 @@
           "metrics"
         ],
         "summary": "Activate an optimized judge prompt",
-        "description": "Makes this optimization candidate the active revision: it takes the source metric's name, description and tags, the source's specifications and user groups are linked to it too, and the source becomes legacy \u2014 all in one step. Repeating it on a candidate already activated returns 200 with the metric and changes nothing. Rejected with 400 if the candidate was declined or is otherwise not waiting for review, if the source changed since the candidate was created (revised, deleted, or already flipped legacy), or if the source's judge model is no longer selectable.",
+        "description": "Makes this candidate waiting for review the active revision of its metric, whichever revision is active now: the active revision becomes legacy and its specifications are linked to the candidate, in one step. It calls the same activation as `POST /v2/revisions/{id}/activate`, so it also activates a legacy revision. Repeating it on the active revision returns 200 with the metric and changes nothing. Rejected with 400 if the revision was discarded, failed or found no improvement, is being optimized, or if its judge model is no longer selectable.",
         "security": [
           {
             "bearerAuth": []
@@ -38891,14 +38906,17 @@
         "tags": [
           "metrics"
         ],
-        "summary": "Keep the current judge prompt over an optimized candidate",
-        "description": "Leaves the source metric unchanged and keeps this optimization candidate in revision history as not activated. Another optimization can then be started from the source. Repeating it on a candidate already declined returns 200 with the metric and changes nothing. Rejected with 400 if the candidate was activated or is otherwise not waiting for review.",
+        "summary": "Keep the current judge prompt over an optimized candidate (deprecated)",
+        "description": "Deprecated: call `POST /v2/revisions/{id}/discard`, which discards the same candidate. Leaves the active revision unchanged and keeps this candidate in revision history as discarded (`DECLINED`). Repeating it on a candidate already discarded returns 200 with the metric and changes nothing. Rejected with 400 if the revision is not waiting for review.",
         "security": [
           {
             "bearerAuth": []
           }
         ],
         "x-cli-name": "decline-optimization",
+        "deprecated": true,
+        "x-sunset": "2028-01-17",
+        "x-replacement": "discardRevision",
         "parameters": [
           {
             "schema": {
@@ -39941,7 +39959,7 @@
           "revisions"
         ],
         "summary": "Create revision",
-        "description": "Create a revision of a metric, from its active revision or from the revision that `parentRevisionId` names. The new revision becomes the active one, and the old active one becomes legacy. A revision keeps the metric's name, description, tags and evaluation type. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Create a revision of a metric, from its active revision or from the revision that `parentRevisionId` names. The new revision becomes the active one, and the old active one becomes legacy. With `pendingReview` true it waits for review instead, and the active one stays active. A revision keeps the metric's name, description, tags and evaluation type, so the body takes its own `name`, the judge settings and links only. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -40005,7 +40023,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body, an unknown field such as `source`, a name of \"R\" followed by digits other than the revision's own label, a metric with no active revision, or a metric the caller does not own, such as a Galtea metric",
+            "description": "Invalid request body, an unknown field such as `source`, a name of \"R\" followed by digits other than the revision's own label, specificationIds or userGroupIds on a revision waiting for review, a metric with no active revision, or a metric the caller does not own, such as a Galtea metric",
             "content": {
               "application/json": {
                 "schema": {
@@ -40907,6 +40925,79 @@
         }
       }
     },
+    "/v2/revisions/{id}/human-annotation-count": {
+      "get": {
+        "operationId": "getRevisionHumanAnnotationCount",
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Count the annotations an optimization from a revision learns from",
+        "description": "What `POST /v2/revisions/{id}/optimize` would start from this revision. `count` is the number of evaluations of this revision, in the products where the caller may read evaluations, that have both an AI score and a human annotation, and `disagreementCount` those whose human verdict flips the AI's at the metric's pass threshold: the rows the optimizer learns from. A revision with no evaluations of its own counts 0, even when the cases of its metric are annotated. Optimize refuses fewer than `minAnnotations` or `minDisagreements`. `plannedSplit` is the split the run would make, or the refusal it would answer, as `status` `INSUFFICIENT` with the 400 message as `reason`: for too few rows, or for a revision that optimize refuses itself. The id is a revision id. A metric id answers 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "get-human-annotation-count",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+              "example": "revision_123"
+            },
+            "required": true,
+            "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Annotation counts, thresholds and the planned split",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricOptimizationEligibility"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The revision's metric is outside the products the caller's user groups grant, or no user group of the caller lists metric.read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Revision not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v2/revisions/{id}/exclude-from-analytics": {
       "post": {
         "operationId": "excludeRevisionFromAnalytics",
@@ -41160,7 +41251,7 @@
           "revisions"
         ],
         "summary": "Mark a revision as active",
-        "description": "Make this legacy revision the active one of its metric, and the current active revision legacy, in one step. The specifications linked to the former active revision link this one instead. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is an optimization candidate that nobody applied (failed, declined, waiting for review or with no improvement). The judge model of the revision is retired. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
+        "description": "Make this legacy revision or candidate waiting for review the active one of its metric, and the current active revision legacy, in one step, whichever revision is active now. The specifications linked to the former active revision link this one instead. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is a discarded, failed or no-improvement attempt. The judge model of the revision is retired. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
         "security": [
           {
             "bearerAuth": []
@@ -41255,6 +41346,254 @@
           },
           "403": {
             "description": "The caller may not update this revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Revision not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/revisions/{id}/discard": {
+      "post": {
+        "operationId": "discardRevision",
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Discard a revision waiting for review",
+        "description": "Discard this candidate waiting for review, made by hand or by an optimization. It stays in the revision list with the status `DECLINED`, and can never become active. The active revision does not change. Discarding a discarded revision changes nothing. It answers 400 for a revision that is not waiting for review, the active one included, and for a revision of a Galtea metric. The id is a revision id. A metric id answers 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "discard",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+              "example": "revision_123"
+            },
+            "required": true,
+            "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "$ref": "#/components/parameters/Prefer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The discarded revision. The body is the resource as its GET answers it.",
+            "headers": {
+              "Content-Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the resource in the body; absent when there is no body"
+                },
+                "required": false,
+                "description": "The path of the resource in the body; absent when there is no body"
+              },
+              "Preference-Applied": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "return=minimal"
+                  ],
+                  "description": "Present when the API honored `Prefer: return=minimal`"
+                },
+                "required": false,
+                "description": "Present when the API honored `Prefer: return=minimal`"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revision"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No body: the client sent `Prefer: return=minimal`, or the read after the write failed.",
+            "headers": {
+              "Preference-Applied": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "return=minimal"
+                  ],
+                  "description": "Present when the API honored `Prefer: return=minimal`"
+                },
+                "required": false,
+                "description": "Present when the API honored `Prefer: return=minimal`"
+              }
+            }
+          },
+          "400": {
+            "description": "A revision of a Galtea metric, or one that is not waiting for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not update this revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Revision not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/revisions/{id}/optimize": {
+      "post": {
+        "operationId": "optimizeRevision",
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Optimize a judge from a revision",
+        "description": "Starts an optimization from this revision: the metrics-generator service rewrites its judge prompt from the gap between the AI scores and the human annotations of the revision's evaluations. Any revision of an organization's PARTIAL_PROMPT metric can be the starting point, the active one, a legacy one or a candidate, unless it is being optimized, is a failed attempt, has a retired judge model or has a maxOutputTokens below the floor. It answers 400 unless the revision has at least `minAnnotations` annotated evaluations and `minDisagreements` of them disagree with the AI score, both read from `GET /v2/revisions/{id}/human-annotation-count`, or when another optimization of the metric is running. From 30 annotated evaluations the run holds out a validation set that it only scores after its search. The caller needs `metric.create` and `metric.update`. It answers the placeholder revision, `isBeingOptimized` true, a child of this one. Once the run finishes it is a candidate to review with `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard`, and the active revision does not change until then. The id is a revision id. A metric id answers 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "optimize",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+              "example": "revision_123"
+            },
+            "required": true,
+            "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "$ref": "#/components/parameters/Prefer"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptimizeRevisionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The placeholder revision of the run. On `Prefer: return=minimal`, or when the read after the write fails, the answer has no body.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the new resource"
+                },
+                "required": true,
+                "description": "The path of the new resource"
+              },
+              "Content-Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the resource in the body; absent when there is no body"
+                },
+                "required": false,
+                "description": "The path of the resource in the body; absent when there is no body"
+              },
+              "Preference-Applied": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "return=minimal"
+                  ],
+                  "description": "Present when the API honored `Prefer: return=minimal`"
+                },
+                "required": false,
+                "description": "Present when the API honored `Prefer: return=minimal`"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revision"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A revision that cannot be a starting point (a Galtea metric, a source other than PARTIAL_PROMPT, a revision being optimized, a failed attempt, a retired judge model), too few annotations or disagreements, another optimization of the metric running, or an invalid body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No user group of the caller lists metric.create and metric.update for this revision",
             "content": {
               "application/json": {
                 "schema": {

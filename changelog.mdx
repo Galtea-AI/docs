@@ -22,6 +22,10 @@ When an OTLP batch sent to Galtea holds a span that Galtea already stored, Galte
 
 When an admin deletes a user, or an organization is deleted, Galtea now also deletes that user's contact from Mailjet. Before this fix the delete request failed, and the contact stayed in Mailjet with the email and its properties.
 
+## One Menu for Every Revision
+
+A revision's row in **Revision History** and its **Revision** card now offer the same actions, with the new **Select as active revision** that makes it the active one. **Delete metric** in the metric menu deletes a metric with all its revisions, and **Delete revision** deletes one revision other than the active one. See [Revisions and Analytics](/concepts/metric#revisions-and-analytics).
+
 ## Metric Evaluations Tab Opens Unfiltered
 
 A revision's Evaluations tab now lists every evaluation when it opens, not only those with agreement at most 50%. Most evaluations have no human score, so the old default often showed an empty list. The Agreement filter stays next to Filters for when you want the disagreements.
@@ -65,6 +69,14 @@ Every organization now has two Galtea metrics for coding agents: [Fail-to-pass](
 ## Revision Comparisons Count Each Evaluation Once
 
 When you compare two revisions of a metric, a revision that judged an evaluation more than once now shows the mean of its scores, marked **mean of N**. Its agreement with the human score is the mean of the agreements of those scores, so a judge that swings around the human score no longer looks exact, and a revision's agreement counts each case once. The **Agreement with human** card now covers the same compared evaluations as the **Agreement change** counts, so the two figures agree.
+
+## One New Revision Menu to Improve a Judge
+
+The metric page header now has a **New Revision** menu. **Edit manually** opens the revision form. When you save it, a dialog offers to evaluate the new revision on your annotated cases, with the case count and the credits, and starts nothing until you confirm. **Optimize with AI** starts from the revision you pick, legacy ones included, and says how many more evaluations to annotate when there are too few. Each row of the **Revision History** table also offers **New revision from this revision**. Through the API, start a run from a revision with `POST /v2/revisions/{id}/optimize`. It refuses a revision being optimized, a failed attempt, or one with a retired judge model.
+
+## Revisions Wait for Review Before They Become Active
+
+A [revision](/concepts/metric#revisions-waiting-for-review) you create in the dashboard, by hand or with **Optimize**, now waits for review, and the active one keeps scoring. Evaluate it, then **Activate** it, with **Undo**, or **Discard** it. Through the API, pass `pendingReview: true` to `POST /v2/revisions`, and discard with `POST /v2/revisions/{id}/discard`.
 
 </Update>
 
