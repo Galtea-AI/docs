@@ -1,0 +1,40 @@
+---
+title: "Data Lifecycle"
+description: "How Galtea keeps, hides and then permanently deletes sessions, test cases and their results."
+icon: "trash-can"
+---
+
+## Overview
+
+Sessions, test cases, evaluations, turns and spans go through up to four stages. Each stage depends on your subscription.
+
+## Retention
+
+Your subscription can set a retention period. Production sessions and test cases older than that period are soft deleted every hour. Without a retention period, nothing expires.
+
+## Soft delete
+
+A soft delete hides a record without removing it. It happens when someone deletes a record, or when retention expires it.
+
+- Soft-deleted records no longer appear in the platform, and API and SDK lists leave them out by default.
+- Deleting a session also soft deletes its evaluations, turns and spans.
+- Deleting a test case also soft deletes its sessions.
+
+## Grace period
+
+A soft-deleted record stays stored for a grace period. Your subscription sets it. On a self-hosted deployment, the operator can set a default for every plan.
+
+Without a grace period and without an operator default, soft-deleted records are kept stored indefinitely. An "infinite" grace period, which every Enterprise plan has, keeps them stored indefinitely and never takes the operator default.
+
+## Hard delete
+
+Once the grace period has passed, Galtea permanently removes the record every hour. A permanently deleted record cannot be recovered.
+
+- When a session is removed, its soft-deleted evaluations, turns and spans go with it, even when their own grace period has not passed. Its comments and annotations go with it too.
+- An evaluation, turn or span that was deleted on its own is also removed, even when its session is still there.
+- A record that a live record still depends on stays until that dependency is gone. For example, a test case stays while another live test case was derived from it.
+- Files that a removed record referenced are not deleted yet.
+
+## Related
+
+- [Roles and Permissions](/security/roles-and-permissions): who may soft delete or permanently delete each record.
