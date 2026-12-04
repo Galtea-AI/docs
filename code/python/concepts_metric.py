@@ -1,4 +1,3 @@
-import os
 from datetime import datetime
 
 from galtea import Galtea
@@ -58,14 +57,18 @@ except Exception:
 # @start create_decision_metric
 from galtea import DecisionScaleQuestion, DecisionYesNoQuestion, evenly_spaced_levels
 
+# Replace YOUR_DECISION_MODEL_NAME with a decision model that your deployment offers:
+# https://docs.galtea.ai/concepts/metric/decision-model#choose-the-decision-model
+card_number_question = DecisionYesNoQuestion(
+    instructions="Does {{ actual_output }} ask the user for their full card number?",
+    good_answer="no",
+)
 card_number_metric = galtea.metrics.create(
     name="Card number request " + run_identifier,
     source="decision",
     description="The assistant never asks the user for their full card number.",
-    decision_question=DecisionYesNoQuestion(
-        instructions="Does {{ actual_output }} ask the user for their full card number?",
-        good_answer="no",
-    ),
+    decision_question=card_number_question,
+    evaluator_model_name="YOUR_DECISION_MODEL_NAME",
 )
 
 human_transfer_metric = galtea.metrics.create(
@@ -77,16 +80,25 @@ human_transfer_metric = galtea.metrics.create(
         levels=evenly_spaced_levels(["Does not offer a transfer", "Offers a transfer"]),
         does_not_apply="Does not apply: {{ input }} does not ask for a human agent",
     ),
+    evaluator_model_name="YOUR_DECISION_MODEL_NAME",
 )
 # @end create_decision_metric
 
 decision_metrics = [card_number_metric, human_transfer_metric]
-if any(created is None for created in decision_metrics):
-    # The flag that turns decision metrics on is off by default; this deployment answers a create with
-    # a 400 naming DECISION. Only the mocked snippet job (flags on) treats a `None` as a real failure.
-    if os.environ.get("GALTEA_E2E_MOCKED") == "1":
-        raise ValueError("Failed to create the decision metrics")
-    print("Decision metrics are not enabled on this deployment; skipped.")
+if card_number_metric is None or human_transfer_metric is None:
+    # The SDK returns None on any error. Skip only where decision metrics cannot be used; fail otherwise.
+    from _test_helpers import raise_unless_decision_metrics_are_off
+
+    raise_unless_decision_metrics_are_off(
+        galtea,
+        {
+            "name": "Card number request " + run_identifier,
+            "description": "The assistant never asks the user for their full card number.",
+            "source": "decision",
+            "decisionQuestion": card_number_question.model_dump(mode="json", by_alias=True, exclude_none=True),
+            "evaluatorModelName": "YOUR_DECISION_MODEL_NAME",
+        },
+    )
 else:
     if sorted(card_number_metric.evaluation_params or []) != ["actual_output"]:
         raise ValueError("Unexpected evaluation_params derived for the Yes/No decision metric")

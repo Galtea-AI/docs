@@ -7,12 +7,22 @@ only this file. Also holds the polling waits the snippets share, so a
 generation failure reports the same way everywhere.
 """
 
+import os
 import time
 
+import requests
 from galtea import Dataset, DatasetStatus, Galtea
 
 # A generation job in one of these states will never write a file URI.
 _TERMINAL_DATASET_FAILURES = frozenset({DatasetStatus.FAILED.value, DatasetStatus.CANCELLED.value})
+
+
+# The API answers a decision metric create with a 400 holding one of these texts when decision metrics
+# cannot be used on the deployment: the flag is off, or no decision model is selectable.
+_DECISION_METRICS_OFF_TEXTS = (
+    "not enabled on this deployment",
+    "No decision model is selectable",
+)
 
 
 def _get_client(galtea: Galtea):
@@ -100,3 +110,40 @@ def list_users(galtea: Galtea, organization_id: str, limit: int = 1) -> list[dic
     client = _get_client(galtea)
     response = client.get("users", params={"organizationIds": organization_id, "limit": limit})
     return response.json()
+
+
+def list_selectable_decision_models(galtea: Galtea) -> list[dict]:
+    """List the decision models that the deployment offers, by name, through the client of ``galtea``.
+
+    The listing has no default order, so it sorts by name: a snippet that takes the first model gets the same one on every run.
+    The SDK does not expose a models listing. The client holds the API URL, the key and the extra
+    headers (``base_url``, ``headers``, ``GALTEA_API_URL``, ``GALTEA_EXTRA_HEADERS``), so a gateway works.
+    """
+    client = _get_client(galtea)
+    response = client.get("evaluatorModels", params={"kind": "DECISION", "selectable": "true", "sort": ["name", "asc"]})
+    return response.json()
+
+
+def raise_unless_decision_metrics_are_off(galtea: Galtea, body: dict) -> None:
+    """Explain a ``None`` from ``metrics.create`` of a decision metric: skip when decision metrics are
+    unusable on this deployment, fail on any other cause.
+
+    ``metrics.create`` returns ``None`` on any error and drops the API answer, so this sends the same
+    ``body`` to ``POST /metrics`` and reads the answer. The mocked stack (``GALTEA_E2E_MOCKED=1``) never
+    skips: any refusal there fails. A repeat that succeeds is deleted, then fails
+    the caller: the SDK create failed for a reason that the API does not share.
+    """
+    client = _get_client(galtea)
+    try:
+        response = client.post("metrics", json=body)
+    except requests.exceptions.HTTPError as error:
+        status_code, text = error.response.status_code, error.response.text
+        if os.environ.get("GALTEA_E2E_MOCKED") == "1":
+            # The mocked stack turns decision metrics on, so a skip there would hide a broken flag.
+            raise ValueError(f"Decision metrics must work in the mocked stack: {status_code} {text}") from error
+        if status_code == 400 and any(off_text in text for off_text in _DECISION_METRICS_OFF_TEXTS):
+            print("Decision metrics cannot be used on this deployment; skipped.")
+            return
+        raise ValueError(f"Creating the decision metric failed: {status_code} {text}") from error
+    client.delete(f"metrics/{response.json()['id']}")
+    raise ValueError("The SDK could not create the decision metric, but the API accepted the same request")

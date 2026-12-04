@@ -136,11 +136,13 @@ class PolitenessCheck(CustomScoreEvaluationMetric):
     def __init__(self):
         super().__init__(name="politeness-check")
 
-    def measure(self, *args, actual_output: str | None = None, **kwargs) -> float:
+    def measure(self, *args, actual_output: str | None = None, **kwargs) -> float | Score:
         if actual_output is None:
-            return 0.0
+            return Score(0.0, "There is no output to check")
         polite_words = ["please", "thank you", "you're welcome"]
-        return 1.0 if any(word in actual_output.lower() for word in polite_words) else 0.0
+        if any(word in actual_output.lower() for word in polite_words):
+            return 1.0  # A plain number is valid when there is nothing to explain
+        return Score(0.0, "The output has no polite word")  # The evaluation shows this reason
 
 
 # Create the metric in the platform if it doesn't exist yet
@@ -206,6 +208,7 @@ evaluations = galtea.evaluations.create(
   - `score` (float | CustomScoreEvaluationMetric, optional): For self-hosted metrics only
     - If `float`: Pre-computed score (0.0 to 1.0). Requires `id` or `name` in the dict.
     - If `CustomScoreEvaluationMetric`: Score will be calculated dynamically. The CustomScoreEvaluationMetric instance must be initialized with `name` or `id`. Do NOT provide `id` or `name` in the dict when using this option.
+  - `reason` (string, optional): For self-hosted metrics only, together with a `score`. Why the score is what it is, up to 2,000 characters. The evaluation shows it. A `measure` method of a `CustomScoreEvaluationMetric` sets it by returning `Score(0.4, "field curp is missing")` instead of a float.
   
   <Note>
     For self-hosted metrics, both score options are equally valid: pre-compute as a float, or use CustomScoreEvaluationMetric for dynamic calculation. Galtea-hosted metrics automatically compute scores and should not include a `score` field.

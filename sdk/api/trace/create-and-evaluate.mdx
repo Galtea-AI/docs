@@ -120,9 +120,10 @@ trace, evaluations = galtea.traces.create_and_evaluate(
   A list of metrics to evaluate against. Supports multiple formats:
   - Strings: Metric names (e.g., `["accuracy", "relevance"]`)
   - CustomScoreEvaluationMetric: Objects with dynamic score calculation. Must be initialized with either 'name' or 'id' parameter.
-  - MetricInput dicts: Format with optional id, name, and score.
+  - MetricInput dicts: Format with optional id, name, score, and reason.
     - If `score` is a `float`: Pre-calculated score (requires 'id' or 'name' in the dict).
     - If `score` is a `CustomScoreEvaluationMetric`: Dynamic score calculation.
+    - `reason` (string, optional): For self-hosted metrics only, together with a `score`. Why the score is what it is, up to 2,000 characters. The evaluation shows it. A `measure` method of a `CustomScoreEvaluationMetric` sets it by returning `Score(0.4, "field curp is missing")` instead of a float.
 
   Optional when `specification_ids` is provided (in which case metrics are resolved from the specifications).
 </ResponseField>
