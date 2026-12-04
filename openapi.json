@@ -2651,6 +2651,48 @@
           "score"
         ]
       },
+      "AnalyticsVersionTotal": {
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "string"
+          },
+          "versionName": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "description": "The average score, 0 to 100"
+          },
+          "solvedCount": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The test cases that at least one session of the version solved: the session has a score on every critical metric of the product and fails none. Null when the version has no critical metric to check: the product has no critical specification, or the analytics exclude every critical metric of the version"
+          },
+          "testCaseCount": {
+            "type": "integer",
+            "description": "The test cases the version ran"
+          },
+          "sessionCount": {
+            "type": "integer",
+            "description": "The sessions of the version"
+          },
+          "costedSessionCount": {
+            "type": "integer",
+            "description": "The sessions that carry a cost, the ones `totalCost` adds up"
+          },
+          "totalCost": {
+            "type": "number",
+            "nullable": true,
+            "description": "The estimated cost of the sessions of the version. Null when no session carries a cost, and for a caller without `evaluation.readInference`"
+          }
+        },
+        "required": [
+          "versionId",
+          "versionName",
+          "score"
+        ]
+      },
       "AnalyticsVersionSummary": {
         "type": "object",
         "properties": {
@@ -2679,9 +2721,9 @@
           "total": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AnalyticsVersionAverage"
+              "$ref": "#/components/schemas/AnalyticsVersionTotal"
             },
-            "description": "Per version, the mean of the test-type averages, as `averages.total` on `GET /analytics` without coverage"
+            "description": "Per version, the mean of the test-type averages, as `averages.total` on `GET /analytics` without coverage, with the outcome of its sessions"
           },
           "excludedResultCount": {
             "type": "integer",
@@ -30480,8 +30522,8 @@
         "tags": [
           "analytics"
         ],
-        "summary": "Get the average score per version and the excluded-result count for a product",
-        "description": "The average score per version, per test type and pooled over the test types, and the count of results these numbers leave out, with the same filters as `GET /analytics`. Needs `product.read` and `analytics.read` on the product, else 403; 404 for a missing product.",
+        "summary": "Get the average score, outcome and cost per version and the excluded-result count for a product",
+        "description": "The average score per version, per test type and pooled over the test types, and the count of results these numbers leave out, with the same filters as `GET /analytics`. Each pooled version also carries its outcome: `solvedCount`, `testCaseCount`, `sessionCount`, `costedSessionCount` and `totalCost`. `totalCost` is null for a caller without `evaluation.readInference`. Needs `product.read` and `analytics.read` on the product, else 403; 404 for a missing product.",
         "security": [
           {
             "bearerAuth": []
