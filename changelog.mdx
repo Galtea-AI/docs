@@ -6,6 +6,10 @@ icon: "newspaper"
 
 <Update label="Unreleased">
 
+## Each Browser Tab Keeps Its Own Development or Production Mode
+
+A dashboard tab no longer switches mode when you change it in another tab. Before, opening a page with no `viewMode` in its URL, such as a bookmark, could move the tab to the mode you chose last in another tab. Now each tab keeps its mode, also after a reload. A new tab opens in the mode you chose last.
+
 ## A Resent OTLP Span No Longer Fails Its Batch
 
 When an OTLP batch sent to Galtea holds a span that Galtea already stored, Galtea now skips that span and stores the other spans of the batch. Before, the whole batch was rejected and the response listed every span as rejected. A batch that you send twice is now stored once, and the second response lists no rejected span.
@@ -33,6 +37,10 @@ When a revision has no annotated case to score, the dialog now says why, for exa
 ## Compare every version in Analytics, with cost next to quality
 
 Analytics has a new **Versions** table: one row per evaluated version, with its score, the test cases it solved, its cost per session and per solved test case, and its tokens and latency. With a **Dataset type** picked, it shows the score of those types and leaves the other columns empty. Sort by any column to find the setup that is best for its cost. With many versions, the version tables now scroll sideways, and you can pick **Latest versions + best** again in the **Versions** filter after removing it.
+
+## Larger Test Cases Upload Through the API
+
+Creating a test case (`POST /testCases`) and updating one (`PATCH /testCases/{id}`) now accept a request body of up to 2 MB, enough for a coding task with its issue, diff and test patch. A body over the limit is refused with a 413 error that names the limit in bytes, and the API reference now lists that response on both routes.
 
 ## Software Development Primary Task
 
