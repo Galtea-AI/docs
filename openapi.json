@@ -9194,6 +9194,7 @@
               "DEEPEVAL",
               "DETERMINISTIC",
               "DECISION",
+              "CODE",
               "CLASSIFIER"
             ],
             "example": "PARTIAL_PROMPT",
@@ -9505,6 +9506,13 @@
             "deprecated": true,
             "x-sunset": "2028-01-17",
             "x-replacement": "decisionQuestion"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80000,
+            "description": "CODE only, and required there: a Python file that defines a function named `measure`. The code metric sandbox loads it before it is saved, and code that does not load answers 400 with its error. The arguments that `measure` names become `evaluationParams`, so send none.",
+            "example": "def measure(actual_output):\n    return 1.0 if actual_output else 0.0\n"
           }
         },
         "required": [
@@ -11010,6 +11018,13 @@
             "deprecated": true,
             "x-sunset": "2028-01-17",
             "x-replacement": "decisionQuestion"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80000,
+            "description": "CODE only, and required there: a Python file that defines a function named `measure`. The code metric sandbox loads it before it is saved, and code that does not load answers 400 with its error. The arguments that `measure` names become `evaluationParams`, so send none.",
+            "example": "def measure(actual_output):\n    return 1.0 if actual_output else 0.0\n"
           },
           "userGroupIds": {
             "type": "array",
@@ -39368,7 +39383,7 @@
           "metrics-v2"
         ],
         "summary": "Create metric",
-        "description": "Create a metric with its first revision. To revise a metric, create a revision under `/v2/revisions`: this body refuses `parentMetricId`. `source` takes the values that `POST /metrics` takes. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Create a metric with its first revision. To revise a metric, create a revision under `/v2/revisions`: this body refuses `parentMetricId`. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -39463,6 +39478,26 @@
           },
           "404": {
             "description": "A user group or specification in the body is not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The evaluator could not run the code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every code metric sandbox is busy: retry after the `Retry-After` seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -39892,7 +39927,7 @@
           "revisions"
         ],
         "summary": "Create revision",
-        "description": "Create a revision of a metric, from its active revision or from the revision that `parentRevisionId` names. The new revision becomes the active one, and the old active one becomes legacy. A revision keeps the metric's name, description, tags and evaluation type, so the body takes its own `name`, the judge settings and links only. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Create a revision of a metric, from its active revision or from the revision that `parentRevisionId` names. The new revision becomes the active one, and the old active one becomes legacy. A revision keeps the metric's name, description, tags and evaluation type. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -39997,6 +40032,26 @@
           },
           "409": {
             "description": "Another live revision of the metric, legacy ones included, already has this name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The evaluator could not run the code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every code metric sandbox is busy: retry after the `Retry-After` seconds",
             "content": {
               "application/json": {
                 "schema": {
