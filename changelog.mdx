@@ -6,9 +6,37 @@ icon: "newspaper"
 
 <Update label="Unreleased">
 
+## API Messages Say Metric, Not Metric Family
+
+API error messages and the API reference now say metric where they used to say metric family, matching the dashboard. Field names such as `metricGroupIds`, error codes and statuses do not change.
+
 ## Monitors Say Metrics, Not Metric Families
 
 A Monitor's details page and its analytics tab list its **Metrics**. The Monitor description and the New revision text say metric too.
+
+## One Menu for Every Revision
+
+A revision's row in **Revision History** and its **Revision** card now offer the same actions, with the new **Select as active revision** that makes it the active one. **Delete metric** in the metric menu deletes a metric with all its revisions, and **Delete revision** deletes one revision other than the active one. See [Revisions and Analytics](/concepts/metric#revisions-and-analytics).
+
+## Deleted Data Is Now Permanently Removed After the Grace Period
+
+Soft-deleted sessions, test cases, evaluations, turns and spans are now permanently removed once the grace period of your subscription has passed. Before, they stayed stored for good. A removed record cannot be recovered. See [Data Lifecycle](/security/data-lifecycle) for what goes with a record and what stays.
+
+## A Judge Can Read One Key of the Test Case Context
+
+An AI Evaluation metric with an LLM judge can now read one key of the test case context, such as `context.fail_to_pass`, instead of the whole context. Add the key under **Context keys** when you create the metric, or list `context.<key>` in `evaluation_params`. A test case whose context lacks the key is skipped with a clear reason.
+
+## One New Revision Menu to Improve a Judge
+
+The metric page header now has a **New Revision** menu. **Edit manually** opens the revision form. When you save it, a dialog offers to evaluate the new revision on your annotated cases, with the case count and the credits, and starts nothing until you confirm. **Optimize with AI** starts from the revision you pick, legacy ones included, and says how many more evaluations to annotate when there are too few. Each row of the **Revision History** table also offers **New revision from this revision**. Through the API, start a run from a revision with `POST /v2/revisions/{id}/optimize`. It refuses a revision being optimized, a failed attempt, or one with a retired judge model.
+
+## Revisions Wait for Review Before They Become Active
+
+A [revision](/concepts/metric#revisions-waiting-for-review) you create in the dashboard, by hand or with **Optimize**, now waits for review, and the active one keeps scoring. Evaluate it, then **Activate** it, with **Undo**, or **Discard** it. Through the API, pass `pendingReview: true` to `POST /v2/revisions`, and discard with `POST /v2/revisions/{id}/discard`.
+
+</Update>
+
+<Update label="5.29.0" description="2026-12-07">
 
 ## Each Browser Tab Keeps Its Own Development or Production Mode
 
@@ -25,10 +53,6 @@ When an OTLP batch sent to Galtea holds a span that Galtea already stored, Galte
 ## Deleted users are removed from Mailjet
 
 When an admin deletes a user, or an organization is deleted, Galtea now also deletes that user's contact from Mailjet. Before this fix the delete request failed, and the contact stayed in Mailjet with the email and its properties.
-
-## One Menu for Every Revision
-
-A revision's row in **Revision History** and its **Revision** card now offer the same actions, with the new **Select as active revision** that makes it the active one. **Delete metric** in the metric menu deletes a metric with all its revisions, and **Delete revision** deletes one revision other than the active one. See [Revisions and Analytics](/concepts/metric#revisions-and-analytics).
 
 ## Metric Evaluations Tab Opens Unfiltered
 
@@ -58,10 +82,6 @@ A score that you compute and send yourself can now come with a reason, and the e
 
 Creating a test case (`POST /testCases`) and updating one (`PATCH /testCases/{id}`) now accept a request body of up to 2 MB, enough for a coding task with its issue, diff and test patch. A body over the limit is refused with a 413 error that names the limit in bytes, and the API reference now lists that response on both routes.
 
-## Deleted Data Is Now Permanently Removed After the Grace Period
-
-Soft-deleted sessions, test cases, evaluations, turns and spans are now permanently removed once the grace period of your subscription has passed. Before, they stayed stored for good. A removed record cannot be recovered. See [Data Lifecycle](/security/data-lifecycle) for what goes with a record and what stays.
-
 ## Software Development Primary Task
 
 A product for an agent that writes, reviews, tests or fixes source code can now have the primary task `Software development`. Pick it in the dashboard, set it through the API, or let the onboarding AI suggest it from the product description. The SDK reads it as `PrimaryTask.SOFTWARE_DEVELOPMENT`.
@@ -70,10 +90,6 @@ A product for an agent that writes, reviews, tests or fixes source code can now 
 
 You can now create datasets of the new type `CODING_TASK` (`DatasetType.CODING_TASK` in the SDK) to hold coding tasks built from merged pull requests. Each test case has the issue text as input, the team's code diff as expected output, and the base commit and the tests that must pass as context. Galtea checks this shape on upload, and a dataset of any type now refuses a second test case with the same `context.instance_id`.
 
-## A Judge Can Read One Key of the Test Case Context
-
-An AI Evaluation metric with an LLM judge can now read one key of the test case context, such as `context.fail_to_pass`, instead of the whole context. Add the key under **Context keys** when you create the metric, or list `context.<key>` in `evaluation_params`. A test case whose context lacks the key is skipped with a clear reason.
-
 ## Fail-to-pass and Pass-to-pass Metrics for Coding Agents
 
 Every organization now has two Galtea metrics for coding agents: [Fail-to-pass](/concepts/metric/fail-to-pass), the share of the tests a pull request adds that pass after the agent's change, and [Pass-to-pass](/concepts/metric/pass-to-pass), the share of the tests that passed before and still pass. Both are Self-Hosted: your run uploads the scores, and you can link both metrics to your specifications. A run that uses those specifications must send the score of each linked metric in its `metrics` array. Without it, a run for a single session, or a batch run that names its metrics, answers 400, and a batch run that takes its metrics from each session's specification lists the failure of each session that lacks the score. Since November 30, 2026, the names `Fail-to-pass` and `Pass-to-pass` are reserved: creating a metric with either name answers 400.
@@ -81,14 +97,6 @@ Every organization now has two Galtea metrics for coding agents: [Fail-to-pass](
 ## Revision Comparisons Count Each Evaluation Once
 
 When you compare two revisions of a metric, a revision that judged an evaluation more than once now shows the mean of its scores, marked **mean of N**. Its agreement with the human score is the mean of the agreements of those scores, so a judge that swings around the human score no longer looks exact, and a revision's agreement counts each case once. The **Agreement with human** card now covers the same compared evaluations as the **Agreement change** counts, so the two figures agree.
-
-## One New Revision Menu to Improve a Judge
-
-The metric page header now has a **New Revision** menu. **Edit manually** opens the revision form. When you save it, a dialog offers to evaluate the new revision on your annotated cases, with the case count and the credits, and starts nothing until you confirm. **Optimize with AI** starts from the revision you pick, legacy ones included, and says how many more evaluations to annotate when there are too few. Each row of the **Revision History** table also offers **New revision from this revision**. Through the API, start a run from a revision with `POST /v2/revisions/{id}/optimize`. It refuses a revision being optimized, a failed attempt, or one with a retired judge model.
-
-## Revisions Wait for Review Before They Become Active
-
-A [revision](/concepts/metric#revisions-waiting-for-review) you create in the dashboard, by hand or with **Optimize**, now waits for review, and the active one keeps scoring. Evaluate it, then **Activate** it, with **Undo**, or **Discard** it. Through the API, pass `pendingReview: true` to `POST /v2/revisions`, and discard with `POST /v2/revisions/{id}/discard`.
 
 </Update>
 

@@ -1594,7 +1594,7 @@
           },
           "metrics": {
             "type": "array",
-            "description": "One score series per metric family the monitor scores.",
+            "description": "One score series per metric the monitor scores.",
             "items": {
               "type": "object",
               "required": [
@@ -1643,7 +1643,7 @@
           "worstMetric": {
             "type": "object",
             "nullable": true,
-            "description": "Lowest-scoring metric family over the range. Never an average across metrics.",
+            "description": "Lowest-scoring metric over the range. Never an average across metrics.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MonitorScorePoint"
@@ -7139,7 +7139,7 @@
           "parentMetricId": {
             "type": "string",
             "nullable": true,
-            "description": "The revision this metric is revised from. The new metric joins its family and becomes the family's only active revision: the family's current active revision becomes legacy, whether it is this one or not. The parent must not be under optimization, and the revision must be in the parent's organization. Omit it or send null to start a new family.",
+            "description": "The revision to revise. The new revision joins the parent's metric and becomes its only active revision: the metric's current active revision becomes legacy, whether it is the parent or not. The parent must not be under optimization, and the revision must be in the parent's organization. Omit it or send null to create a new metric.",
             "example": "metric_122"
           },
           "userGroupIds": {
@@ -7781,13 +7781,13 @@
             "type": "string",
             "readOnly": true,
             "example": "metric_123",
-            "description": "Identifier shared by every metric in the same revision family. Server-managed \u2014 derived from `parentMetricId` on create (or generated for roots). Cannot be set by the caller."
+            "description": "Id of the metric that this revision belongs to, shared by all its revisions. Server-managed \u2014 derived from `parentMetricId` on create (or generated for roots). Cannot be set by the caller."
           },
           "parentMetricId": {
             "type": "string",
             "nullable": true,
             "example": "metric_122",
-            "description": "Id of the direct parent metric. On create, providing this value turns the new metric into a revision: it joins the parent's family and becomes its only active revision: the family's current active revision becomes legacy, whether it is the parent or not. Omit or null to create a root metric in a fresh group. On responses, this is the recorded parent edge (null for roots)."
+            "description": "Id of the direct parent revision. On create, providing this value makes the new revision part of the parent's metric, as its only active revision: the metric's current active revision becomes legacy, whether it is the parent or not. Omit or null to create a new metric with this as its first revision. On responses, this is the recorded parent edge (null for a root revision)."
           },
           "organizationId": {
             "type": "string",
@@ -11387,7 +11387,7 @@
           "metricGroupId": {
             "type": "string",
             "nullable": true,
-            "description": "The metric family the rule watches; null for an alert on a Specification",
+            "description": "The metric the rule watches; null for an alert on a Specification",
             "example": "metricGroup_123"
           },
           "metricId": {
@@ -11410,13 +11410,13 @@
           "specificationId": {
             "type": "string",
             "nullable": true,
-            "description": "The Specification the rule watches; null for an alert on a metric family",
+            "description": "The Specification the rule watches; null for an alert on a metric",
             "example": null
           },
           "specificationName": {
             "type": "string",
             "nullable": true,
-            "description": "The name of the Specification the rule watches, also when it was deleted since; null for an alert on a metric family",
+            "description": "The name of the Specification the rule watches, also when it was deleted since; null for an alert on a metric",
             "example": "Refunds follow the 30-day policy"
           },
           "families": {
@@ -11424,7 +11424,7 @@
             "items": {
               "$ref": "#/components/schemas/MonitorAlertFamily"
             },
-            "description": "The metric families the check measured when the alert opened, most failures first, at most 50. A Specification alert counts a session once when it fails any of them. Empty for a metric alert opened before Specification alert rules existed."
+            "description": "The metrics the check measured when the alert opened, most failures first, at most 50. A Specification alert counts a session once when it fails any of them. Empty for a metric alert opened before Specification alert rules existed."
           },
           "samplingPercentage": {
             "type": "number",
@@ -11490,22 +11490,22 @@
         "properties": {
           "metricGroupId": {
             "type": "string",
-            "description": "The metric family",
+            "description": "The metric",
             "example": "metricGroup_123"
           },
           "metricId": {
             "type": "string",
-            "description": "The newest metric revision of the family the check counted",
+            "description": "The newest revision of the metric the check counted",
             "example": "metric_123"
           },
           "sampleSize": {
             "type": "integer",
-            "description": "Sessions the check counted for this family in the window",
+            "description": "Sessions the check counted for this metric in the window",
             "example": 40
           },
           "matchCount": {
             "type": "integer",
-            "description": "Of those sessions, the ones that failed this family. A family with 0 is not a cause of the alert.",
+            "description": "Of those sessions, the ones that failed this metric. A metric with 0 is not a cause of the alert.",
             "example": 5
           },
           "metricRevisionNumber": {
@@ -11614,13 +11614,13 @@
           "metricGroupId": {
             "type": "string",
             "nullable": true,
-            "description": "The metric family the rule watches; null for a rule that watches a Specification",
+            "description": "The metric the rule watches; null for a rule that watches a Specification",
             "example": "metricGroup_123"
           },
           "specificationId": {
             "type": "string",
             "nullable": true,
-            "description": "The Specification the rule watches; null for a rule that watches a metric family",
+            "description": "The Specification the rule watches; null for a rule that watches a metric",
             "example": null
           },
           "window": {
@@ -11790,7 +11790,7 @@
           },
           "name": {
             "type": "string",
-            "description": "The name of the family's scored revision. For a DELETED family, the name of its newest revision, skipping an optimization attempt nobody applied while another revision is left, or the metricGroupId when no revision is left.",
+            "description": "The name of the metric's scored revision. For a DELETED metric, the name of its newest revision, skipping an optimization attempt nobody applied while another revision is left, or the metricGroupId when no revision is left.",
             "example": "Answer relevancy"
           },
           "state": {
@@ -11807,19 +11807,19 @@
           "metricId": {
             "type": "string",
             "nullable": true,
-            "description": "The revision the monitor scores. Null for a DELETED family.",
+            "description": "The revision the monitor scores. Null for a DELETED metric.",
             "example": "metric_123"
           },
           "metricRevisionNumber": {
             "type": "integer",
             "nullable": true,
-            "description": "The scored revision's number within its metric (R1, R2, R3). Null for a DELETED family.",
+            "description": "The scored revision's number within its metric (R1, R2, R3). Null for a DELETED metric.",
             "example": 3
           },
           "metricRevisionName": {
             "type": "string",
             "nullable": true,
-            "description": "The scored revision's own name. Null when it has none, and for a DELETED family."
+            "description": "The scored revision's own name. Null when it has none, and for a DELETED metric."
           }
         },
         "required": [
@@ -11860,7 +11860,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The metric families (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The families the monitor scores are in scoredMetricGroupIds. The monitor binds the family, not a specific revision, so revising a metric is picked up automatically without editing the monitor.",
+            "description": "The metrics (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricGroupIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
             "example": [
               "metricGroup_123"
             ]
@@ -11880,7 +11880,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Read-only. The metric families the monitor scores: metricGroupIds plus the families of its bound Specifications that can score production sessions.",
+            "description": "Read-only. The metrics the monitor scores: metricGroupIds plus the metrics of its bound Specifications that can score production sessions.",
             "example": [
               "metricGroup_123"
             ]
@@ -11893,7 +11893,7 @@
                 "type": "string"
               }
             },
-            "description": "Read-only. For each family a bound Specification brings, the ids of the bound Specifications that bring it.",
+            "description": "Read-only. For each metric a bound Specification brings, the ids of the bound Specifications that bring it.",
             "example": {
               "metricGroup_123": [
                 "specification_123"
@@ -11987,7 +11987,7 @@
             "items": {
               "$ref": "#/components/schemas/MonitorFamily"
             },
-            "description": "Read-only. Every family in scoredMetricGroupIds with its state, so a family that no longer scores stays visible and can be removed."
+            "description": "Read-only. Every metric in scoredMetricGroupIds with its state, so a metric that no longer scores stays visible and can be removed."
           },
           "createdAt": {
             "type": "string",
@@ -12117,7 +12117,7 @@
           "creditsPerSession": {
             "type": "integer",
             "nullable": true,
-            "description": "Credits that scoring one evaluated session costs, at the current price, for the families metricGroupIds and specificationIds give, as the scanner charges them. A metric that costs nothing (Self-Hosted, Human Evaluation, or disabled) counts 0, so empty lists cost 0. Null when the request omits both metricGroupIds and specificationIds.",
+            "description": "Credits that scoring one evaluated session costs, at the current price, for the metrics metricGroupIds and specificationIds give, as the scanner charges them. A metric that costs nothing (Self-Hosted, Human Evaluation, or disabled) counts 0, so empty lists cost 0. Null when the request omits both metricGroupIds and specificationIds.",
             "example": 4
           },
           "sampledSessions": {
@@ -16787,7 +16787,7 @@
           "metricGroupId": {
             "type": "string",
             "minLength": 1,
-            "description": "A metric family this monitor scores. Mutually exclusive with specificationId.",
+            "description": "A metric this monitor scores. Mutually exclusive with specificationId.",
             "example": "metricGroup_123"
           },
           "specificationId": {
@@ -16851,7 +16851,7 @@
           "metricGroupId": {
             "type": "string",
             "minLength": 1,
-            "description": "A metric family this monitor scores. Only a rule that watches a metric family accepts it. Mutually exclusive with specificationId.",
+            "description": "A metric this monitor scores. Only a rule that watches a metric accepts it. Mutually exclusive with specificationId.",
             "example": "metricGroup_123"
           },
           "specificationId": {
@@ -16926,7 +16926,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The metric families (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The families the monitor scores are in scoredMetricGroupIds. The monitor binds the family, not a specific revision, so revising a metric is picked up automatically without editing the monitor.",
+            "description": "The metrics (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricGroupIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
             "example": [
               "metricGroup_123"
             ]
@@ -17131,7 +17131,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The metric families picked on the candidate monitor, as on create. Set it or specificationIds to receive creditsPerSession; omit both when you do not need the cost. A family that has no current metric, or whose metrics belong to another organization, counts 0.",
+            "description": "The metrics picked on the candidate monitor, as on create. Set it or specificationIds to receive creditsPerSession; omit both when you do not need the cost. A metric that has no active revision, or that belongs to another organization, counts 0.",
             "example": [
               "metricGroup_123"
             ]
@@ -17141,7 +17141,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The Specifications bound to the candidate monitor, as on create. The cost counts each family they bring that can score production sessions, and a family that is also in metricGroupIds once.",
+            "description": "The Specifications bound to the candidate monitor, as on create. The cost counts each metric they bring that can score production sessions, and a metric that is also in metricGroupIds once.",
             "example": [
               "specification_123"
             ]
@@ -17175,7 +17175,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The metric families (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The families the monitor scores are in scoredMetricGroupIds. The monitor binds the family, not a specific revision, so revising a metric is picked up automatically without editing the monitor.",
+            "description": "The metrics (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricGroupIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
             "example": [
               "metricGroup_123"
             ]
@@ -17185,7 +17185,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The Specifications (Specification.id) bound to the monitor. The monitor also scores the metrics each one links, so a metric added to or removed from a Specification takes effect on the next scan. Only Policy and Capability Specifications can be bound. The update must leave the monitor with at least one family or Specification.",
+            "description": "The Specifications (Specification.id) bound to the monitor. The monitor also scores the metrics each one links, so a metric added to or removed from a Specification takes effect on the next scan. Only Policy and Capability Specifications can be bound. The update must leave the monitor with at least one metric or Specification.",
             "example": [
               "specification_123"
             ]
@@ -18957,7 +18957,7 @@
             "in": "query",
             "style": "form",
             "explode": true,
-            "description": "Filter by metric family IDs (Revision.metricGroupId). Returns every revision of the family, legacy ones included.",
+            "description": "Filter by metric IDs (Revision.metricGroupId). Returns every revision of the metric, legacy ones included.",
             "required": false,
             "schema": {
               "type": "array",
@@ -23160,7 +23160,7 @@
           "monitors"
         ],
         "summary": "Get monitor results",
-        "description": "Aggregated results for a monitor over a trailing window (default 7 days, bucketed by day): per-metric-family sampling-weighted score series with 95% confidence intervals, the worst metric family, metric-revision and sampling-change markers, current-cycle credit spend, and the scored/waiting session listing. Below 30 scored sessions a bucket reports a collecting-data state instead of an interval. Computed only from the monitor's own evaluations.\n",
+        "description": "Aggregated results for a monitor over a trailing window (default 7 days, bucketed by day): per-metric sampling-weighted score series with 95% confidence intervals, the worst metric, metric-revision and sampling-change markers, current-cycle credit spend, and the scored/waiting session listing. Below 30 scored sessions a bucket reports a collecting-data state instead of an interval. Computed only from the monitor's own evaluations.\n",
         "operationId": "getMonitorResults",
         "x-stability-level": "alpha",
         "x-cli-name": "get-results",
@@ -23441,7 +23441,7 @@
           "monitors"
         ],
         "summary": "Update monitor",
-        "description": "Update an existing monitor. Setting status to PAUSED or ACTIVE here still works; pause or resume with POST /monitors/{id}/pause and /monitors/{id}/resume instead. A list you send replaces the stored one: metricGroupIds the picked families, specificationIds the bound Specifications. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
+        "description": "Update an existing monitor. Setting status to PAUSED or ACTIVE here still works; pause or resume with POST /monitors/{id}/pause and /monitors/{id}/resume instead. A list you send replaces the stored one: metricGroupIds the picked metrics, specificationIds the bound Specifications. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
         "security": [
           {
             "bearerAuth": []
@@ -23491,7 +23491,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body, including a metric family newly added to the monitor with no active head or a self-hosted head (a monitor has no score to record for a self-hosted one), an Inability Specification, a Specification of another product, a name another monitor of the product already uses, or an empty scope",
+            "description": "Invalid request body, including a metric newly added to the monitor with no active revision or a self-hosted active revision (a monitor has no score to record for a self-hosted one), an Inability Specification, a Specification of another product, a name another monitor of the product already uses, or an empty scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -32694,11 +32694,11 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric family, or on the families a Specification alert measured when it opened). At most 10 IDs.",
+              "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric, or on the metrics a Specification alert measured when it opened). At most 10 IDs.",
               "maxItems": 10
             },
             "required": false,
-            "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric family, or on the families a Specification alert measured when it opened). At most 10 IDs.",
+            "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric, or on the metrics a Specification alert measured when it opened). At most 10 IDs.",
             "style": "form",
             "explode": true,
             "name": "monitorAlertIds",
@@ -34160,11 +34160,11 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric family, or on the families a Specification alert measured when it opened). At most 10 IDs.",
+              "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric, or on the metrics a Specification alert measured when it opened). At most 10 IDs.",
               "maxItems": 10
             },
             "required": false,
-            "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric family, or on the families a Specification alert measured when it opened). At most 10 IDs.",
+            "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric, or on the metrics a Specification alert measured when it opened). At most 10 IDs.",
             "style": "form",
             "explode": true,
             "name": "monitorAlertIds",
@@ -38319,7 +38319,7 @@
           "metrics"
         ],
         "summary": "Export a metric revision as a document",
-        "description": "Everything needed to re-run this revision's judge outside Galtea: the assembled system and user prompts with placeholders, the output schema, the model and the generation settings. A revision is immutable, so the document describes the revision asked for, never the head of its family. A metric whose judge prompt Galtea does not build cannot be exported.",
+        "description": "Everything needed to re-run this revision's judge outside Galtea: the assembled system and user prompts with placeholders, the output schema, the model and the generation settings. A revision is immutable, so the document describes the revision asked for, never the active revision of its metric. A metric whose judge prompt Galtea does not build cannot be exported.",
         "security": [
           {
             "bearerAuth": []
@@ -38673,7 +38673,7 @@
           "metrics"
         ],
         "summary": "Optimize metric",
-        "description": "Starts an optimization run that sends the metric's human-annotated evaluations to the metrics-generator service, which uses the gap between AI and human scores to produce a candidate judge prompt. Only PARTIAL_PROMPT metrics owned by an organization can be optimized, and the source must be its family's active revision with no other optimization running. Rejected with 400 unless the metric has at least `minAnnotations` evaluations annotated by a human AND `minDisagreements` of those disagree with the AI score. A caller limited to the products its user groups grant sends, and counts, the evaluations of those products only; both thresholds are returned by `GET /metrics/{id}/human-annotation-count` (defaults `10` and `5`, configurable via the `OPTIMIZE_MIN_ANNOTATIONS_HARD` / `OPTIMIZE_MIN_DISAGREEMENTS_HARD` env vars). From 30 annotated evaluations the run holds out a validation set (one third of them, at least 10, chosen by session) that the optimizer only scores after its search and never searches on. Sessions kept from earlier attempts of the metric stay held out. The split, and the validation results once the run finishes, are on `optimizationValidation` of the metric. The caller needs `metric.create` and `metric.update` on the source, since activating or discarding the candidate needs `metric.update`. Returns a placeholder metric with isBeingOptimized=true; once the run finishes, the source is untouched and the result is a candidate to review with `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard`. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Starts an optimization run that sends the metric's human-annotated evaluations to the metrics-generator service, which uses the gap between AI and human scores to produce a candidate judge prompt. Only PARTIAL_PROMPT metrics owned by an organization can be optimized, and the source must be its metric's active revision with no other optimization running. Rejected with 400 unless the metric has at least `minAnnotations` evaluations annotated by a human AND `minDisagreements` of those disagree with the AI score. A caller limited to the products its user groups grant sends, and counts, the evaluations of those products only; both thresholds are returned by `GET /metrics/{id}/human-annotation-count` (defaults `10` and `5`, configurable via the `OPTIMIZE_MIN_ANNOTATIONS_HARD` / `OPTIMIZE_MIN_DISAGREEMENTS_HARD` env vars). From 30 annotated evaluations the run holds out a validation set (one third of them, at least 10, chosen by session) that the optimizer only scores after its search and never searches on. Sessions kept from earlier attempts of the metric stay held out. The split, and the validation results once the run finishes, are on `optimizationValidation` of the metric. The caller needs `metric.create` and `metric.update` on the source, since activating or discarding the candidate needs `metric.update`. Returns a placeholder metric with isBeingOptimized=true; once the run finishes, the source is untouched and the result is a candidate to review with `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard`. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -41887,7 +41887,7 @@
           "monitors"
         ],
         "summary": "Create a monitor alert rule",
-        "description": "Adds a rule that opens an alert on this monitor when its sessions cross a threshold over a trailing window. The rule watches one metric family or one bound Specification, never both. A Specification rule counts a session once when any metric the Specification brings fails. BAD_SESSION_COUNT and NO_SCORE_RATE are accepted.",
+        "description": "Adds a rule that opens an alert on this monitor when its sessions cross a threshold over a trailing window. The rule watches one metric or one bound Specification, never both. A Specification rule counts a session once when any metric the Specification brings fails. BAD_SESSION_COUNT and NO_SCORE_RATE are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -42143,7 +42143,7 @@
           "monitors"
         ],
         "summary": "Update a monitor alert rule",
-        "description": "Patches one or more fields of an alert rule. The merged rule (patch over the stored row) is what gets validated. The type and the kind of target (metric family or Specification) cannot change: delete the rule and create a new one. A webhook URL set for the first time gets its signing secret generated; read it with regenerate-alert-rule-webhook-secret.",
+        "description": "Patches one or more fields of an alert rule. The merged rule (patch over the stored row) is what gets validated. The type and the kind of target (metric or Specification) cannot change: delete the rule and create a new one. A webhook URL set for the first time gets its signing secret generated; read it with regenerate-alert-rule-webhook-secret.",
         "security": [
           {
             "bearerAuth": []
@@ -42920,10 +42920,10 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by the metric family IDs picked directly on the monitor (Revision.metricGroupId). A family a bound Specification brings does not match."
+              "description": "Filter by the metric IDs picked directly on the monitor (Revision.metricGroupId). A metric a bound Specification brings does not match."
             },
             "required": false,
-            "description": "Filter by the metric family IDs picked directly on the monitor (Revision.metricGroupId). A family a bound Specification brings does not match.",
+            "description": "Filter by the metric IDs picked directly on the monitor (Revision.metricGroupId). A metric a bound Specification brings does not match.",
             "style": "form",
             "explode": true,
             "name": "metricGroupIds",
@@ -43064,7 +43064,7 @@
           "monitors"
         ],
         "summary": "Create monitor",
-        "description": "Create a new monitor. It scores the metric families in metricGroupIds and the metrics of the Specifications in specificationIds; at least one of the two is required. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
+        "description": "Create a new monitor. It scores the metrics in metricGroupIds and the metrics of the Specifications in specificationIds; at least one of the two is required. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
         "security": [
           {
             "bearerAuth": []
@@ -43111,7 +43111,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body, including a metric family with no active head, a self-hosted metric family (a monitor has no score to record for it), an Inability Specification, a Specification of another product, a name another monitor of the product already uses, or a scope that no metric can score",
+            "description": "Invalid request body, including a metric with no active revision, a self-hosted metric (a monitor has no score to record for it), an Inability Specification, a Specification of another product, a name another monitor of the product already uses, or a scope that no metric can score",
             "content": {
               "application/json": {
                 "schema": {
