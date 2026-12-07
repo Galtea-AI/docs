@@ -164,7 +164,7 @@ Expand **Advanced Options** in the **Optimize with AI** dialog to narrow a run. 
 
 The review compares the original and the optimized prompt on both sets. For each prompt, it shows how many of the evaluations that both prompts scored agree with your annotation, and the alignment when it is defined. A declined or applied revision keeps these results on its page. The validation result is evidence, not a guarantee: a small validation set gives a rough estimate.
 
-An optimization of an organization's `PARTIAL_PROMPT` metric can start from any revision of it, the active one, a legacy one or a candidate, unless the API refuses that revision: one being optimized, a failed attempt, one whose judge model is retired, or one whose `maxOutputTokens` is below the floor. It counts the annotated evaluations of that revision. Through the API, call `POST /v2/revisions/{id}/optimize` with the starting revision's id, and read its counts with `GET /v2/revisions/{id}/human-annotation-count`. `POST /metrics/{id}/optimize` starts only from the active revision. To settle the result, call `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard` with the optimized revision's id. `POST /metrics/{id}/activate-optimization` calls the same activation. `POST /metrics/{id}/decline-optimization` is deprecated, and is removed on 2028-01-17: use the discard route.
+An optimization of an organization's `PARTIAL_PROMPT` metric can start from any revision of it, the active one, a legacy one or a candidate, unless the API refuses that revision: one being optimized, a failed attempt, one that reads a `context.<key>` parameter, one whose judge model is retired, or one whose `maxOutputTokens` is below the floor. It counts the annotated evaluations of that revision. Through the API, call `POST /v2/revisions/{id}/optimize` with the starting revision's id, and read its counts with `GET /v2/revisions/{id}/human-annotation-count`. `POST /metrics/{id}/optimize` starts only from the active revision. To settle the result, call `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard` with the optimized revision's id. `POST /metrics/{id}/activate-optimization` calls the same activation. `POST /metrics/{id}/decline-optimization` is deprecated, and is removed on 2028-01-17: use the discard route.
 
 ## Evaluator model retirement
 
@@ -265,8 +265,8 @@ In an organization with the [EU-only data region](/security/data-region), a metr
   [User groups](/concepts/user-group) for Human Evaluation metrics. Controls which annotators can score evaluations for this metric.
 </ResponseField>
 
-<ResponseField name="Evaluation Parameters" type="List[Enum]" required>
-  The data fields available to the evaluator. See [Evaluation Parameters](/concepts/metric/evaluation-parameters) for the full reference. Not applicable for Self-Hosted metrics. For a decision metric, the platform derives them from the placeholders in the question.
+<ResponseField name="Evaluation Parameters" type="List[String]" required>
+  The data fields available to the evaluator. Each is a parameter name or a `context.<key>` form. See [Evaluation Parameters](/concepts/metric/evaluation-parameters) for the full reference. Not applicable for Self-Hosted metrics. For a decision metric, the platform derives them from the placeholders in the question.
 </ResponseField>
 
 <ResponseField name="Decision Question" type="Object" optional>
