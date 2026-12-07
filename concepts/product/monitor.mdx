@@ -13,7 +13,7 @@ import SDKMonitorServiceCard from '/snippets/cards/sdk-monitor-service-card.mdx'
 
 A Monitor is an always-on evaluation rule for a product's production sessions. The Monitor is the rule; the production sessions are the data it watches. Once you create a Monitor, Galtea keeps scoring a sampled fraction of that product's production sessions on its own, with no run to trigger by hand.
 
-Each Monitor watches one [Product](/concepts/product). You can narrow it to a single [Version](/concepts/product/version), or leave the version unset to watch every version of the product. For each production session it decides to score, the Monitor evaluates the session with the metric families it scores and records the result. You choose those families directly, through [Specifications](/concepts/product/specification), or both.
+Each Monitor watches one [Product](/concepts/product). You can narrow it to a single [Version](/concepts/product/version), or leave the version unset to watch every version of the product. For each production session it decides to score, the Monitor evaluates the session with the metrics it scores and records the result. You choose those metrics directly, through [Specifications](/concepts/product/specification), or both.
 
 <Note>A Monitor scores **production** sessions (sessions logged with `is_production=True`). It does not run your test suites and does not create new sessions. See [Monitor Production Responses](/sdk/tutorials/monitor-production-responses-to-user-queries) for how production sessions are logged. Production sessions can also be created by ingesting OpenTelemetry traces; see [Monitor Real User Traffic via OpenTelemetry](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry). Ingested spans that name a test case create a non-production session instead, so no Monitor scores it.</Note>
 
@@ -27,7 +27,7 @@ From there you can create a monitor, open one to see its results, and edit, paus
 
 The create and edit forms group their settings in the order Galtea applies them. Every optional setting sits behind a switch. A switch that is off means the setting does not apply, and its controls stay hidden.
 
-- **Name** and **What this monitor scores**: the Monitor's name, and the Specifications and metric families it scores. The form lists only what you chose. Select **Add specifications or metrics** to open the catalog, with a Specifications tab, a Metrics tab, a search box and a type filter.
+- **Name** and **What this monitor scores**: the Monitor's name, and the Specifications and metrics it scores. The form lists only what you chose. Select **Add specifications or metrics** to open the catalog, with a Specifications tab, a Metrics tab, a search box and a type filter.
 - **Filter sessions**: which closed production sessions the Monitor reads. The hint states when a session closes, using the product's inactivity minutes. It also links to the product settings where you change them.
   - **Filter by number of messages** (on by default): scores only sessions whose number of messages meets every condition. Each row is one condition: a comparison, a number from `0` to `200`, and what to count (**messages** or **user messages**). Select **Add condition** for another row, up to `10`. A new Monitor starts with one row, **is above 1 messages**. An added row starts as **is at least 1 user messages**. Conditions that no session can meet together are refused, such as **is above 5 messages** with **is at most 3 messages**. A session never has more user messages than messages. Off sets `message_conditions` to `[]`.
   - **Filter by words**: scores only sessions that include, or do not include, the words you choose. Separate several terms with a comma. Matching ignores case. Choose to match in the input, the output, or either.
@@ -55,40 +55,35 @@ The chart is only in Production view mode, because it is a production-monitoring
 
 Each score in the **Scores** panel and on the specification and metric cards shows the evaluations behind it as **passed X/Y**: how many evaluations reached the metric's pass threshold, out of the evaluations with a score. The **Average Score** shows no sample. A score from fewer than 10 evaluations looks muted, and hovering it says the sample is low, because so few evaluations are weak evidence. A specification's score counts one evaluation per linked metric, so a specification with 5 metrics on 2 test cases shows **passed X/10** and does not look muted.
 
-## Metric families follow revisions automatically
+## Metrics follow revisions automatically
 
-A Monitor binds **metric families**, not specific metric revisions. A metric family is every revision of a metric that shares the same family key (`metric.metric_group_id` in the SDK). When you revise a metric, the Monitor picks up the new revision automatically. You do not edit the Monitor.
+A Monitor binds **metrics**, not specific metric revisions. When you revise a metric, the Monitor picks up the new revision automatically. You do not edit the Monitor.
 
-This is why `metric_group_ids` takes family keys, not metric IDs. Read the family key off any metric in the family:
+To pick a metric, pass its id in `metric_group_ids` (`metric.metric_group_id` in the SDK).
 
-```python
-metric = galtea.metrics.get(metric_id="your-metric-id")
-family_key = metric.metric_group_id
-```
+For each metric, the Monitor scores one revision per session: the revision the metric selects as active. A selected revision that is Legacy keeps scoring until it is disabled. Creating a revision through the API or activating a revision changes it from the next run. The active revision stays the scored one when its evaluator model is retired or unavailable, or the metric is disabled: its sessions get a `SKIPPED` evaluation with the reason, and a Monitor never switches to another revision for them. A revision waiting for review is never scored until you **Activate** it: while an optimization runs, while a candidate waits for your review, and after you **Discard** it, the Monitor keeps scoring the active revision. Deleting the revision the Monitor scores stops it scoring that metric: it never goes back to an older revision.
 
-For each family, the Monitor scores one revision per session: the revision the metric selects as active. A selected revision that is Legacy keeps scoring until it is disabled. Creating a revision through the API or activating a revision changes it from the next run. The active revision stays the scored one when its evaluator model is retired or unavailable, or the metric is disabled: its sessions get a `SKIPPED` evaluation with the reason, and a Monitor never switches to another revision for them. A revision waiting for review is never scored until you **Activate** it: while an optimization runs, while a candidate waits for your review, and after you **Discard** it, the Monitor keeps scoring the active revision. Deleting the revision the Monitor scores stops it scoring that family: it never goes back to an older revision.
+You can only add a metric that has an active revision: the API answers `400 Bad Request` when a create or an update adds a metric whose revisions are all legacy, disabled, or deleted. A metric the Monitor already binds stays bound when it loses its active revision, and you can still change the other metrics. The Monitor page and its edit form show such a metric by name with its state: **Retiring** (it still scores, but the metric or its evaluator model is planned for retirement), **Disabled** (the metric or its evaluator model is retired, or the gateway does not serve its evaluator model right now), or **Deleted**. A Disabled or Deleted metric scores nothing. Remove it when you choose: for a metric your organization owns, a new revision makes it score again with no edit. Every REST API read of a Monitor, a list included, returns the same information in `families`, one entry per scored metric with its `name` and `state`. The Python SDK `Monitor` model does not include `families` yet.
 
-You can only add a family that has an active revision: the API answers `400 Bad Request` when a create or an update adds a family whose revisions are all legacy, disabled, or deleted. A family the Monitor already binds stays bound when it loses its active revision, and you can still change the other families. The Monitor page and its edit form show such a family by name with its state: **Retiring** (it still scores, but the metric or its evaluator model is planned for retirement), **Disabled** (the metric or its evaluator model is retired, or the gateway does not serve its evaluator model right now), or **Deleted**. A Disabled or Deleted family scores nothing. Remove it when you choose: for a metric your organization owns, a new revision makes it score again with no edit. Every REST API read of a Monitor, a list included, returns the same information in `families`, one entry per scored family with its `name` and `state`. The Python SDK `Monitor` model does not include `families` yet.
-
-A self-hosted metric family cannot be bound to a Monitor. A Monitor scores production sessions with
+A self-hosted metric cannot be bound to a Monitor. A Monitor scores production sessions with
 no caller involved, and a self-hosted metric's score always comes from the caller, so there is no
 score for the Monitor to record. The API answers `400 Bad Request` when a create binds one, or when an
-update adds one; a family the Monitor already binds can still be resent without effect. In the SDK,
+update adds one; a metric the Monitor already binds can still be resent without effect. In the SDK,
 `galtea.monitors.create` then returns `None`, and `galtea.monitors.update` raises the error.
 
-<Note>A **Self-Hosted** family a Monitor already binds scores nothing: every session gets a final `SKIPPED` evaluation instead. A **Human Evaluation** family is checked the same way as any other metric (missing data or a disabled metric still SKIPs); once those checks pass, it waits `PENDING_HUMAN` for a reviewer, the same as on any other evaluation path.</Note>
+<Note>A **Self-Hosted** metric a Monitor already binds scores nothing: every session gets a final `SKIPPED` evaluation instead. A **Human Evaluation** metric is checked the same way as any other metric (missing data or a disabled metric still SKIPs); once those checks pass, it waits `PENDING_HUMAN` for a reviewer, the same as on any other evaluation path.</Note>
 
 ## Binding Specifications
 
-A [Specification](/concepts/product/specification) states one requirement of your product and links the metrics that measure it. A Monitor can bind one or more Specifications of its product instead of, or together with, metric families. In the dashboard, select **Add specifications or metrics** in the monitor form and pick them on the Specifications tab. In the SDK, the CLI, or the API, pass `specification_ids`.
+A [Specification](/concepts/product/specification) states one requirement of your product and links the metrics that measure it. A Monitor can bind one or more Specifications of its product instead of, or together with, metrics you pick. In the dashboard, select **Add specifications or metrics** in the monitor form and pick them on the Specifications tab. In the SDK, the CLI, or the API, pass `specification_ids`.
 
-- **Union rule.** The Monitor scores the metric families you picked plus the families its bound Specifications link. A family that appears twice is scored once. This is the same rule as `POST /evaluations`. You need at least one source, and the Monitor must have at least one family left to score. The API checks this only on create and on an update that changes the scope. A Monitor can end up with nothing to score later, for example when a bound Specification loses its last metric or is deleted. Sessions that close while it has nothing to score are never scored, and no `SKIPPED` evaluation is recorded for them. Scoring starts again with the sessions that close after a metric is linked again.
+- **Union rule.** The Monitor scores the metrics you picked plus the metrics its bound Specifications link. A metric that appears twice is scored once. This is the same rule as `POST /evaluations`. You need at least one source, and the Monitor must have at least one metric left to score. The API checks this only on create and on an update that changes the scope. A Monitor can end up with nothing to score later, for example when a bound Specification loses its last metric or is deleted. Sessions that close while it has nothing to score are never scored, and no `SKIPPED` evaluation is recorded for them. Scoring starts again with the sessions that close after a metric is linked again.
 - **It follows the Specification.** When you link or unlink a metric on a bound Specification, the Monitor scores the new set from its next scan. Scores already recorded do not change.
 - **Policy and Capability only.** An Inability Specification cannot be bound, because it has no metrics to score. A Specification of another product cannot be bound either. While a monitor binds a Specification, you cannot change its type to Inability.
-- **Some metrics are left out.** A bound Specification brings a family only when the Monitor can score it. It leaves out a family whose active revision is Self-Hosted, a family that cannot score production sessions, and a [decision](/concepts/metric/decision-model) family when decision metrics are off on the deployment. The Monitor skips these without a `SKIPPED` evaluation. A family you pick directly is never left out this way.
-- **`scored_metric_group_ids`** lists the families the Monitor scores now, from both sources. `metric_group_ids` keeps only the picked ones. `specification_ids_by_metric_group_id` names the bound Specifications behind each family they bring.
+- **Some metrics are left out.** A bound Specification brings a metric only when the Monitor can score it. It leaves out a metric whose active revision is Self-Hosted, a metric that cannot score production sessions, and a [decision](/concepts/metric/decision-model) metric when decision metrics are off on the deployment. The Monitor skips these without a `SKIPPED` evaluation. A metric you pick directly is never left out this way.
+- **`scored_metric_group_ids`** lists the ids of the metrics the Monitor scores now, from both sources. `metric_group_ids` keeps only the picked ones. `specification_ids_by_metric_group_id` names the bound Specifications behind each metric they bring.
 
-Deleting a Specification removes its link to the Monitor and deletes the alert rules on it. Alert rules, results and charts use the scored families, so they follow the bound Specifications too.
+Deleting a Specification removes its link to the Monitor and deletes the alert rules on it. Alert rules, results and charts use the scored metrics, so they follow the bound Specifications too.
 
 ## Sampling
 
@@ -101,7 +96,7 @@ Changing `sampling_percentage` only affects sessions that close after the change
 For each production session, a Monitor works in three phases:
 
 1. **Pick the sessions.** The Monitor's session rules, such as the content filter, drop the sessions you do not want. Then sampling keeps `sampling_percentage` of the rest.
-2. **Check each metric.** For each metric family, Galtea first checks that the session has the data the metric needs. Then, where the [applicability check](/concepts/metric#applicability-check) is on, a decision model checks that the metric applies to the session.
+2. **Check each metric.** For each metric, Galtea first checks that the session has the data the metric needs. Then, where the [applicability check](/concepts/metric#applicability-check) is on, a decision model checks that the metric applies to the session.
 3. **Score.** The judge scores the metric. Only this phase spends credits.
 
 A session or a metric that an earlier step drops never reaches a later step. So a session that fails the data check gets no applicability check. An evaluation that you start yourself follows phases 2 and 3.
@@ -159,7 +154,7 @@ The list has a **Watches** column that shows the Specification or the metric of 
 
 Pause a rule from its row menu to stop it without losing its settings. A paused rule is not checked, so it opens no alert and sends no email or webhook. If it has an open alert, pausing closes it without a recovery email or webhook. The Status column then shows **Paused**; hover it to see when. Resume the rule from the same menu: the next check evaluates it from scratch, so a window still over the threshold opens a new alert and notifies its recipients and its webhook. Through the API, call `POST /monitors/{monitorId}/alert-rules/{alertRuleId}/pause` and `/resume`.
 
-A rule can use any family the monitor scores, including one that a bound Specification brings. Removing a metric family from the monitor, or unbinding the Specification that brought it, deletes the alert rules on that family unless another source still brings it. When a bound Specification stops linking a metric, the rules on its family stay but open no alert, and the dashboard marks them as not scored. An alert such a rule already opened closes when the window recovers. You can still edit such a rule: it keeps its metric, and the form warns that the rule opens no new alert until you add the metric back to the monitor or pick another metric. Unbinding a Specification from the monitor, or deleting the Specification, deletes the alert rules on it. Deleting the monitor deletes its alert rules.
+A rule can use any metric the monitor scores, including one that a bound Specification brings. Removing a metric from the monitor, or unbinding the Specification that brought it, deletes the alert rules on that metric unless another source still brings it. When a bound Specification stops linking a metric, the rules on that metric stay but open no alert, and the dashboard marks them as not scored. An alert such a rule already opened closes when the window recovers. You can still edit such a rule: it keeps its metric, and the form warns that the rule opens no new alert until you add the metric back to the monitor or pick another metric. Unbinding a Specification from the monitor, or deleting the Specification, deletes the alert rules on it. Deleting the monitor deletes its alert rules.
 
 ### Rules on a Specification
 
@@ -174,7 +169,7 @@ Viewing rules needs read access to the monitor; adding, editing, pausing, resumi
 Through the API, a rule has a required `type`. In the dashboard, the **Alert when** choice sets it: "Sessions score badly" is `BAD_SESSION_COUNT` and "Sessions get no score" is `NO_SCORE_RATE`. The type cannot change after you create the rule.
 
 - **`BAD_SESSION_COUNT`**: the `threshold` is a whole number of bad sessions, as described above, and `badSessionScore` is required.
-- **`NO_SCORE_RATE`**: alerts when evaluations stop producing scores, for any reason, for example because the judge model is no longer available. The `threshold` is a percent, greater than 0 and at most 100, and `badSessionScore` must be null. The rule opens an alert when the percent of settled sessions in the window that produced no score meets the threshold. An evaluation is settled when it has a score or has the status FAILED or SKIPPED. Every evaluation that settles without a score counts as "no score": FAILED, and every SKIPPED cause, including a decision "Does not apply" answer and `max_tokens_exceeded`. One skip is left out: when a session's latest evaluation in a family is an applicability-check skip (the metric does not apply to it) that no reviewer scored, the session leaves that family's count. An older evaluation of the family does not count in its place. This also holds for `BAD_SESSION_COUNT` and for `readiness`. A regular no-score of any other cause needs a person to look. So on a decision family where "Does not apply" is normal, set the threshold above that normal rate. A session counts once, by its latest settled evaluation in the window. Long-input decision verdicts are not counted. The rule opens or closes nothing until the window holds at least 5 settled sessions. When you list a monitor's rules or read one rule, each `NO_SCORE_RATE` rule carries `readiness`: the settled sessions in its current window, the 5 it needs, and `isEvaluating`, which is `false` while the window holds fewer or while the rule is paused. `readiness` is also `null` when the count cannot be read right now. `BAD_SESSION_COUNT` rules carry `null`. The alert closes once the rate drops to the threshold minus its square root, rounded down and never below 0: a 10% threshold closes at 6%.
+- **`NO_SCORE_RATE`**: alerts when evaluations stop producing scores, for any reason, for example because the judge model is no longer available. The `threshold` is a percent, greater than 0 and at most 100, and `badSessionScore` must be null. The rule opens an alert when the percent of settled sessions in the window that produced no score meets the threshold. An evaluation is settled when it has a score or has the status FAILED or SKIPPED. Every evaluation that settles without a score counts as "no score": FAILED, and every SKIPPED cause, including a decision "Does not apply" answer and `max_tokens_exceeded`. One skip is left out: when a session's latest evaluation of a metric is an applicability-check skip (the metric does not apply to it) that no reviewer scored, the session leaves that metric's count. An older evaluation of the metric does not count in its place. This also holds for `BAD_SESSION_COUNT` and for `readiness`. A regular no-score of any other cause needs a person to look. So on a decision metric where "Does not apply" is normal, set the threshold above that normal rate. A session counts once, by its latest settled evaluation in the window. Long-input decision verdicts are not counted. The rule opens or closes nothing until the window holds at least 5 settled sessions. When you list a monitor's rules or read one rule, each `NO_SCORE_RATE` rule carries `readiness`: the settled sessions in its current window, the 5 it needs, and `isEvaluating`, which is `false` while the window holds fewer or while the rule is paused. `readiness` is also `null` when the count cannot be read right now. `BAD_SESSION_COUNT` rules carry `null`. The alert closes once the rate drops to the threshold minus its square root, rounded down and never below 0: a 10% threshold closes at 6%.
 
 `AVERAGE_SCORE` rules are not accepted yet.
 
@@ -238,10 +233,10 @@ Galtea checks the host when it saves the rule. An IP address or `localhost` in a
 - `id`, `event`, `occurredAt`: the event id (the same as `Galtea-Webhook-Id`), its name, and when it happened. For `monitor_alert.opened` this is the end of the window, and for `monitor_alert.recovered` it is the close time.
 - `text`: the message in Markdown, as the chat tools below show it.
 - `monitor`: the `id`, `name` and dashboard `url` of the monitor.
-- `alert.id`, `url`, `type`, `metric`, `window`, `threshold`: the alert, its dashboard page, its [rule type](#rule-types), the metric family name, the window (`FIFTEEN_MINUTES`, `ONE_HOUR`, `SIX_HOURS` or `TWENTY_FOUR_HOURS`), and the threshold.
+- `alert.id`, `url`, `type`, `metric`, `window`, `threshold`: the alert, its dashboard page, its [rule type](#rule-types), the metric name, the window (`FIFTEEN_MINUTES`, `ONE_HOUR`, `SIX_HOURS` or `TWENTY_FOUR_HOURS`), and the threshold.
 - `alert.observedValue` and `alert.sampleSize`: what the check saw when the alert opened. For `BAD_SESSION_COUNT` they are the bad session count and the scored session count. For `NO_SCORE_RATE` they are the no-score rate in percent and the settled session count. `badSessionScore` is sent for `BAD_SESSION_COUNT` only.
 - On a rule that watches a Specification: `metric` is `null`, and `specification` names the Specification. An opened alert also sends `causes`, up to five `metricName` and `matchCount` pairs, the strongest first.
-- Opened only: `revision` (the metric revision, `null` for the family head), `windowEnd`, `samplingPercentage`, `sessionCount` (the sessions behind the alert) and `sessions` (up to 25 session `id` and `url` pairs).
+- Opened only: `revision` (the revision the alert counted, or `null` when it is the metric's latest revision), `windowEnd`, `samplingPercentage`, `sessionCount` (the sessions behind the alert) and `sessions` (up to 25 session `id` and `url` pairs).
 - Recovered only: `openedAt` and `closedAt`.
 
 **Respond with a 2xx status.** Any other status counts as a failure. Galtea waits 5 seconds for the answer.
@@ -336,20 +331,20 @@ The SDK lets you create, list, retrieve, update, pause, resume, and delete monit
 </ResponseField>
 
 <ResponseField name="metric_group_ids" type="list[string]">
-  The metric family IDs (`metric.metric_group_id`) picked directly. Can be empty when the monitor binds a Specification.
-  The monitor binds the family, not a specific revision, so revising a metric is picked up automatically.
+  The ids of the metrics (`metric.metric_group_id`) picked directly. Can be empty when the monitor binds a Specification.
+  The monitor binds the metric, not a specific revision, so revising a metric is picked up automatically.
 </ResponseField>
 
 <ResponseField name="specification_ids" type="list[string]">
-  The IDs of the Policy and Capability Specifications the monitor binds. Can be empty when the monitor picks families.
+  The IDs of the Policy and Capability Specifications the monitor binds. Can be empty when the monitor picks metrics.
 </ResponseField>
 
 <ResponseField name="scored_metric_group_ids" type="list[string]">
-  The families the monitor scores now: the picked families plus the families its bound Specifications link, minus the Specification families it cannot score. Read-only.
+  The ids of the metrics the monitor scores now: the picked metrics plus the metrics its bound Specifications link, minus the Specification metrics it cannot score. Read-only.
 </ResponseField>
 
 <ResponseField name="specification_ids_by_metric_group_id" type="dict[string, list[string]]">
-  For each family a bound Specification brings, the IDs of the bound Specifications that bring it. Read-only.
+  For each metric a bound Specification brings, the IDs of the bound Specifications that bring it. Read-only.
 </ResponseField>
 
 <ResponseField name="sampling_percentage" type="number" default="10">

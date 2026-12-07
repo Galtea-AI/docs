@@ -16,7 +16,7 @@ galtea.monitors.update(monitor.id, sampling_percentage=25)
 To change the bound Specifications:
 ```python
 # Replace the bound Specifications. Pass an empty list to unbind them all.
-# The monitor must keep at least one metric family or Specification.
+# The monitor must keep at least one metric or Specification.
 galtea.monitors.update(specification_monitor.id, specification_ids=[specification.id])
 ```
 
@@ -39,10 +39,10 @@ To pause or resume a monitor, use [`monitors.pause()`](/sdk/api/monitor/pause) a
   New version to watch. Pass `None` to watch every version of the product.
 </ResponseField>
 <ResponseField name="metric_group_ids" type="list[string]" optional>
-  New metric family IDs (`metric.metric_group_id`) to score with. Adding a self-hosted metric family
+  The new ids of the metrics (`metric.metric_group_id`) to score with. Adding a self-hosted metric
   raises an error, for the same reason as on create. So does a newly bound
-  [decision](/concepts/metric/decision-model) family when decision metrics are off on the
-  deployment. A family the monitor already binds can still be resent: only a newly bound family is checked.
+  [decision](/concepts/metric/decision-model) metric when decision metrics are off on the
+  deployment. A metric the monitor already binds can still be resent: only a newly bound metric is checked.
 </ResponseField>
 <ResponseField name="sampling_percentage" type="number" optional>
   New sampling percentage, from just above `0` up to `100`.
@@ -57,7 +57,7 @@ To pause or resume a monitor, use [`monitors.pause()`](/sdk/api/monitor/pause) a
   New Specification IDs to bind. The list replaces the bound Specifications, and an empty list unbinds them all.
   Only Policy and Capability Specifications of the monitor's product are accepted. The update is refused when
   the monitor would be left with nothing to score. Removing a Specification deletes the alert rules on that
-  Specification and on the families that only it brought.
+  Specification and on the metrics that only it brought.
 </ResponseField>
 <ResponseField name="message_conditions" type="list[MonitorMessageCondition]" optional>
   New conditions on a session's number of messages, joined by AND. The list replaces the stored conditions. Pass `[]` to turn the filter off.

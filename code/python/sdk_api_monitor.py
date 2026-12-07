@@ -21,8 +21,8 @@ product_id: str = create_test_product(
     inabilities="Cannot process payments",
 )
 
-# A monitor scores production sessions with metric FAMILIES, not specific metric revisions.
-# The family key is `metric.metric_group_id` — pass that, not `metric.id`.
+# A monitor scores production sessions with metrics, not specific metric revisions.
+# Pass the metric's id, `metric.metric_group_id`, not the revision id `metric.id`.
 # A monitor cannot bind a self-hosted metric: it evaluates production sessions with no caller
 # to supply a score, and a self-hosted metric's score always comes from the caller.
 metric = galtea.metrics.create(
@@ -58,7 +58,7 @@ if monitor is None:
     raise ValueError("monitor is None")
 
 # A Specification groups the metrics that measure one product requirement. A monitor can bind it
-# instead of picking metric families, and follows the Specification's metric links from its next scan.
+# instead of picking metrics, and follows the Specification's metric links from its next scan.
 specification = galtea.specifications.create(
     product_id=product_id,
     name="Answer product questions",
@@ -74,7 +74,7 @@ specification_monitor = galtea.monitors.create(
     name="Production specification monitor",
     product_id=product_id,
     specification_ids=[specification.id],
-    # Optional: add metric families too. The monitor scores the union of both.
+    # Optional: add metrics too. The monitor scores the union of both.
     # metric_group_ids=[metric_group_id],
 )
 # @end create_with_specification
@@ -105,7 +105,7 @@ galtea.monitors.update(monitor.id, message_conditions=[])
 
 # @start update_specifications
 # Replace the bound Specifications. Pass an empty list to unbind them all.
-# The monitor must keep at least one metric family or Specification.
+# The monitor must keep at least one metric or Specification.
 galtea.monitors.update(specification_monitor.id, specification_ids=[specification.id])
 # @end update_specifications
 
