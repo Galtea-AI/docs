@@ -1,0 +1,27 @@
+---
+title: 'Retrieving Revision'
+sidebarTitle: "Get"
+description: "Retrieve a revision by its ID."
+icon: "code-branch"
+---
+
+import EntityNotFound from '/snippets/entity-not-found.mdx';
+import { Alpha } from '/snippets/version-tags.mdx';
+
+<Alpha name="revisions.get">
+</Alpha>
+
+## Returns
+Returns a `Revision` object with the `id`, `metric_id`, `number`, `parent_revision_id`, `availability`, the judge settings and the links of the revision. `number` is the label of the revision in its metric (`2` for R2). `name` is the revision's own name, and it is `None` when it has none. Unlike `Metric.name` of [`galtea.metrics`](/sdk/api/metric/service), it never falls back to the name of the metric: read the metric for that. `availability` says whether your organization can run the revision: its `state` is `AVAILABLE`, `DISABLING_SOON` or `DISABLED`, and `cause` says why when it is not `AVAILABLE`. The revision a metric uses is `active_revision_id` of [`galtea.metrics_v2.get`](/sdk/api/metric-v2/get), not a flag of the revision.
+
+## Example
+```python
+revision = galtea.revisions.get(revision_id=revision.id)
+```
+
+## Parameters
+<ResponseField name="revision_id" type="string" required>
+  The ID of the revision. The ID of a metric answers `404`.
+</ResponseField>
+
+<EntityNotFound />
