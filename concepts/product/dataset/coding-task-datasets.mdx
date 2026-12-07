@@ -1,0 +1,69 @@
+---
+title: "Coding Task Datasets"
+description: "Evaluate a coding agent on tasks built from merged pull requests, graded by the tests of the team's own fix"
+sidebarTitle: "Overview"
+icon: "code-pull-request"
+---
+
+## What are Coding Task Datasets?
+
+A coding task dataset holds coding tasks built from merged pull requests. Each [test case](/concepts/product/dataset/test-case) is one task: the issue text, the commit to start from, and the team's own fix as the reference.
+
+You upload the tasks or create the dataset empty and add cases later. Galtea never generates them. The dataset type is `CODING_TASK` (`DatasetType.CODING_TASK` in the SDK), the same name in the REST API.
+
+## Test Case Shape
+
+<ResponseField name="input" type="string" required>
+  The issue text, with an optional note about the interface the change must keep.
+</ResponseField>
+
+<ResponseField name="expectedOutput" type="string">
+  The team's code diff from the merged pull request.
+</ResponseField>
+
+<ResponseField name="context" type="object" required>
+  The commit to start from and the tests that grade the agent's diff.
+  - `base_commit` (string, required): The commit the agent starts from.
+  - `fail_to_pass` (list of strings, required, not empty): The tests that fail before the fix and pass after it.
+  - `instance_id` (string, optional): The task's identifier, as SWE-bench names it, for example `acme__app-1234`. Not blank when sent, at most 512 characters.
+  - `repo`, `merge_commit`, `test_patch` (strings, optional): The repository, the merge commit, and the patch that adds the tests.
+  - `test_files`, `pass_to_pass` (lists of strings, optional): The test files and the tests that must keep passing.
+  - `pull_request` (optional): The source pull request.
+</ResponseField>
+
+A test case without `context.base_commit` or `context.fail_to_pass` is refused with a 400 error such as `"context.fail_to_pass" is required for CODING_TASK test cases`. A key of the wrong type is refused too.
+
+## Dataset Metadata
+
+The `metadata` of the dataset must hold the following keys. Other keys are kept as sent.
+
+<ResponseField name="repository_url" type="string" required>
+  The repository the tasks come from.
+</ResponseField>
+
+<ResponseField name="test_profiles" type="list[object]" required>
+  The profiles that run the tests. The list cannot be empty. Each profile has:
+  - `folder`, `image`, `test_command` (strings, required): Where the tests live, the image that runs them, and the command that runs them.
+  - `test_file_patterns` (list of strings, required, not empty): The patterns that mark a file as a test file.
+  - `install` (string, optional): The install command. Leave it out when the image already holds the dependencies.
+</ResponseField>
+
+<ResponseField name="task_set_version" type="object" required>
+  The version of the task set, so a run can tell which tasks it graded.
+  - `generator_version` (string, required): The version of the tool that built the tasks.
+  - `profiles_hash` (string, required): A hash of the test profiles.
+  - `instance_ids` (list of strings, required): The `instance_id` of each task in the set.
+</ResponseField>
+
+Galtea checks the metadata when you create the dataset, uploaded or empty, and on each update that sends it. An update replaces the metadata, so send the whole object. Datasets of other types keep free metadata.
+
+## Duplicate Tasks
+
+A dataset holds each task once. A test case whose `context.instance_id` another live test case of the same dataset holds is refused with a 409 error, such as `Another test case of this dataset already holds context.instance_id "acme__app-1234"`. An upload that repeats an `instance_id` is refused as a whole. Deleted test cases and older revisions do not count, and two datasets can hold the same task. This rule applies to [test cases](/concepts/product/dataset/test-case) of every dataset type.
+
+## What Is Refused
+
+- Generating the dataset. Upload a file or create it empty.
+- A dataset without a product.
+- [Extending](/concepts/product/dataset/extend-test-cases) or [augmenting](/concepts/product/dataset/data-augmentation) it.
+- Generating a dataset or metrics from a `CODING_TASK` [specification](/concepts/product/specification). The tests grade each task, so link the dataset to a `POLICY` specification of dataset type `CODING_TASK` and upload the test cases.

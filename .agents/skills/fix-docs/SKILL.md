@@ -165,7 +165,7 @@ For each code snippet file in scope, check:
 - No missing or unused imports
 
 **Enum and Constant Values:**
-- `DatasetType`: `"ACCURACY"`, `"SECURITY"`, `"BEHAVIOR"` (or legacy: `"QUALITY"`, `"RED_TEAMING"`, `"SCENARIOS"`)
+- `DatasetType`: `"ACCURACY"`, `"SECURITY"`, `"BEHAVIOR"`, `"CODING_TASK"` (or legacy: `"QUALITY"`, `"RED_TEAMING"`, `"SCENARIOS"`)
 - `SpanType`: `SPAN`, `GENERATION`, `EVENT`, `AGENT`, `TOOL`, `CHAIN`, `RETRIEVER`, `EVALUATOR`, `EMBEDDING`, `GUARDRAIL`
 - `EvaluationStatus`: `PENDING`, `PENDING_HUMAN`, `SUCCESS`, `FAILED`, `SKIPPED`, `CANCELLED`, `OUTDATED`
 - `SpecificationType`: `CAPABILITY`, `INABILITY`, `POLICY`

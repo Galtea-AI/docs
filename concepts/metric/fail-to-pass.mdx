@@ -1,0 +1,42 @@
+---
+title: "Fail-to-pass"
+description: "Share of the tests added by the pull request that pass after the agent's change. A Self-Hosted metric: your coding-agent run computes the score and uploads it."
+icon: "circle-check"
+---
+
+The Fail-to-pass metric is a [Self-Hosted](/concepts/metric/evaluation-types#self-hosted) metric that Galtea provides to every organization. It scores a coding agent on the tests that the pull request adds: those tests fail before the change, and the agent's change should make them pass. Use it with [Pass-to-pass](/concepts/metric/pass-to-pass), which checks that the change breaks nothing that already worked.
+
+<Note>
+Since November 30, 2026, the names `Fail-to-pass` and `Pass-to-pass` are reserved for Galtea's metrics. Creating a metric with either name answers 400.
+</Note>
+
+## Evaluation Parameters
+
+None. Galtea runs no judge for this metric: your run computes the score and uploads it.
+
+## How Is It Calculated?
+
+Your coding-agent run computes the score for each test case:
+
+```
+score = added_tests_that_pass / added_tests
+```
+
+Where `added_tests` is the number of tests that the pull request adds, and `added_tests_that_pass` is how many of them pass after the agent's change. Upload the score as a number from 0 to 1, like any Self-Hosted score, for example `{'name': 'Fail-to-pass', 'score': 0.75}`.
+
+If you link Fail-to-pass to a specification and run an evaluation from that specification, send the score for Fail-to-pass in the `metrics` array of the request. Without it, a run for a single session, or a batch run that names its metrics, answers 400 and creates nothing. A batch run that takes its metrics from each session's specification lists the failure of each session that lacks the score.
+
+## Interpretation of Scores
+
+- **1.0**: every test that the pull request adds passes after the agent's change.
+- **0.75**: for example, 3 of the 4 added tests pass.
+- **0.0**: none of the added tests pass.
+
+The metric passes at a score of 0.5 or above.
+
+## Suggested Test Case Types
+
+Use Fail-to-pass when evaluating:
+
+- **Coding agents** that implement an issue or fix a bug, scored against the tests of the pull request that solved it.
+- **Agent comparisons** across teams or versions: every team uses the same metric, so Analytics can compare the scores within your organization.

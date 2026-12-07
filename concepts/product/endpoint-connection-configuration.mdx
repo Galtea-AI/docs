@@ -107,6 +107,8 @@ Use `{{ input_files[0].url }}` to send an attached file to your endpoint, or `{{
 
 A JSON object defining how to extract values from the API response using [JSONPath](https://goessner.net/articles/JsonPath/) expressions.
 
+A reply that is not streamed can hold at most 32 MiB, counted after decompression. A larger reply fails the turn and is not retried. An error reply (not 2xx) is cut at that size and keeps its status, so it is retried as usual. A self-hosted deployment can change the limit with `ENDPOINT_REPLY_MAX_BYTES`. A deployment that raises its file limit also raises this limit, to the base64 size of the file limit plus 1 MiB when that is more. A [streamed reply](#streamed-replies) has its own limit.
+
 ### Special Keys
 
 | Key | Behavior |

@@ -1196,7 +1196,8 @@
             "enum": [
               "QUALITY",
               "RED_TEAMING",
-              "SCENARIOS"
+              "SCENARIOS",
+              "CODING_TASK"
             ],
             "example": "QUALITY",
             "description": "POLICY: the classified value. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
@@ -1273,6 +1274,7 @@
               "QUALITY",
               "RED_TEAMING",
               "SCENARIOS",
+              "CODING_TASK",
               null
             ],
             "example": "RED_TEAMING",
@@ -1321,6 +1323,7 @@
                   "QUALITY",
                   "RED_TEAMING",
                   "SCENARIOS",
+                  "CODING_TASK",
                   null
                 ],
                 "example": "RED_TEAMING"
@@ -2255,7 +2258,8 @@
             "enum": [
               "QUALITY",
               "RED_TEAMING",
-              "SCENARIOS"
+              "SCENARIOS",
+              "CODING_TASK"
             ],
             "example": "QUALITY",
             "description": "POLICY: the classified value. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
@@ -2647,6 +2651,48 @@
           "score"
         ]
       },
+      "AnalyticsVersionTotal": {
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "string"
+          },
+          "versionName": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "description": "The average score, 0 to 100"
+          },
+          "solvedCount": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The test cases that at least one session of the version solved: the session has a score on every critical metric of the product and fails none. Null when the version has no critical metric to check: the product has no critical specification, or the analytics exclude every critical metric of the version"
+          },
+          "testCaseCount": {
+            "type": "integer",
+            "description": "The test cases the version ran"
+          },
+          "sessionCount": {
+            "type": "integer",
+            "description": "The sessions of the version"
+          },
+          "costedSessionCount": {
+            "type": "integer",
+            "description": "The sessions that carry a cost, the ones `totalCost` adds up"
+          },
+          "totalCost": {
+            "type": "number",
+            "nullable": true,
+            "description": "The estimated cost of the sessions of the version. Null when no session carries a cost, and for a caller without `evaluation.readInference`"
+          }
+        },
+        "required": [
+          "versionId",
+          "versionName",
+          "score"
+        ]
+      },
       "AnalyticsVersionSummary": {
         "type": "object",
         "properties": {
@@ -2675,9 +2721,9 @@
           "total": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AnalyticsVersionAverage"
+              "$ref": "#/components/schemas/AnalyticsVersionTotal"
             },
-            "description": "Per version, the mean of the test-type averages, as `averages.total` on `GET /analytics` without coverage"
+            "description": "Per version, the mean of the test-type averages, as `averages.total` on `GET /analytics` without coverage, with the outcome of its sessions"
           },
           "excludedResultCount": {
             "type": "integer",
@@ -4895,7 +4941,8 @@
           "reason": {
             "type": "string",
             "nullable": true,
-            "example": "High quality response"
+            "example": "High quality response",
+            "description": "Why the score is what it is: the judge's reason, the reviewer's for a human-evaluated metric, or for a self-hosted metric the reason the client sent"
           },
           "error": {
             "type": "string",
@@ -5227,6 +5274,12 @@
                 "score": {
                   "type": "number",
                   "example": 0.95
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "example": "field curp is missing",
+                  "description": "Why the score is what it is. Only a self-hosted metric takes one, together with its score, and the evaluation shows it."
                 }
               }
             },
@@ -5464,6 +5517,12 @@
                 "score": {
                   "type": "number",
                   "example": 0.95
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "example": "field curp is missing",
+                  "description": "Why the score is what it is. Only a self-hosted metric takes one, together with its score, and the evaluation shows it."
                 }
               }
             },
@@ -5635,6 +5694,12 @@
                 "score": {
                   "type": "number",
                   "example": 0.95
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "example": "field curp is missing",
+                  "description": "Why the score is what it is. Only a self-hosted metric takes one, together with its score, and the evaluation shows it."
                 }
               }
             }
@@ -6048,6 +6113,123 @@
         },
         "required": [
           "score"
+        ]
+      },
+      "CodeMetricDryRunBody": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80000,
+            "description": "The Python file to test. It defines a function named `measure`.",
+            "example": "def measure(actual_output):\n    return 1.0 if actual_output else 0.0\n"
+          },
+          "inferenceResultIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "The traces to score, 1 to 20. Results come back in this order.",
+            "example": [
+              "inferenceResult_123"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "inferenceResultIds"
+        ]
+      },
+      "CodeMetricDryRunTrace": {
+        "type": "object",
+        "properties": {
+          "inferenceResultId": {
+            "type": "string",
+            "example": "inferenceResult_123"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "scored",
+              "failed",
+              "not_run",
+              "skipped"
+            ],
+            "description": "`scored`: `measure` returned a score. `failed`: the code raised or hit a sandbox limit, and `error` says which. `not_run`: the dry run ran out of time or lost the sandbox before this trace. `skipped`: a real run would skip this trace, and `reason` says why."
+          },
+          "score": {
+            "type": "number",
+            "nullable": true,
+            "description": "From 0 to 1. Set only when `scored`."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reason `measure` returned, the skip reason, or for `not_run` `time_budget` or `runner_unavailable`."
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "What failed in the code, with its line. Set only when `failed`."
+          }
+        },
+        "required": [
+          "inferenceResultId",
+          "outcome",
+          "score",
+          "reason",
+          "error"
+        ]
+      },
+      "CodeMetricDryRun": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ran",
+              "failed"
+            ],
+            "description": "`failed`: the code does not load, and `error` says why; no trace was scored."
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the code does not load, with its line."
+          },
+          "arguments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The trace values `measure` takes.",
+            "example": [
+              "actual_output",
+              "expected_output"
+            ]
+          },
+          "runnerVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "traces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeMetricDryRunTrace"
+            },
+            "description": "One result per asked trace, in the asked order, when the code loads. Empty when it does not."
+          }
+        },
+        "required": [
+          "outcome",
+          "error",
+          "arguments",
+          "runnerVersion",
+          "traces"
         ]
       },
       "RevisionAnnotatedCasesEvaluation": {
@@ -8101,7 +8283,7 @@
           "isActive": {
             "type": "boolean",
             "readOnly": true,
-            "description": "Whether this is the active revision of its metric: its own legacy date is unset, it is not deleted and it is not being optimized. Unlike a null `legacyAt`, it ignores the evaluator model, so a revision on a model that is no longer selectable is still active."
+            "description": "Whether this is the active revision of its metric: the metric selects it, its own legacy date is unset, it is not deleted and it is not being optimized. Unlike a null `legacyAt`, it ignores the evaluator model, so a revision on a model that is no longer selectable is still active."
           },
           "disabledAt": {
             "type": "string",
@@ -8847,13 +9029,13 @@
             "minimum": 0,
             "maximum": 100,
             "example": 87.5,
-            "description": "How close the judge's scores are to the human annotations, in percent: 100 minus the average distance between the two scores, where \"Partially correct\" is 0.5. Higher is better. Null below `minAnnotationsForAgreement` annotated evaluations, and for a Human Evaluation metric, which has no judge."
+            "description": "How close the judge's scores are to the human annotations, in percent: 100 minus the average distance between the two scores, where \"Partially correct\" is 0.5. A case judged several times counts once, at the mean of the agreements of its judgments. Higher is better. Null below `minAnnotationsForAgreement` annotated cases, and for a Human Evaluation metric, which has no judge."
           },
           "annotationCount": {
             "type": "integer",
             "minimum": 0,
             "example": 24,
-            "description": "Evaluations of this revision that carry both the judge's score and a human annotation, on the products the caller reads. An annotation counts for every revision of its metric that judged the same case."
+            "description": "Cases that this revision judged and that carry a human annotation, on the products the caller reads. A case judged several times counts once. An annotation counts for every revision of its metric that judged the same case."
           },
           "evaluationCount": {
             "type": "integer",
@@ -8866,7 +9048,7 @@
             "minimum": 0,
             "exclusiveMinimum": true,
             "example": 10,
-            "description": "The fewest annotated evaluations that show an `agreement`."
+            "description": "The fewest annotated cases that show an `agreement`."
           }
         },
         "required": [
@@ -9012,6 +9194,7 @@
               "DEEPEVAL",
               "DETERMINISTIC",
               "DECISION",
+              "CODE",
               "CLASSIFIER"
             ],
             "example": "PARTIAL_PROMPT",
@@ -9323,6 +9506,13 @@
             "deprecated": true,
             "x-sunset": "2028-01-17",
             "x-replacement": "decisionQuestion"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80000,
+            "description": "CODE only, and required there: a Python file that defines a function named `measure`. The code metric sandbox loads it before it is saved, and code that does not load answers 400 with its error. The arguments that `measure` names become `evaluationParams`, so send none.",
+            "example": "def measure(actual_output):\n    return 1.0 if actual_output else 0.0\n"
           }
         },
         "required": [
@@ -9392,7 +9582,7 @@
           "isActive": {
             "type": "boolean",
             "readOnly": true,
-            "description": "Whether this is the active revision of its metric: its own legacy date is unset, it is not deleted and it is not being optimized."
+            "description": "Whether this is the active revision of its metric: the metric selects it, its own legacy date is unset, it is not deleted and it is not being optimized."
           },
           "legacyAt": {
             "type": "string",
@@ -9465,6 +9655,12 @@
             "type": "string",
             "nullable": true,
             "example": "Evaluate the accuracy of the response"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "example": "def measure(actual_output):\n    return 1.0 if actual_output else 0.0\n",
+            "description": "The Python source of a `CODE` metric, as it was pushed: its `measure` function scores each turn. Null for every other source."
           },
           "evaluatorModelName": {
             "type": "string",
@@ -9920,6 +10116,7 @@
           "availability",
           "definition",
           "judgePrompt",
+          "code",
           "evaluatorModelName",
           "evaluationParams",
           "areEvalParamsTop",
@@ -9978,7 +10175,7 @@
           "isActive": {
             "type": "boolean",
             "readOnly": true,
-            "description": "Whether this is the active revision of its metric: its own legacy date is unset, it is not deleted and it is not being optimized."
+            "description": "Whether this is the active revision of its metric: the metric selects it, its own legacy date is unset, it is not deleted and it is not being optimized."
           },
           "legacyAt": {
             "type": "string",
@@ -10051,6 +10248,12 @@
             "type": "string",
             "nullable": true,
             "example": "Evaluate the accuracy of the response"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "example": "def measure(actual_output):\n    return 1.0 if actual_output else 0.0\n",
+            "description": "The Python source of a `CODE` metric, as it was pushed: its `measure` function scores each turn. Null for every other source."
           },
           "evaluatorModelName": {
             "type": "string",
@@ -10497,7 +10700,7 @@
             "type": "integer",
             "minimum": 0,
             "example": 24,
-            "description": "Evaluations of this revision that carry both the judge's score and a human annotation, on the products the caller reads. An annotation counts for every revision of its metric that judged the same case."
+            "description": "Cases that this revision judged and that carry a human annotation, on the products the caller reads. A case judged several times counts once. An annotation counts for every revision of its metric that judged the same case."
           },
           "agreement": {
             "type": "number",
@@ -10505,7 +10708,7 @@
             "minimum": 0,
             "maximum": 100,
             "example": 87.5,
-            "description": "How close the judge's scores are to the human annotations, in percent: 100 minus the average distance between the two scores, where \"Partially correct\" is 0.5. Higher is better. Null below 10 annotated evaluations, and for a Human Evaluation metric, which has no judge."
+            "description": "How close the judge's scores are to the human annotations, in percent: 100 minus the average distance between the two scores, where \"Partially correct\" is 0.5. A case judged several times counts once, at the mean of the agreements of its judgments. Higher is better. Null below 10 annotated cases, and for a Human Evaluation metric, which has no judge."
           },
           "averageJudgeTokens": {
             "type": "number",
@@ -10527,6 +10730,7 @@
           "availability",
           "definition",
           "judgePrompt",
+          "code",
           "evaluatorModelName",
           "evaluationParams",
           "areEvalParamsTop",
@@ -10829,6 +11033,13 @@
             "x-sunset": "2028-01-17",
             "x-replacement": "decisionQuestion"
           },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80000,
+            "description": "CODE only, and required there: a Python file that defines a function named `measure`. The code metric sandbox loads it before it is saved, and code that does not load answers 400 with its error. The arguments that `measure` names become `evaluationParams`, so send none.",
+            "example": "def measure(actual_output):\n    return 1.0 if actual_output else 0.0\n"
+          },
           "userGroupIds": {
             "type": "array",
             "nullable": true,
@@ -10897,32 +11108,39 @@
         "properties": {
           "evaluationId": {
             "type": "string",
-            "description": "The revision's latest judgment of the case."
+            "description": "The latest of the revision's judgments of the case."
           },
           "score": {
             "type": "number",
             "example": 0.5,
-            "description": "The judge's score, 0 to 1."
+            "description": "The mean of the judge's scores over the revision's live judgments of the case, 0 to 1."
+          },
+          "judgmentCount": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1,
+            "description": "How many of the revision's live judgments of the case `score` averages."
           },
           "judgeInputTokens": {
             "type": "integer",
             "nullable": true,
-            "description": "Tokens the judge received. Null when it reported no usage, or without `evaluation.readInference` on the product."
+            "description": "Mean tokens the judge received, over the judgments of the case that reported usage. Null when none did, or without `evaluation.readInference` on the product."
           },
           "judgeOutputTokens": {
             "type": "integer",
             "nullable": true,
-            "description": "Tokens the judge produced, reasoning included. Null as `judgeInputTokens`."
+            "description": "Mean tokens the judge produced, reasoning included, over the judgments of the case that reported usage. Null as `judgeInputTokens`."
           },
           "judgeReasoningTokens": {
             "type": "integer",
             "nullable": true,
-            "description": "Reasoning tokens, counted inside `judgeOutputTokens`. Null as `judgeInputTokens`."
+            "description": "Mean reasoning tokens over the judgments of the case that reported usage, counted inside `judgeOutputTokens`. Null as `judgeInputTokens`, or when any of those judgments reported no reasoning."
           }
         },
         "required": [
           "evaluationId",
           "score",
+          "judgmentCount",
           "judgeInputTokens",
           "judgeOutputTokens",
           "judgeReasoningTokens"
@@ -10980,7 +11198,7 @@
           "paired": {
             "type": "integer",
             "minimum": 0,
-            "description": "Annotated cases that both revisions judged, on the products the caller reads. Each revision counts its latest live judgment of a case."
+            "description": "Annotated cases that both revisions judged, on the products the caller reads. Each revision scores a case on the mean of its live judgments of it."
           },
           "better": {
             "type": "integer",
@@ -10993,13 +11211,31 @@
           "same": {
             "type": "integer",
             "minimum": 0
+          },
+          "fromAgreement": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "example": 87.5,
+            "description": "How close the path revision's judge is to the human annotations over the `paired` cases, in percent: 100 minus the average distance between its scores of a case and the human score, one value per case, at the mean of the agreements of its judgments. Null below 10 paired cases."
+          },
+          "toAgreement": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "example": 90,
+            "description": "The same as `fromAgreement`, for the `with` revision."
           }
         },
         "required": [
           "paired",
           "better",
           "worse",
-          "same"
+          "same",
+          "fromAgreement",
+          "toAgreement"
         ]
       },
       "RevisionComparison": {
@@ -11038,11 +11274,29 @@
             "type": "integer",
             "example": 24,
             "description": "The credits scoring those cases costs."
+          },
+          "annotated": {
+            "type": "integer",
+            "example": 15,
+            "description": "Every annotated case of the revision's metric in those products: the cases in `count`, `scored` and `scoring`."
+          },
+          "scored": {
+            "type": "integer",
+            "example": 2,
+            "description": "Annotated cases the revision has already scored, so `count` leaves them out."
+          },
+          "scoring": {
+            "type": "integer",
+            "example": 1,
+            "description": "Annotated cases the revision is scoring now, so `count` leaves them out."
           }
         },
         "required": [
           "count",
-          "credits"
+          "credits",
+          "annotated",
+          "scored",
+          "scoring"
         ]
       },
       "MonitorAlert": {
@@ -12725,6 +12979,7 @@
               "TRANSLATION",
               "CORRECTION",
               "AGENTIC_WORKFLOW",
+              "SOFTWARE_DEVELOPMENT",
               "OTHER",
               null
             ],
@@ -13046,6 +13301,7 @@
               "TRANSLATION",
               "CORRECTION",
               "AGENTIC_WORKFLOW",
+              "SOFTWARE_DEVELOPMENT",
               "OTHER",
               null
             ],
@@ -13418,6 +13674,7 @@
               "TRANSLATION",
               "CORRECTION",
               "AGENTIC_WORKFLOW",
+              "SOFTWARE_DEVELOPMENT",
               "OTHER",
               null
             ],
@@ -13516,6 +13773,7 @@
               "TRANSLATION",
               "CORRECTION",
               "AGENTIC_WORKFLOW",
+              "SOFTWARE_DEVELOPMENT",
               "OTHER",
               null
             ],
@@ -15845,10 +16103,11 @@
               "QUALITY",
               "RED_TEAMING",
               "SCENARIOS",
+              "CODING_TASK",
               null
             ],
             "example": "QUALITY",
-            "description": "Dataset type. Required unless `specificationIds` are sent; then the dataset takes the specifications' test type."
+            "description": "Dataset type. Required unless `specificationIds` are sent; then the dataset takes the specifications' test type. A `CODING_TASK` dataset is uploaded (`uri`) or created empty, never generated, needs a product, and needs `metadata`."
           },
           "specificationIds": {
             "type": "array",
@@ -16001,7 +16260,7 @@
           },
           "metadata": {
             "type": "object",
-            "description": "Arbitrary key-value metadata",
+            "description": "Arbitrary key-value metadata, stored as sent. A `CODING_TASK` dataset requires `repository_url`, `test_profiles` (each with `folder`, `image`, `test_command`, `test_file_patterns` and an optional `install`) and `task_set_version` (`generator_version`, `profiles_hash`, `instance_ids`).",
             "example": {
               "key": "value"
             },
@@ -16040,7 +16299,8 @@
             "enum": [
               "QUALITY",
               "RED_TEAMING",
-              "SCENARIOS"
+              "SCENARIOS",
+              "CODING_TASK"
             ],
             "example": "QUALITY"
           },
@@ -16296,7 +16556,8 @@
             "enum": [
               "QUALITY",
               "RED_TEAMING",
-              "SCENARIOS"
+              "SCENARIOS",
+              "CODING_TASK"
             ],
             "example": "SCENARIOS"
           },
@@ -16382,7 +16643,7 @@
             "example": {
               "key": "value"
             },
-            "description": "Replaces the stored metadata wholesale. Usually an object, but any JSON value is accepted."
+            "description": "Replaces the stored metadata wholesale. Usually an object, but any JSON value is accepted, except on a `CODING_TASK` dataset, whose metadata keeps the shape its create requires."
           },
           "specificationIds": {
             "type": "array",
@@ -24890,6 +25151,16 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "The request body is larger than the byte limit of this route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -25184,6 +25455,16 @@
           },
           "404": {
             "description": "Test case not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the byte limit of this route",
             "content": {
               "application/json": {
                 "schema": {
@@ -27768,7 +28049,7 @@
             "in": "query",
             "style": "form",
             "explode": true,
-            "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection.",
+            "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts, not only the linked revision; a revision excluded from analytics still drops out on its own.",
             "required": false,
             "schema": {
               "type": "array",
@@ -28118,7 +28399,7 @@
                     "items": {
                       "type": "string"
                     },
-                    "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection."
+                    "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts, not only the linked revision; a revision excluded from analytics still drops out on its own."
                   },
                   "languages": {
                     "type": "array",
@@ -30309,8 +30590,8 @@
         "tags": [
           "analytics"
         ],
-        "summary": "Get the average score per version and the excluded-result count for a product",
-        "description": "The average score per version, per test type and pooled over the test types, and the count of results these numbers leave out, with the same filters as `GET /analytics`. Needs `product.read` and `analytics.read` on the product, else 403; 404 for a missing product.",
+        "summary": "Get the average score, outcome and cost per version and the excluded-result count for a product",
+        "description": "The average score per version, per test type and pooled over the test types, and the count of results these numbers leave out, with the same filters as `GET /analytics`. Each pooled version also carries its outcome: `solvedCount`, `testCaseCount`, `sessionCount`, `costedSessionCount` and `totalCost`. `totalCost` is null for a caller without `evaluation.readInference`. Needs `product.read` and `analytics.read` on the product, else 403; 404 for a missing product.",
         "security": [
           {
             "bearerAuth": []
@@ -36438,7 +36719,8 @@
                 "enum": [
                   "QUALITY",
                   "RED_TEAMING",
-                  "SCENARIOS"
+                  "SCENARIOS",
+                  "CODING_TASK"
                 ]
               },
               "description": "Filter by dataset types"
@@ -39115,7 +39397,7 @@
           "metrics-v2"
         ],
         "summary": "Create metric",
-        "description": "Create a metric with its first revision. To revise a metric, create a revision under `/v2/revisions`: this body refuses `parentMetricId`. `source` takes the values that `POST /metrics` takes. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Create a metric with its first revision. To revise a metric, create a revision under `/v2/revisions`: this body refuses `parentMetricId`. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -39210,6 +39492,26 @@
           },
           "404": {
             "description": "A user group or specification in the body is not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The evaluator could not run the code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every code metric sandbox is busy: retry after the `Retry-After` seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -39639,7 +39941,7 @@
           "revisions"
         ],
         "summary": "Create revision",
-        "description": "Create a revision of a metric, from its active revision or from the revision that `parentRevisionId` names. The new revision becomes the active one, and the old active one becomes legacy. A revision keeps the metric's name, description, tags and evaluation type, so the body takes its own `name`, the judge settings and links only. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Create a revision of a metric, from its active revision or from the revision that `parentRevisionId` names. The new revision becomes the active one, and the old active one becomes legacy. A revision keeps the metric's name, description, tags and evaluation type. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -39744,6 +40046,26 @@
           },
           "409": {
             "description": "Another live revision of the metric, legacy ones included, already has this name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The evaluator could not run the code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every code metric sandbox is busy: retry after the `Retry-After` seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -40369,7 +40691,7 @@
           "revisions"
         ],
         "summary": "Compare the judges of two revisions on the same annotated cases",
-        "description": "For each annotated case that both revisions judged, the human score, each revision's latest judgment and whether the `with` revision's judge got closer to the human score (`better`), further (`worse`) or stayed as close (`same`). Ordered worse first, then better, then same, the largest change first. The summary counts every change, whatever `changes` lists. Both ids are revision ids of the same metric; a metric id answers 404. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "For each annotated case that both revisions judged, the human score, each revision's score of the case and whether the `with` revision's judge got closer to the human score (`better`), further (`worse`) or stayed as close (`same`). A revision that judged a case several times scores it on the mean of its live judgments, so the case weighs once, and the case's agreement is the mean of the agreements of its judgments, so a judge that swings around the human score does not read as exact. Ordered worse first, then better, then same, the largest change first. The summary counts every change, whatever `changes` lists, and gives each revision's agreement over the same cases. Both ids are revision ids of the same metric; a metric id answers 404. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -41109,6 +41431,105 @@
           },
           "409": {
             "description": "Another call is already evaluating the annotated cases of this revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/metrics/code/dry-run": {
+      "post": {
+        "operationId": "dryRunCodeMetric",
+        "tags": [
+          "metrics-v2"
+        ],
+        "summary": "Test a code metric on traces",
+        "description": "Runs a code metric that is not saved on 1 to 20 stored traces, in the code metric sandbox. The code is checked first: code that does not load answers its error and no trace result. Code that loads answers one result per trace. Each trace gets the values a real run of the metric would give `measure`, and a trace a real run would skip comes back skipped. Persists nothing and consumes no credits. Answers 400 where the deployment does not enable code metrics. The dry run stops starting traces after 60 seconds.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "code-dry-run",
+        "x-stability-level": "alpha",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeMetricDryRunBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The code was checked: its error when it does not load, else one result per trace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeMetricDryRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A trace was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The evaluator could not run the code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every code metric sandbox is busy: retry after the `Retry-After` seconds",
             "content": {
               "application/json": {
                 "schema": {

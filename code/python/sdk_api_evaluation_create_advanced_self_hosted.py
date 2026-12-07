@@ -3,6 +3,7 @@ from datetime import datetime
 from galtea import (
     CustomScoreEvaluationMetric,
     Galtea,
+    Score,
 )
 
 from _test_helpers import create_test_product
@@ -45,11 +46,13 @@ class PolitenessCheck(CustomScoreEvaluationMetric):
     def __init__(self):
         super().__init__(name="politeness-check")
 
-    def measure(self, *args, actual_output: str | None = None, **kwargs) -> float:
+    def measure(self, *args, actual_output: str | None = None, **kwargs) -> float | Score:
         if actual_output is None:
-            return 0.0
+            return Score(0.0, "There is no output to check")
         polite_words = ["please", "thank you", "you're welcome"]
-        return 1.0 if any(word in actual_output.lower() for word in polite_words) else 0.0
+        if any(word in actual_output.lower() for word in polite_words):
+            return 1.0  # A plain number is valid when there is nothing to explain
+        return Score(0.0, "The output has no polite word")  # The evaluation shows this reason
 
 
 # Create the metric in the platform if it doesn't exist yet
