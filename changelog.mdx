@@ -26,6 +26,10 @@ Galtea now saves the result of an evaluation when the judge's reason or an evalu
 
 A specification now links a metric, not one of its revisions, and scores with the metric's active revision, as monitors do: activating a revision or applying an optimization moves every linked specification to it, and deleting an older revision keeps the link. Link and unlink still take any revision ID and act on its whole metric, so linking a second revision of a linked metric changes nothing. They are deprecated in favour of `POST` and `DELETE /v2/specifications/{id}/metrics`, which take metric IDs. Also, `metric_ids` on a specification and `GET /specifications/{id}/metrics` list each metric's active revision. Analytics counts every revision of a linked metric for a specification. `specificationIds` on a metric or revision response, and on `GET /metrics/{id}`, now lists the specifications linked to the metric, so every revision of a metric shows the same list, and `PATCH /metrics/{id}` with `specificationIds` sets the links of the whole metric. In the Python SDK, the new alpha methods `specifications.link_metric_groups` and `specifications.unlink_metric_groups` take metric IDs, and `link_metrics` and `unlink_metrics` are deprecated.
 
+## Removed Members and Admins Get an Email
+
+When an admin removes a member from the dashboard, the member now gets a "You have been removed from" email, and every other admin and owner of the organization gets a "Member removed" email. Before, these emails did not arrive for removals from the dashboard.
+
 ## Generated Tests No Longer End Empty
 
 A generated test whose language came back as a native name, such as "español" or "català", now gets its test cases. When the cases of a new generated test cannot be imported, the test shows Failed with the reason, not Success with no cases. A failed extension keeps the cases the test already had. Native language names now also work when you create a test case and in the language filter of the test case list and of analytics: a name the API rejected or ignored before is read as that language.
