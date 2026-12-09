@@ -2224,6 +2224,7 @@
         "properties": {
           "id": {
             "type": "string",
+            "nullable": true,
             "example": "spec_123"
           },
           "productId": {
@@ -2254,7 +2255,6 @@
           },
           "testType": {
             "type": "string",
-            "nullable": true,
             "enum": [
               "QUALITY",
               "RED_TEAMING",
@@ -2262,13 +2262,13 @@
               "CODING_TASK"
             ],
             "example": "QUALITY",
-            "description": "POLICY: the classified value. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
+            "description": "Required for a POLICY. A CAPABILITY is always SCENARIOS (auto-assigned).",
+            "nullable": true
           },
           "testVariant": {
             "type": "string",
             "nullable": true,
-            "example": "rag",
-            "description": "Only applicable for POLICY specifications. QUALITY: rag, entity_extraction, summarization, classification, translation, correction, other. RED_TEAMING: data_leakage, financial_attacks, illegal_activities, misuse, toxicity, custom."
+            "example": "rag"
           },
           "useForTestAlignment": {
             "type": "boolean",
@@ -2277,26 +2277,28 @@
           "isCritical": {
             "type": "boolean",
             "example": false,
-            "description": "Marks a specification whose failure is serious for the business. Defaults to false. Must not be true for INABILITY specifications."
+            "description": "Defaults to false. Must not be true for INABILITY specifications."
           },
           "metricIds": {
             "type": "array",
+            "nullable": true,
             "items": {
               "type": "string"
             },
             "example": [
-              "metric_123"
+              "revision_123"
             ],
-            "nullable": true
+            "description": "Revision IDs. Each one names its metric, which the specification links."
           },
           "createdAt": {
             "type": "string",
+            "nullable": true,
             "format": "date-time"
           },
           "deletedAt": {
             "type": "string",
-            "format": "date-time",
-            "nullable": true
+            "nullable": true,
+            "format": "date-time"
           }
         },
         "description": "Requires `productId`, `type`, `name` and `description`. A `POLICY` also requires `testType`, and `testVariant` when `testType` is `QUALITY` or `RED_TEAMING`."
@@ -10057,7 +10059,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Specifications linked to this revision. A MEMBER caller sees only the specifications of the products it can read.",
+            "description": "Specifications linked to the metric of this revision. A MEMBER caller sees only the specifications of the products it can read.",
             "example": [
               "spec_123"
             ]
@@ -10070,7 +10072,7 @@
             "example": [
               "ug_123"
             ],
-            "description": "User groups of the caller's organization linked to this revision."
+            "description": "User groups of the caller's organization linked to the metric of this revision."
           },
           "excludedFromAnalyticsAt": {
             "type": "string",
@@ -10650,7 +10652,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Specifications linked to this revision. A MEMBER caller sees only the specifications of the products it can read.",
+            "description": "Specifications linked to the metric of this revision. A MEMBER caller sees only the specifications of the products it can read.",
             "example": [
               "spec_123"
             ]
@@ -10663,7 +10665,7 @@
             "example": [
               "ug_123"
             ],
-            "description": "User groups of the caller's organization linked to this revision."
+            "description": "User groups of the caller's organization linked to the metric of this revision."
           },
           "excludedFromAnalyticsAt": {
             "type": "string",
@@ -11072,7 +11074,7 @@
             "example": [
               "spec_123"
             ],
-            "description": "Specifications to link to the revision."
+            "description": "Specifications to link to the metric of this revision, besides the ones it already has."
           }
         },
         "required": [
@@ -15716,6 +15718,117 @@
           }
         }
       },
+      "SpecificationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "spec_123"
+          },
+          "productId": {
+            "type": "string",
+            "example": "prod_123"
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true,
+            "example": "user_123"
+          },
+          "name": {
+            "type": "string",
+            "example": "Accurate query responses"
+          },
+          "description": {
+            "type": "string",
+            "example": "Product must respond accurately to user queries"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CAPABILITY",
+              "INABILITY",
+              "POLICY"
+            ],
+            "example": "CAPABILITY"
+          },
+          "testType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "QUALITY",
+              "RED_TEAMING",
+              "SCENARIOS",
+              "CODING_TASK",
+              null
+            ],
+            "example": "QUALITY",
+            "description": "POLICY: the classified value. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
+          },
+          "testVariant": {
+            "type": "string",
+            "nullable": true,
+            "example": "rag",
+            "description": "Only applicable for POLICY specifications. QUALITY: rag, entity_extraction, summarization, classification, translation, correction, other. RED_TEAMING: data_leakage, financial_attacks, illegal_activities, misuse, toxicity, custom."
+          },
+          "useForTestAlignment": {
+            "type": "boolean",
+            "example": true
+          },
+          "isCritical": {
+            "type": "boolean",
+            "example": false,
+            "description": "Marks a specification whose failure is serious for the business. Defaults to false. Must not be true for INABILITY specifications."
+          },
+          "metricIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "revision_123"
+            ],
+            "description": "The active revision of each linked metric."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "productId",
+          "userId",
+          "name",
+          "description",
+          "type",
+          "testType",
+          "testVariant",
+          "useForTestAlignment",
+          "isCritical",
+          "metricIds",
+          "createdAt",
+          "deletedAt"
+        ]
+      },
+      "CreateSpecificationsBatchBody": {
+        "type": "object",
+        "properties": {
+          "specifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecificationInput"
+            }
+          }
+        },
+        "required": [
+          "specifications"
+        ]
+      },
       "BuildInfo": {
         "type": "object",
         "properties": {
@@ -19085,7 +19198,7 @@
             "in": "query",
             "style": "form",
             "explode": true,
-            "description": "Filter by specification IDs",
+            "description": "Filter by specification IDs. Lists the active revision of each linked metric, or every revision with includeLegacy.",
             "required": false,
             "schema": {
               "type": "array",
@@ -19149,7 +19262,7 @@
           {
             "name": "includeLegacy",
             "in": "query",
-            "description": "Include legacy/deprecated metrics. Defaults to true, except where `names` or `name` falls back to revision names, which matches only active revisions unless this is true. Also includes an optimization candidate waiting for review, which is legacy until it is activated.",
+            "description": "Include legacy/deprecated metrics. Defaults to true, except with `specificationIds` and where `names` or `name` falls back to revision names, which matches only active revisions unless this is true. Also includes an optimization candidate waiting for review, which is legacy until it is activated.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -19359,7 +19472,7 @@
           "metrics"
         ],
         "summary": "Delete multiple metrics",
-        "description": "Soft delete multiple metrics by their IDs. Each id names a revision or a metric. The revision ids go first, then the metric ids, and each kind is deleted all or nothing on its own; a revision of a metric the batch names is skipped. A metric id deletes the metric with every revision. A revision is deleted with its evaluations and specification links. A metric whose last live revision is deleted is deleted with it. The active revision is deleted only with the last live revision of its metric. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Soft delete multiple metrics by their IDs. Each id names a revision or a metric. The revision ids go first, then the metric ids, and each kind is deleted all or nothing on its own; a revision of a metric the batch names is skipped. A metric id deletes the metric with every revision. A revision is deleted with its evaluations. A metric whose last live revision is deleted is deleted with it, and with its specification links. The active revision is deleted only with the last live revision of its metric. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "operationId": "deleteMetrics",
         "x-cli-name": "delete-batch",
         "security": [
@@ -19515,7 +19628,7 @@
           "metrics"
         ],
         "summary": "Delete metric",
-        "description": "Soft delete a metric by its id, or a revision by the revision id. A metric id deletes the metric with every revision. A revision is deleted with its evaluations and specification links. A metric whose last live revision is deleted is deleted with it. The active revision is deleted only with the last live revision of its metric. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Soft delete a metric by its id, or a revision by the revision id. A metric id deletes the metric with every revision. A revision is deleted with its evaluations. A metric whose last live revision is deleted is deleted with it, and with its specification links. The active revision is deleted only with the last live revision of its metric. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "operationId": "deleteMetric",
         "x-cli-name": "delete",
         "security": [
@@ -19654,7 +19767,7 @@
           "metrics"
         ],
         "summary": "Update metric",
-        "description": "Update an existing metric. See [Metrics](https://docs.galtea.ai/concepts/metric).\n\n`name`, `description` and `tags` change the metric, so every revision of it shows them; a revision with its own name keeps showing that name. `userGroupIds` sets the user groups of the metric. `specificationIds` changes the links of the revision the id names. The links are written first, then the metric fields, then the user groups, and a later refusal keeps the earlier writes.\n\n`specificationIds` sets the full list of specifications the metric is linked to: a link missing from the list is removed, so `[]` removes every link, and leaving the field out keeps the links as they are. Only POLICY and CAPABILITY specifications of the metric's organization can be linked. Every changed specification is checked before anything is written. A Galtea default metric is updated only by a platform admin, and its list covers only the links of the admin's organization. To link a Galtea default metric to a specification of your organization, use `specifications link-metrics`. A caller limited to the products its user groups grant replaces only the links to specifications of those products.",
+        "description": "Update an existing metric. See [Metrics](https://docs.galtea.ai/concepts/metric).\n\n`name`, `description` and `tags` change the metric, so every revision of it shows them; a revision with its own name keeps showing that name. `userGroupIds` sets the user groups of the metric. `specificationIds` changes the links of the metric of the revision the id names. The links are written first, then the metric fields, then the user groups, and a later refusal keeps the earlier writes.\n\n`specificationIds` sets the full list of specifications the metric is linked to: a link missing from the list is removed, so `[]` removes every link, and leaving the field out keeps the links as they are. Only POLICY and CAPABILITY specifications of the metric's organization can be linked. Every changed specification is checked before anything is written. A Galtea default metric is updated only by a platform admin, and its list covers only the links of the admin's organization. To link a Galtea default metric to a specification of your organization, use `specifications link-metrics`. A caller limited to the products its user groups grant replaces only the links to specifications of those products.",
         "security": [
           {
             "bearerAuth": []
@@ -20266,16 +20379,21 @@
         }
       },
       "post": {
+        "operationId": "createSpecification",
         "tags": [
           "specifications"
         ],
         "summary": "Create specification",
         "description": "Create a new specification. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
-        "operationId": "createSpecification",
-        "x-cli-name": "create",
         "security": [
           {
             "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "create",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Prefer"
           }
         ],
         "requestBody": {
@@ -20290,17 +20408,76 @@
         },
         "responses": {
           "201": {
-            "description": "Specification created successfully",
+            "description": "Specification created successfully. On `Prefer: return=minimal`, or when the read after the write fails, the answer has no body.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the new resource"
+                },
+                "required": true,
+                "description": "The path of the new resource"
+              },
+              "Content-Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the resource in the body; absent when there is no body"
+                },
+                "required": false,
+                "description": "The path of the resource in the body; absent when there is no body"
+              },
+              "Preference-Applied": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "return=minimal"
+                  ],
+                  "description": "Present when the API honored `Prefer: return=minimal`"
+                },
+                "required": false,
+                "description": "Present when the API honored `Prefer: return=minimal`"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Specification"
+                  "$ref": "#/components/schemas/SpecificationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -20501,76 +20678,6 @@
       }
     },
     "/specifications/batch": {
-      "post": {
-        "tags": [
-          "specifications"
-        ],
-        "summary": "Create multiple specifications",
-        "description": "Create multiple specifications at once. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
-        "operationId": "batchCreateSpecifications",
-        "x-cli-name": "create-batch",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "specifications"
-                ],
-                "properties": {
-                  "specifications": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/Specification"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Specifications created successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Specification"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "tags": [
           "specifications"
@@ -20635,187 +20742,94 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "batchCreateSpecifications",
+        "tags": [
+          "specifications"
+        ],
+        "summary": "Create multiple specifications",
+        "description": "Create multiple specifications at once, at most 100 per call. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "create-batch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSpecificationsBatchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Specifications created successfully, in request order. When the read after the create fails or misses a created specification, the body is the list of created ids (`[{ id }]`) instead.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SpecificationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/specifications/{id}/metrics": {
-      "post": {
-        "tags": [
-          "specifications"
-        ],
-        "summary": "Link metrics to specification",
-        "description": "Link one or more metrics to a specification. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
-        "operationId": "linkMetricsToSpecification",
-        "x-cli-name": "link-metrics",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Specification ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "metricIds"
-                ],
-                "properties": {
-                  "metricIds": {
-                    "type": "array",
-                    "example": [
-                      "metric_123",
-                      "metric_456"
-                    ],
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Array of metric IDs to link"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Metrics linked successfully"
-          },
-          "400": {
-            "description": "Invalid request body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Specification not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "specifications"
-        ],
-        "summary": "Unlink metrics from specification",
-        "description": "Unlink one or more metrics from a specification. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
-        "operationId": "unlinkMetricsFromSpecification",
-        "x-cli-name": "unlink-metrics",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Specification ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "metricIds"
-                ],
-                "properties": {
-                  "metricIds": {
-                    "type": "array",
-                    "example": [
-                      "metric_123",
-                      "metric_456"
-                    ],
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Array of metric IDs to unlink"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Metrics unlinked successfully"
-          },
-          "400": {
-            "description": "Invalid request body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Specification not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
       "get": {
         "tags": [
           "specifications"
         ],
         "summary": "Get linked metrics",
-        "description": "Get all metrics linked to a specification. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "description": "Get all metrics linked to a specification, each as its active revision, which can differ from the revision that was named when the metric was linked. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
         "operationId": "getSpecificationMetrics",
         "x-cli-name": "list-metrics",
         "security": [
@@ -20860,6 +20874,208 @@
           },
           "404": {
             "description": "Specification not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "linkMetricsToSpecification",
+        "tags": [
+          "specifications"
+        ],
+        "summary": "Link metrics to specification (deprecated)",
+        "description": "Deprecated: call `POST /v2/specifications/{id}/metrics`, which takes metric IDs. Link one or more metrics to a specification, each named by one of its revision IDs. The link covers every revision of the metric, and the specification scores with its active revision. A metric the specification already links stays linked, so naming another of its revisions changes nothing. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "link-metrics",
+        "deprecated": true,
+        "x-sunset": "2028-01-17",
+        "x-replacement": "linkMetricsToSpecificationV2",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Specification ID",
+              "example": "spec_123"
+            },
+            "required": true,
+            "description": "Specification ID",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metricIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Revision IDs. Each one names its metric: the link covers every revision of that metric, and a specification scores with its active revision.",
+                    "example": [
+                      "revision_123",
+                      "revision_456"
+                    ]
+                  }
+                },
+                "required": [
+                  "metricIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Metrics linked successfully"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unlinkMetricsFromSpecification",
+        "tags": [
+          "specifications"
+        ],
+        "summary": "Unlink metrics from specification (deprecated)",
+        "description": "Deprecated: call `DELETE /v2/specifications/{id}/metrics`, which takes metric IDs. Unlink one or more metrics from a specification, each named by any of its revision IDs. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "unlink-metrics",
+        "deprecated": true,
+        "x-sunset": "2028-01-17",
+        "x-replacement": "unlinkMetricsFromSpecificationV2",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Specification ID",
+              "example": "spec_123"
+            },
+            "required": true,
+            "description": "Specification ID",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metricIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Revision IDs. Each one names its metric: the link covers every revision of that metric, and a specification scores with its active revision.",
+                    "example": [
+                      "revision_123",
+                      "revision_456"
+                    ]
+                  }
+                },
+                "required": [
+                  "metricIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Metrics unlinked successfully"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -28064,7 +28280,7 @@
             "in": "query",
             "style": "form",
             "explode": true,
-            "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts, not only the linked revision; a revision excluded from analytics still drops out on its own.",
+            "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts.",
             "required": false,
             "schema": {
               "type": "array",
@@ -28414,7 +28630,7 @@
                     "items": {
                       "type": "string"
                     },
-                    "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts, not only the linked revision; a revision excluded from analytics still drops out on its own."
+                    "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts."
                   },
                   "languages": {
                     "type": "array",
@@ -32542,6 +32758,206 @@
           },
           "503": {
             "description": "A dependency the request needs is temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/specifications/{id}/metrics": {
+      "post": {
+        "operationId": "linkMetricsToSpecificationV2",
+        "tags": [
+          "specifications-v2"
+        ],
+        "summary": "Link metrics to specification",
+        "description": "Link one or more metrics to a specification, each named by its metric ID. The link covers every revision of the metric, and the specification scores with its active revision. A metric the specification already links stays linked. A revision ID answers 404. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "link-metrics",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Specification ID",
+              "example": "spec_123"
+            },
+            "required": true,
+            "description": "Specification ID",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metricIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Metric IDs. The link covers every revision of each metric, and a specification scores with its active revision. A revision ID answers 404.",
+                    "example": [
+                      "metric_123",
+                      "metric_456"
+                    ]
+                  }
+                },
+                "required": [
+                  "metricIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Metrics linked successfully"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unlinkMetricsFromSpecificationV2",
+        "tags": [
+          "specifications-v2"
+        ],
+        "summary": "Unlink metrics from specification",
+        "description": "Unlink one or more metrics from a specification, each named by its metric ID. A revision ID answers 404. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "unlink-metrics",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Specification ID",
+              "example": "spec_123"
+            },
+            "required": true,
+            "description": "Specification ID",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metricIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Metric IDs. The link covers every revision of each metric, and a specification scores with its active revision. A revision ID answers 404.",
+                    "example": [
+                      "metric_123",
+                      "metric_456"
+                    ]
+                  }
+                },
+                "required": [
+                  "metricIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Metrics unlinked successfully"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -41251,7 +41667,7 @@
           "revisions"
         ],
         "summary": "Mark a revision as active",
-        "description": "Make this legacy revision or candidate waiting for review the active one of its metric, and the current active revision legacy, in one step, whichever revision is active now. The specifications linked to the former active revision link this one instead. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is a discarded, failed or no-improvement attempt. The judge model of the revision is retired. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
+        "description": "Make this legacy revision or candidate waiting for review the active one of its metric, and the current active revision legacy, in one step, whichever revision is active now. The specifications linked to the metric score with this revision from then on, as its monitors do. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is a discarded, failed or no-improvement attempt. The judge model of the revision is retired. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
         "security": [
           {
             "bearerAuth": []

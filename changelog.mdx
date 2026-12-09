@@ -6,6 +6,10 @@ icon: "newspaper"
 
 <Update label="Unreleased">
 
+## Claude Sonnet 4.5 Is No Longer Offered as a Judge
+
+Anthropic has retired Claude Sonnet 4.5, so you can no longer pick it as the judge of a new metric. Metrics that already use it keep evaluating for now. To move a metric off it, create a revision of it with another [model](/concepts/model), for example Claude Sonnet 5.5.
+
 ## API Messages Say Metric, Not Metric Family
 
 API error messages and the API reference now say metric where they used to say metric family, matching the dashboard. Field names such as `metricGroupIds`, error codes and statuses do not change.
@@ -13,6 +17,10 @@ API error messages and the API reference now say metric where they used to say m
 ## Monitors Say Metrics, Not Metric Families
 
 A Monitor's details page and its analytics tab list its **Metrics**. The Monitor description and the New revision text say metric too.
+
+## Specifications follow the active revision
+
+A specification now links a metric, not one of its revisions, and scores with the metric's active revision, as monitors do: activating a revision or applying an optimization moves every linked specification to it, and deleting an older revision keeps the link. Link and unlink still take any revision ID and act on its whole metric, so linking a second revision of a linked metric changes nothing. They are deprecated in favour of `POST` and `DELETE /v2/specifications/{id}/metrics`, which take metric IDs. Also, `metric_ids` on a specification and `GET /specifications/{id}/metrics` list each metric's active revision. Analytics counts every revision of a linked metric for a specification. `specificationIds` on a metric or revision response, and on `GET /metrics/{id}`, now lists the specifications linked to the metric, so every revision of a metric shows the same list, and `PATCH /metrics/{id}` with `specificationIds` sets the links of the whole metric. In the Python SDK, the new alpha methods `specifications.link_metric_groups` and `specifications.unlink_metric_groups` take metric IDs, and `link_metrics` and `unlink_metrics` are deprecated.
 
 ## One Menu for Every Revision
 
