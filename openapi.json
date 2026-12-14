@@ -13898,9 +13898,28 @@
           "specifications": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SpecConfigResponse"
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/SpecConfigResponse"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "metricIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Ids of the Galtea metrics to link when the specification is created. Empty for a specification the AI wrote."
+                    }
+                  },
+                  "required": [
+                    "metricIds"
+                  ]
+                }
+              ]
             },
-            "description": "The generated testable specifications."
+            "description": "The generated testable specifications, followed by the default specifications of the suggested primary task."
           },
           "interactionMode": {
             "type": "string",
