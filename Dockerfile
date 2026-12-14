@@ -22,11 +22,19 @@ RUN python scripts/run.py --embed-only
 # ─── Stage 2: Serve with Mint dev server ──────────────────────────────────────
 FROM node:24.21.0-alpine3.24 AS runtime
 
-# The base image ships musl and zlib below their fixed releases; drop this once it picks them up.
-# Naming the packages is how a fix reaches the image: the registry build cache reuses this layer until its text changes.
-RUN apk upgrade --no-cache musl musl-utils zlib
+# The base image ships musl, zlib and openssl (libcrypto3, libssl3) below their fixed releases; drop
+# this once it picks them up. Naming the packages is how a fix reaches the image: the registry build
+# cache reuses this layer until its text changes, so openssl carries a floor to raise.
+RUN apk upgrade --no-cache musl musl-utils zlib && \
+    apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 
 WORKDIR /app
+
+# busybox, busybox-binsh and ssl_client (one busybox source package) carry a floor because no
+# node:24 alpine3.24 image ships 1.37.0-r32 yet. A layer of its own, so this floor and the apk
+# layer above change independently: raise it to change this layer's text, drop it once the base
+# image ships the fix.
+RUN apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'
 
 # Install Mint CLI (the renamed Mintlify CLI). Even the newest mint pins
 # @modelcontextprotocol/sdk, adm-zip, axios, body-parser, esbuild, image-size,
@@ -47,6 +55,7 @@ COPY <<'EOF' package.json
     "body-parser@^2": "2.4.0",
     "brace-expansion@^1": "1.1.20",
     "browserslist@^4": "4.28.7",
+    "cross-spawn@^7": "7.1.2",
     "esbuild": "0.28.2",
     "express-rate-limit@^8": "8.5.1",
     "fast-uri@^3": "3.1.7",
