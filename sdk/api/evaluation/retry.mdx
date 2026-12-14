@@ -7,13 +7,13 @@ description: "Retry one or more failed evaluations."
 ## Returns
 Returns a dictionary containing retry results:
 - `retried` (int): Number of evaluations successfully queued for retry. A human-evaluation row counts here too: it is sent back to the annotation queue rather than to the evaluator.
-- `skipped` (int): Number of evaluations not retried because they are not retryable, are over the retry limit, still miss the data their metric needs, or the caller's organization lacks credits. `errors` names the cause.
+- `skipped` (int): Number of evaluations not retried because they are not retryable, are over the retry limit, still miss the data their metric needs, or the organization that owns the product lacks credits. `errors` names the cause.
 - `errors` (list[str]): One message per evaluation that was not retried, naming why.
 
 <Note>
 A single call can mix retryable and non-retryable IDs. Each row is judged on its own, except the
-credit check: the caller's organization must fund every evaluator row in the call, or none of them
-retries. A row that cannot be retried is counted in `skipped` with its reason in `errors`, and every
+credit check: the organization that owns the product must fund every evaluator row of its products in the
+call, or none of them retries. A row that cannot be retried is counted in `skipped` with its reason in `errors`, and every
 other row still retries normally.
 </Note>
 

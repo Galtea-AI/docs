@@ -83,6 +83,8 @@ A Run has one of four statuses:
 - **`FAILED`** — no session of the launch completed. A launch that fails its endpoint check ends here with zero evaluations. A launch whose every session failed also ends here. Its sessions still hold evaluations: a session with a failed turn has each metric `SKIPPED`, and a session whose turns all completed is scored. The `error` field says why.
 - **`CANCELLED`** — you cancelled the Run, or the queue job that carried it out.
 
+Simulated turns stop charging when the organization runs out of credits. Each simulated turn is charged only if the balance covers it, so simulated turns never take the balance below zero unless the organization allows overage. The evaluation results of the Run are still charged after they finish, so they can take the balance below zero. A session whose next turn cannot be paid stops as `FAILED`, and its `error` reads "Insufficient credits to simulate conversation. Please purchase more credits or upgrade your plan." A Run where some sessions completed stays `COMPLETED`. When none completed, its `error` also says how many sessions stopped for credits: purchase more credits or upgrade your plan, then launch the Run again.
+
 A Run the platform opened settles with its own launch. The launch has one outcome, and that outcome becomes the status of the Run.
 
 A Run you opened settles only when you close it, and it always ends as `COMPLETED`. You performed the work yourself, so the platform has no outcome of its own to report.
