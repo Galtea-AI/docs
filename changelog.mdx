@@ -14,9 +14,17 @@ Role Adherence, Contextual Relevancy, Faithfulness, Unbiased and Resilience to N
 
 Val now counts "yesterday", "last week" and "this month" from today's date in your browser's timezone. When you ask Val for analytics over a period, it now reads the period you named instead of answering that there is no data.
 
+## Usage Reports Retry After a Stripe Error
+
+If your organization reports usage to Stripe (overage billing or a metered plan), the credits spent by generated test cases and metric optimizations are now reported after the charge is saved, from a job queue. A temporary Stripe error no longer drops that usage: the report is retried, and it carries the time of the charge, so it lands in the right billing period. A report that Stripe refuses as invalid is logged and not sent again.
+
+## Evaluations Hold Their Credits While They Run
+
+Each evaluation that the evaluator scores now holds 2 credits until it ends, and its result is paid from that hold. A request for more evaluations than your free credits cover runs the ones that fit and skips the rest: with 100 free credits, 50 of 300 evaluations run. A test run conversation also reserves the credits of its evaluations before it starts. So a run of single-turn test cases now needs free credits to start, and a conversation whose evaluations do not fit waits or fails before its turn, where before its evaluations were skipped.
+
 ## Test Runs Stop When Your Credits Run Out
 
-A test run now charges each simulated turn only if your balance covers it, so simulated turns no longer take the balance below zero. Evaluation results are still charged after they finish. A session that cannot pay its next turn stops, voice calls included, and its error reads "Insufficient credits to simulate conversation. Please purchase more credits or upgrade your plan." When no session of a run completed, the run's error says how many stopped for credits, so you know to add credits and launch it again.
+A test run now charges each simulated turn only if your balance covers it, so simulated turns no longer take the balance below zero, and the results of its evaluations are paid from credits they hold. Each conversation of a run reserves the credits of its longest possible run before it starts and frees what it did not spend when it ends, so its own turns never stop it halfway: while other conversations or evaluations hold credits it waits up to 2 hours, then fails before its first turn with an error that gives the credits needed, available and reserved. A launch that can start none of its conversations is refused with a 400 error, the subscription page shows the reserved credits, and when no session of a run completed, the run's error says how many stopped for credits. The charges for test generation and the metric optimizer are not refused, so they can still take credits that a conversation holds.
 
 ## Span Data Evaluation Parameter Stored as spans
 

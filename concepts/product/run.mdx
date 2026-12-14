@@ -83,13 +83,30 @@ A Run has one of four statuses:
 - **`FAILED`** — no session of the launch completed. A launch that fails its endpoint check ends here with zero evaluations. A launch whose every session failed also ends here. Its sessions still hold evaluations: a session with a failed turn has each metric `SKIPPED`, and a session whose turns all completed is scored. The `error` field says why.
 - **`CANCELLED`** — you cancelled the Run, or the queue job that carried it out.
 
-Simulated turns stop charging when the organization runs out of credits. Each simulated turn is charged only if the balance covers it, so simulated turns never take the balance below zero unless the organization allows overage. The evaluation results of the Run are still charged after they finish, so they can take the balance below zero. A session whose next turn cannot be paid stops as `FAILED`, and its `error` reads "Insufficient credits to simulate conversation. Please purchase more credits or upgrade your plan." A Run where some sessions completed stays `COMPLETED`. When none completed, its `error` also says how many sessions stopped for credits: purchase more credits or upgrade your plan, then launch the Run again.
+A session that stops for credits ends as `FAILED`. [Credits](#credits) explains when that happens. A Run where some sessions completed stays `COMPLETED`. When none completed, its `error` also says how many sessions stopped because the organization ran out of credits: purchase more credits or upgrade your plan, then launch the Run again.
 
 A Run the platform opened settles with its own launch. The launch has one outcome, and that outcome becomes the status of the Run.
 
 A Run you opened settles only when you close it, and it always ends as `COMPLETED`. You performed the work yourself, so the platform has no outcome of its own to report.
 
 `COMPLETED`, `FAILED` and `CANCELLED` are final. Each one also sets `finishedAt`. A Run that already holds a final status cannot change again, so closing it a second time returns an error.
+
+## Credits
+
+Each simulated turn costs 3 credits. A Run charges a turn only if the balance covers it, so simulated turns never take the balance below zero unless the organization allows overage. Each evaluation of the Run that the evaluator scores holds 2 credits while it runs, and its result is paid from that hold, as [Evaluation credits](/concepts/product/version/session/evaluation#credits) explains.
+
+Before a conversation of a Run starts, it reserves the credits of its worst case: 3 credits for each turn, up to the test case's **Live Turns to Run** (`max_iterations`, 10 when it sets none). In a chat scenario with no predefined conversation, a first message that the test case gives costs nothing, so it is not reserved. The conversation also reserves 2 credits for each metric it is scored with that the evaluator scores. A self-hosted or human evaluation metric adds nothing. The conversation pays its turns from what it holds, so its own turns never stop it halfway for credits. When it ends, its evaluations take their part of the hold, and the credits it did not spend are free again. A single-turn test case reserves only its evaluations, for example 4 credits with two judged metrics. So a single-turn conversation whose evaluations do not fit waits or fails before its turn, as described below. Before, it ran its turn and its evaluations were skipped for credits. A conversation the SDK drives turn by turn and an organization that allows overage reserve nothing.
+
+Reserved credits stay in the balance. Work that starts later sees only the credits that nothing holds: an evaluation, a new test, a data augmentation, a Monitor and a turn the SDK simulator runs. A charge for work that already started is not refused: test generation and the metric optimizer charge the balance when they finish, so they can take credits a conversation holds. A conversation can then stop halfway for credits. The subscription page shows the credits that conversations and evaluations hold as **Reserved for running conversations and evaluations**.
+
+A conversation that cannot reserve its credits spends nothing:
+
+- While other conversations or evaluations of the organization hold credits, it waits, and its session stays `PENDING`. It tries again every 30 seconds and starts as soon as enough credits are free.
+- When nothing holds credits, or after 2 hours of waiting, its session fails before its first turn. Its `error` gives the credits it needs, the credits available and the credits reserved, for example: "Insufficient credits to simulate conversation. The conversation needs 27 credits; the organization has 12 available and 0 reserved by running conversations and evaluations. Please purchase more credits or upgrade your plan." On an on-premise deployment, `CREDIT_RESERVATION_WAIT_LIMIT_MINUTES` sets the wait limit.
+
+A launch that can start none of its conversations is refused with a 400 error, and nothing is created: no Run, no session. This happens when nothing in the organization holds credits and the balance is below the least that the cheapest conversation of the launch needs. That amount includes the conversation's evaluations. The launch is checked before Galtea knows whether the Run is chat or voice, so it counts the chat amount. A voice conversation whose test case gives its first message and has no seed needs 3 credits more, because it also pays that turn. A voice Run with a balance in that gap starts, and each of its conversations fails with the credit error in its session. The figure in the error includes the evaluations. It reads, for example, "Insufficient credits to start this run. Its cheapest conversation needs at least 27 credits and the organization has 12. Please purchase more credits or upgrade your plan." `POST /runs/{id}/relaunch` is refused the same way.
+
+A conversation that holds no credits, such as one the SDK drives turn by turn, is checked before each turn instead. A turn that the free credits cannot pay is refused with "Insufficient credits to simulate conversation. Please purchase more credits or upgrade your plan." In a Run, such a session stops as `FAILED` with that `error`.
 
 ## The sessions of a Run
 

@@ -6080,7 +6080,7 @@
           },
           "skipped": {
             "type": "integer",
-            "description": "Number of evaluations not retried because they are not retryable, are over the retry limit, still miss the data their metric needs, or the caller's organization lacks credits. `errors` names the cause"
+            "description": "Number of evaluations not retried because they are not retryable, are over the retry limit, still miss the data their metric needs, or the organization that owns the product lacks credits. `errors` names the cause"
           },
           "errors": {
             "type": "array",
@@ -11953,7 +11953,7 @@
             "type": "integer",
             "nullable": true,
             "minimum": 1,
-            "description": "Optional monthly credit ceiling for this monitor. When set it must be a positive integer; it may exceed the organization monthly allocation (spend is clamped to the available balance). Null means uncapped.",
+            "description": "Optional monthly credit ceiling for this monitor. When set it must be a positive integer; it may exceed the organization monthly allocation (spend is clamped to the spendable balance: the organization balance minus the credits that running conversations and pending evaluations hold). Null means uncapped.",
             "example": 500
           },
           "filterQuery": {
@@ -12232,6 +12232,12 @@
           "extraCredits": {
             "type": "integer",
             "example": 500
+          },
+          "reservedCredits": {
+            "type": "integer",
+            "readOnly": true,
+            "description": "The credits that running test conversations and pending evaluations hold. They count in the balance. Work that starts later cannot spend them, but a charge for finished work (test generation, the metric optimizer) is not refused and can take them. A conversation releases what it did not use when it ends. An evaluation releases its hold when its result is charged or it ends without one.",
+            "example": 30
           },
           "lastWarningAt": {
             "type": "string",
@@ -17105,7 +17111,7 @@
             "type": "integer",
             "nullable": true,
             "minimum": 1,
-            "description": "Optional monthly credit ceiling for this monitor. When set it must be a positive integer; it may exceed the organization monthly allocation (spend is clamped to the available balance). Null means uncapped.",
+            "description": "Optional monthly credit ceiling for this monitor. When set it must be a positive integer; it may exceed the organization monthly allocation (spend is clamped to the spendable balance: the organization balance minus the credits that running conversations and pending evaluations hold). Null means uncapped.",
             "example": 500
           },
           "filterQuery": {
@@ -17354,7 +17360,7 @@
             "type": "integer",
             "nullable": true,
             "minimum": 1,
-            "description": "Optional monthly credit ceiling for this monitor. When set it must be a positive integer; it may exceed the organization monthly allocation (spend is clamped to the available balance). Null means uncapped.",
+            "description": "Optional monthly credit ceiling for this monitor. When set it must be a positive integer; it may exceed the organization monthly allocation (spend is clamped to the spendable balance: the organization balance minus the credits that running conversations and pending evaluations hold). Null means uncapped.",
             "example": 500
           },
           "filterQuery": {
@@ -18215,7 +18221,7 @@
                   "properties": {
                     "remainingCredits": {
                       "type": "number",
-                      "description": "Credits the organization can still spend."
+                      "description": "The credit balance of the organization. It includes the credits that running test conversations and pending evaluations hold (reservedCredits on the organization), which work that starts later cannot spend."
                     },
                     "monthlyCredits": {
                       "type": "number",
@@ -27399,7 +27405,7 @@
             }
           },
           "400": {
-            "description": "Bad request - missing required parameters",
+            "description": "Bad request: missing required parameters, or the organization's credits cannot start any conversation of the run while nothing in the organization holds credits. Nothing is created then.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -34304,7 +34310,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request, or a launch the organization's credits cannot start: no conversation of the run fits the balance while nothing in the organization holds credits. Nothing is created then.",
             "content": {
               "application/json": {
                 "schema": {
@@ -44303,7 +44309,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request, or a re-launch the organization's credits cannot start: no conversation of it fits the balance while nothing in the organization holds credits. No run is created then.",
             "content": {
               "application/json": {
                 "schema": {
