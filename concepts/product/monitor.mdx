@@ -8,6 +8,7 @@ import ConceptsOverviewCard from '/snippets/cards/concepts-overview-card.mdx';
 import ProductCard from '/snippets/cards/product-card.mdx';
 import MetricCard from '/snippets/cards/metric-card.mdx';
 import SDKMonitorServiceCard from '/snippets/cards/sdk-monitor-service-card.mdx';
+import { Deprecated } from '/snippets/version-tags.mdx';
 
 ## What is a Monitor?
 
@@ -59,11 +60,11 @@ Each score in the **Scores** panel and on the specification and metric cards sho
 
 A Monitor binds **metrics**, not specific metric revisions. When you revise a metric, the Monitor picks up the new revision automatically. You do not edit the Monitor.
 
-To pick a metric, pass its id in `metric_group_ids` (`metric.metric_group_id` in the SDK).
+To pick a metric, pass its id in `metric_ids` (`metric.metric_id` in the SDK).
 
 For each metric, the Monitor scores one revision per session: the revision the metric selects as active. A selected revision that is Legacy keeps scoring until it is disabled. Creating a revision through the API or activating a revision changes it from the next run. The active revision stays the scored one when its evaluator model is retired or unavailable, or the metric is disabled: its sessions get a `SKIPPED` evaluation with the reason, and a Monitor never switches to another revision for them. A revision waiting for review is never scored until you **Activate** it: while an optimization runs, while a candidate waits for your review, and after you **Discard** it, the Monitor keeps scoring the active revision. Deleting the revision the Monitor scores stops it scoring that metric: it never goes back to an older revision.
 
-You can only add a metric that has an active revision: the API answers `400 Bad Request` when a create or an update adds a metric whose revisions are all legacy, disabled, or deleted. A metric the Monitor already binds stays bound when it loses its active revision, and you can still change the other metrics. The Monitor page and its edit form show such a metric by name with its state: **Retiring** (it still scores, but the metric or its evaluator model is planned for retirement), **Disabled** (the metric or its evaluator model is retired, or the gateway does not serve its evaluator model right now), or **Deleted**. A Deleted metric shows its name, or its ID once the metric itself is deleted. A Disabled or Deleted metric scores nothing. Remove it when you choose: for a metric your organization owns, a new revision makes it score again with no edit. Every REST API read of a Monitor, a list included, returns the same information in `families`, one entry per scored metric with its `name` and `state`. The Python SDK `Monitor` model does not include `families` yet.
+You can only add a metric that has an active revision: the API answers `400 Bad Request` when a create or an update adds a metric whose revisions are all legacy, disabled, or deleted. A metric the Monitor already binds stays bound when it loses its active revision, and you can still change the other metrics. The Monitor page and its edit form show such a metric by name with its state: **Retiring** (it still scores, but the metric or its evaluator model is planned for retirement), **Disabled** (the metric or its evaluator model is retired, or the gateway does not serve its evaluator model right now), or **Deleted**. A Deleted metric shows its name, or its ID once the metric itself is deleted. A Disabled or Deleted metric scores nothing. Remove it when you choose: for a metric your organization owns, a new revision makes it score again with no edit. Every REST API read of a Monitor, a list included, returns the same information in `metrics`, one entry per scored metric with its `metricId`, the `revisionId` it scores, its `name` and its `state`. The Python SDK `Monitor` model does not include `metrics` yet.
 
 A self-hosted metric cannot be bound to a Monitor. A Monitor scores production sessions with
 no caller involved, and a self-hosted metric's score always comes from the caller, so there is no
@@ -81,7 +82,7 @@ A [Specification](/concepts/product/specification) states one requirement of you
 - **It follows the Specification.** When you link or unlink a metric on a bound Specification, the Monitor scores the new set from its next scan. Scores already recorded do not change.
 - **Policy and Capability only.** An Inability Specification cannot be bound, because it has no metrics to score. A Specification of another product cannot be bound either. While a monitor binds a Specification, you cannot change its type to Inability.
 - **Some metrics are left out.** A bound Specification brings a metric only when the Monitor can score it. It leaves out a metric whose active revision is Self-Hosted, a metric that cannot score production sessions, and a [decision](/concepts/metric/decision-model) metric when decision metrics are off on the deployment. The Monitor skips these without a `SKIPPED` evaluation. A metric you pick directly is never left out this way.
-- **`scored_metric_group_ids`** lists the ids of the metrics the Monitor scores now, from both sources. `metric_group_ids` keeps only the picked ones. `specification_ids_by_metric_group_id` names the bound Specifications behind each metric they bring.
+- **`scored_metric_ids`** lists the ids of the metrics the Monitor scores now, from both sources. `metric_ids` keeps only the picked ones. `specification_ids_by_metric_id` names the bound Specifications behind each metric they bring.
 
 Deleting a Specification removes its link to the Monitor and deletes the alert rules on it. Alert rules, results and charts use the scored metrics, so they follow the bound Specifications too.
 
@@ -139,7 +140,7 @@ Setting `status` to `ACTIVE` or `PAUSED` through an update still works. You can 
 An alert rule describes when a monitor should warn your team about one Specification or one metric within a time window. A rule is one of two types: too many badly scored sessions, or too many sessions that got no score (see [Rule types](#rule-types)). Open the monitor and pick the **Alerts** tab to add, edit, or delete its rules. Rules go on a monitor that already exists; the creation form has no alert fields.
 
 - **Alert when**: "Sessions score badly" or "Sessions get no score". This sets the rule type (see [Rule types](#rule-types)). You cannot change it when you edit the rule.
-- **Watches**: what the rule watches. The field has two tabs: **Specifications** and **Metrics**. Pick one Specification the monitor binds, or one metric the monitor scores. Add one rule per target to watch several. The form opens on **Specifications** when the monitor binds a Specification that brings a scored metric. When the monitor binds no Specification, that tab is disabled and says "This monitor binds no Specification". You cannot change the tab when you edit the rule. Through the API, send `specificationId` in place of `metricGroupId`, never both.
+- **Watches**: what the rule watches. The field has two tabs: **Specifications** and **Metrics**. Pick one Specification the monitor binds, or one metric the monitor scores. Add one rule per target to watch several. The form opens on **Specifications** when the monitor binds a Specification that brings a scored metric. When the monitor binds no Specification, that tab is disabled and says "This monitor binds no Specification". You cannot change the tab when you edit the rule. Through the API, send `specificationId` in place of `metricId`, never both.
 - **Window**: 15 minutes, 1 hour, 6 hours, or 24 hours.
 - **Bad metric score**: 0 to 1. A session is bad when its metric score is at or below it. On the **Specifications** tab, the form labels this field "A session is bad when any of its metrics scores at or below". The form shows this field only for "Sessions score badly".
 - **Threshold**: for "Sessions score badly", a whole number of 1 or more: the number of bad sessions within the window that the rule watches for. For "Sessions get no score", the label is **Threshold (%)**: a percent above 0 and at most 100, with a default of 20.
@@ -185,7 +186,7 @@ A rule opens an alert when its threshold is reached. The alert closes once its v
 
 Select an alert to open its page. It shows what the check saw when the alert opened: the value the rule compared with its threshold (the bad session count, or the no-score rate), the number of sessions it came from, the threshold, the window, the sampling rate, and, for an alert on a metric, the metric revision. The API returns the metric revision only for an alert on a metric. For a `BAD_SESSION_COUNT` alert the sessions are the scored sessions in the window. For a `NO_SCORE_RATE` alert they are the settled sessions, and the alert opens or closes only with at least 5 of them. These values do not change later, even if a session is scored again. For a `NO_SCORE_RATE` alert the page shows the no-score rate, the threshold, and the close value as percents. The page also lists the monitor's evaluations of the sessions the alert stored when it opened, up to 200 sessions per alert. For a `BAD_SESSION_COUNT` alert these are the bad sessions, and you can see each score. For a `NO_SCORE_RATE` alert these are the sessions with no score; check the status column to see why each one got no score.
 
-An alert on a Specification names the Specification and the metrics that caused it. Its alert page has a **Specification** row with a link to it. If you deleted the Specification, the row shows its stored name. The page also has a **Metrics that caused it** card, which lists each metric that failed at least one session, with its count and a bar. Because one session can fail several metrics, the counts can add up to more than the number of sessions. The alert stores every metric the check measured when it opened, up to 50, with the sessions it counted and the sessions that failed for each metric. The metrics with at least one failed session are the causes. A session that failed several metrics counts in each of them and once in the value of the alert. The API returns these metrics in `families`, and returns the Specification name in `specificationName`, also after you delete the Specification. The email sent when the alert opens names the Specification and lists up to five causes with their session counts. The recovery email names the Specification only. The measured metrics do not change when you link or unlink metrics later.
+An alert on a Specification names the Specification and the metrics that caused it. Its alert page has a **Specification** row with a link to it. If you deleted the Specification, the row shows its stored name. The page also has a **Metrics that caused it** card, which lists each metric that failed at least one session, with its count and a bar. Because one session can fail several metrics, the counts can add up to more than the number of sessions. The alert stores every metric the check measured when it opened, up to 50, with the sessions it counted and the sessions that failed for each metric. The metrics with at least one failed session are the causes. A session that failed several metrics counts in each of them and once in the value of the alert. The API returns these metrics in `metrics`, and returns the Specification name in `specificationName`, also after you delete the Specification. The email sent when the alert opens names the Specification and lists up to five causes with their session counts. The recovery email names the Specification only. The measured metrics do not change when you link or unlink metrics later.
 
 ### Webhooks
 
@@ -330,21 +331,39 @@ The SDK lets you create, list, retrieve, update, pause, resume, and delete monit
   Changing it only affects sessions that close after the change; sessions already skipped under the old value are not picked up.
 </ResponseField>
 
-<ResponseField name="metric_group_ids" type="list[string]">
-  The ids of the metrics (`metric.metric_group_id`) picked directly. Can be empty when the monitor binds a Specification.
+<ResponseField name="metric_ids" type="list[string]">
+  The ids of the metrics (`metric.metric_id`) picked directly. Can be empty when the monitor binds a Specification.
   The monitor binds the metric, not a specific revision, so revising a metric is picked up automatically.
+</ResponseField>
+
+<ResponseField name="metric_group_ids" type="list[string]">
+  <Deprecated name="metric_group_ids" removal="2028-01-17" replacement="metric_ids">
+  The old name of `metric_ids`, with the same value.
+  </Deprecated>
 </ResponseField>
 
 <ResponseField name="specification_ids" type="list[string]">
   The IDs of the Policy and Capability Specifications the monitor binds. Can be empty when the monitor picks metrics.
 </ResponseField>
 
-<ResponseField name="scored_metric_group_ids" type="list[string]">
+<ResponseField name="scored_metric_ids" type="list[string]">
   The ids of the metrics the monitor scores now: the picked metrics plus the metrics its bound Specifications link, minus the Specification metrics it cannot score. Read-only.
 </ResponseField>
 
-<ResponseField name="specification_ids_by_metric_group_id" type="dict[string, list[string]]">
+<ResponseField name="scored_metric_group_ids" type="list[string]">
+  <Deprecated name="scored_metric_group_ids" removal="2028-01-17" replacement="scored_metric_ids">
+  The old name of `scored_metric_ids`, with the same value.
+  </Deprecated>
+</ResponseField>
+
+<ResponseField name="specification_ids_by_metric_id" type="dict[string, list[string]]">
   For each metric a bound Specification brings, the IDs of the bound Specifications that bring it. Read-only.
+</ResponseField>
+
+<ResponseField name="specification_ids_by_metric_group_id" type="dict[string, list[string]]">
+  <Deprecated name="specification_ids_by_metric_group_id" removal="2028-01-17" replacement="specification_ids_by_metric_id">
+  The old name of `specification_ids_by_metric_id`, with the same value.
+  </Deprecated>
 </ResponseField>
 
 <ResponseField name="sampling_percentage" type="number" default="10">

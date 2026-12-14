@@ -30,9 +30,9 @@ metric = galtea.metrics.create(
 if metric is None:
     raise ValueError("metric is None")
 metric_id: str = metric.id
-if metric.metric_group_id is None:
-    raise ValueError("metric.metric_group_id is None")
-metric_group_id: str = metric.metric_group_id
+if metric.metric_id is None:
+    raise ValueError("metric.metric_id is None")
+metric_group_id: str = metric.metric_id
 
 # Create a test for link/unlink demos
 dataset = galtea.datasets.create(

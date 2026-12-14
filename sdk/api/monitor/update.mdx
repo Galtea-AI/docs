@@ -4,6 +4,8 @@ sidebarTitle: "Update"
 description: "Update an existing monitor."
 ---
 
+import { Deprecated } from '/snippets/version-tags.mdx';
+
 ## Returns
 Returns the updated [Monitor](/concepts/product/monitor) object.
 
@@ -38,11 +40,16 @@ To pause or resume a monitor, use [`monitors.pause()`](/sdk/api/monitor/pause) a
 <ResponseField name="version_id" type="string" optional>
   New version to watch. Pass `None` to watch every version of the product.
 </ResponseField>
-<ResponseField name="metric_group_ids" type="list[string]" optional>
-  The new ids of the metrics (`metric.metric_group_id`) to score with. Adding a self-hosted metric
+<ResponseField name="metric_ids" type="list[string]" optional>
+  The new ids of the metrics (`metric.metric_id`) to score with. Adding a self-hosted metric
   raises an error, for the same reason as on create. So does a newly bound
   [decision](/concepts/metric/decision-model) metric when decision metrics are off on the
   deployment. A metric the monitor already binds can still be resent: only a newly bound metric is checked.
+</ResponseField>
+<ResponseField name="metric_group_ids" type="list[string]" optional>
+  <Deprecated name="metric_group_ids" removal="2028-01-17" replacement="metric_ids">
+  Pass `metric_ids`. The SDK sends the value as `metric_ids`. Passing both raises a `ValueError`.
+  </Deprecated>
 </ResponseField>
 <ResponseField name="sampling_percentage" type="number" optional>
   New sampling percentage, from just above `0` up to `100`.
@@ -66,5 +73,5 @@ To pause or resume a monitor, use [`monitors.pause()`](/sdk/api/monitor/pause) a
 </ResponseField>
 
 <Note>
-  Only the fields you pass are updated. Any field you omit is left unchanged. Pass `None` to clear `version_id` or `monthly_credit_cap`. The other fields refuse `None`: leave them out to keep their value, or pass an empty list to clear `metric_group_ids`, `specification_ids` or `message_conditions`.
+  Only the fields you pass are updated. Any field you omit is left unchanged. Pass `None` to clear `version_id` or `monthly_credit_cap`. The other fields refuse `None`: leave them out to keep their value, or pass an empty list to clear `metric_ids`, `specification_ids` or `message_conditions`.
 </Note>

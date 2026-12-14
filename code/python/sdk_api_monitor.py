@@ -22,7 +22,7 @@ product_id: str = create_test_product(
 )
 
 # A monitor scores production sessions with metrics, not specific metric revisions.
-# Pass the metric's id, `metric.metric_group_id`, not the revision id `metric.id`.
+# Pass the metric's id, `metric.metric_id`, not the revision id `metric.id`.
 # A monitor cannot bind a self-hosted metric: it evaluates production sessions with no caller
 # to supply a score, and a self-hosted metric's score always comes from the caller.
 metric = galtea.metrics.create(
@@ -35,15 +35,15 @@ metric = galtea.metrics.create(
 )
 if metric is None:
     raise ValueError("metric is None")
-if metric.metric_group_id is None:
-    raise ValueError("metric.metric_group_id is None")
-metric_group_id: str = metric.metric_group_id
+if metric.metric_id is None:
+    raise ValueError("metric.metric_id is None")
+metric_id: str = metric.metric_id
 
 # @start create
 monitor = galtea.monitors.create(
     name="Production quality monitor",
     product_id=product_id,
-    metric_group_ids=[metric_group_id],
+    metric_ids=[metric_id],
     # Optional: watch a single version. Omit to watch every version of the product.
     # version_id="your-version-id",
     sampling_percentage=10,  # score 10% of production sessions (default)
@@ -75,7 +75,7 @@ specification_monitor = galtea.monitors.create(
     product_id=product_id,
     specification_ids=[specification.id],
     # Optional: add metrics too. The monitor scores the union of both.
-    # metric_group_ids=[metric_group_id],
+    # metric_ids=[metric_id],
 )
 # @end create_with_specification
 

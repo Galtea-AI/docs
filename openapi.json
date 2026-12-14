@@ -1508,334 +1508,6 @@
           }
         }
       },
-      "MonitorScorePoint": {
-        "type": "object",
-        "description": "Sampling-weighted score over a set of scored sessions. Below 30 scored sessions confidenceInterval is null and collectingData is true; score stays the point estimate (null only when nothing scored).",
-        "required": [
-          "scoredSessions",
-          "score",
-          "confidenceInterval",
-          "collectingData"
-        ],
-        "properties": {
-          "scoredSessions": {
-            "type": "integer",
-            "example": 42
-          },
-          "score": {
-            "type": "number",
-            "nullable": true,
-            "description": "Weighted mean score (0-1).",
-            "example": 0.73
-          },
-          "confidenceInterval": {
-            "type": "object",
-            "nullable": true,
-            "description": "95% confidence interval, present only at 30 or more scored sessions.",
-            "required": [
-              "lower",
-              "upper"
-            ],
-            "properties": {
-              "lower": {
-                "type": "number",
-                "example": 0.68
-              },
-              "upper": {
-                "type": "number",
-                "example": 0.78
-              }
-            }
-          },
-          "collectingData": {
-            "type": "boolean",
-            "example": false
-          }
-        }
-      },
-      "MonitorResults": {
-        "type": "object",
-        "description": "Aggregated results for a monitor over a trailing window, computed only from the monitor's own evaluations.",
-        "required": [
-          "monitorId",
-          "range",
-          "metrics",
-          "worstMetric",
-          "markers",
-          "spend",
-          "sessions"
-        ],
-        "properties": {
-          "monitorId": {
-            "type": "string",
-            "example": "monitor_123"
-          },
-          "range": {
-            "type": "object",
-            "required": [
-              "from",
-              "to",
-              "bucketDays"
-            ],
-            "properties": {
-              "from": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "to": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "bucketDays": {
-                "type": "integer",
-                "example": 1
-              }
-            }
-          },
-          "metrics": {
-            "type": "array",
-            "description": "One score series per metric the monitor scores.",
-            "items": {
-              "type": "object",
-              "required": [
-                "metricGroupId",
-                "name",
-                "headline",
-                "buckets"
-              ],
-              "properties": {
-                "metricGroupId": {
-                  "type": "string",
-                  "example": "metricGroup_123"
-                },
-                "name": {
-                  "type": "string",
-                  "example": "Accuracy"
-                },
-                "headline": {
-                  "$ref": "#/components/schemas/MonitorScorePoint"
-                },
-                "buckets": {
-                  "type": "array",
-                  "items": {
-                    "allOf": [
-                      {
-                        "$ref": "#/components/schemas/MonitorScorePoint"
-                      },
-                      {
-                        "type": "object",
-                        "required": [
-                          "bucket"
-                        ],
-                        "properties": {
-                          "bucket": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          "worstMetric": {
-            "type": "object",
-            "nullable": true,
-            "description": "Lowest-scoring metric over the range. Never an average across metrics.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MonitorScorePoint"
-              },
-              {
-                "type": "object",
-                "required": [
-                  "metricGroupId",
-                  "name"
-                ],
-                "properties": {
-                  "metricGroupId": {
-                    "type": "string",
-                    "example": "metricGroup_123"
-                  },
-                  "name": {
-                    "type": "string",
-                    "example": "Custom judge"
-                  }
-                }
-              }
-            ]
-          },
-          "markers": {
-            "type": "object",
-            "required": [
-              "metricRevisions",
-              "samplingChanges"
-            ],
-            "properties": {
-              "metricRevisions": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "metricGroupId",
-                    "name",
-                    "metricId",
-                    "at"
-                  ],
-                  "properties": {
-                    "metricGroupId": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "metricId": {
-                      "type": "string"
-                    },
-                    "metricRevisionNumber": {
-                      "type": "integer",
-                      "description": "The marker revision's number within its metric (R1, R2, R3)."
-                    },
-                    "metricRevisionName": {
-                      "type": "string",
-                      "nullable": true,
-                      "description": "The marker revision's own name, or null when it has none."
-                    },
-                    "at": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  }
-                }
-              },
-              "samplingChanges": {
-                "type": "array",
-                "description": "Effective sampling rate over the range. The FIRST element is the baseline (the rate already in effect when the range opens), not a change; every later element is a real change. Skip the first when drawing \"sampling changed\" markers.",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "at",
-                    "samplingPercentage"
-                  ],
-                  "properties": {
-                    "at": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "samplingPercentage": {
-                      "type": "number",
-                      "example": 10
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "spend": {
-            "type": "object",
-            "required": [
-              "spentCredits",
-              "pendingCredits",
-              "capCredits",
-              "cycleStart"
-            ],
-            "description": "The spent and pending credits are null when the caller may not read inference costs on the product of the monitor: a product-scoped role needs a group that lists `evaluation.readInference` there.",
-            "properties": {
-              "spentCredits": {
-                "type": "integer",
-                "nullable": true,
-                "example": 240
-              },
-              "pendingCredits": {
-                "type": "integer",
-                "nullable": true,
-                "example": 12
-              },
-              "capCredits": {
-                "type": "integer",
-                "nullable": true,
-                "example": 500
-              },
-              "cycleStart": {
-                "type": "string",
-                "format": "date-time",
-                "nullable": true
-              }
-            }
-          },
-          "sessions": {
-            "type": "object",
-            "required": [
-              "scored",
-              "waiting"
-            ],
-            "properties": {
-              "scored": {
-                "type": "array",
-                "description": "Scored sessions, most-recent first (capped at 200).",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "sessionId",
-                    "evaluatedAt",
-                    "settledAtTurn",
-                    "description"
-                  ],
-                  "properties": {
-                    "sessionId": {
-                      "type": "string"
-                    },
-                    "evaluatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "settledAtTurn": {
-                      "type": "integer",
-                      "nullable": true
-                    },
-                    "description": {
-                      "type": "string",
-                      "example": "Evaluated at turn 6"
-                    }
-                  }
-                }
-              },
-              "waiting": {
-                "type": "array",
-                "description": "Production sessions attached to the monitor not yet closed (capped at 100).",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "sessionId",
-                    "lastTurnAt",
-                    "minutesSinceLastTurn",
-                    "description"
-                  ],
-                  "properties": {
-                    "sessionId": {
-                      "type": "string"
-                    },
-                    "lastTurnAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "minutesSinceLastTurn": {
-                      "type": "integer",
-                      "example": 2
-                    },
-                    "description": {
-                      "type": "string",
-                      "example": "Waiting: last turn 2 min ago"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
       "ParseCurlEndpointConnectionResult": {
         "type": "object",
         "required": [
@@ -11354,6 +11026,395 @@
           "scoring"
         ]
       },
+      "MonitorMessageCondition": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "string",
+            "enum": [
+              "messages",
+              "user_messages"
+            ],
+            "description": "`messages` counts each non-empty turn input and each non-empty turn output; `user_messages` counts non-empty turn inputs only. An input of `{}`, `{\"user_message\": null}` or `{\"user_message\": \"\"}` and an output of `{}`, `{\"assistant_message\": null}` or `{\"assistant_message\": \"\"}` count as empty. A blank `user_message` or `assistant_message` beside another key counts.",
+            "example": "messages"
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "lt",
+              "lte",
+              "eq",
+              "gte",
+              "gt"
+            ],
+            "description": "lt, lte, eq, gte, gt.",
+            "example": "gt"
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200,
+            "example": 1
+          }
+        },
+        "required": [
+          "count",
+          "operator",
+          "value"
+        ]
+      },
+      "MonitorFamily": {
+        "type": "object",
+        "properties": {
+          "metricGroupId": {
+            "type": "string",
+            "example": "metricGroup_123"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the metric's scored revision. For a DELETED metric, the name of its newest revision, skipping an optimization attempt nobody applied while another revision is left, or the metricGroupId when no revision is left.",
+            "example": "Answer relevancy"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "RETIRING",
+              "DISABLED",
+              "DELETED"
+            ],
+            "description": "ACTIVE: its scored revision is active, so it scores (a self-hosted one, or a DECISION one while decision metrics are off, still gets a SKIPPED evaluation on each session). RETIRING: still scores, but its metric or evaluator model is planned for retirement. DISABLED: scores nothing, because its metric or evaluator model is retired, or the gateway does not serve its evaluator model right now. DELETED: scores nothing, its scored revision was deleted.",
+            "example": "ACTIVE"
+          },
+          "metricId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The revision the monitor scores. Null for a DELETED metric.",
+            "example": "metric_123"
+          },
+          "metricRevisionNumber": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The scored revision's number within its metric (R1, R2, R3). Null for a DELETED metric.",
+            "example": 3
+          },
+          "metricRevisionName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The scored revision's own name. Null when it has none, and for a DELETED metric."
+          }
+        },
+        "required": [
+          "metricGroupId",
+          "name",
+          "state",
+          "metricId"
+        ]
+      },
+      "MonitorMetric": {
+        "type": "object",
+        "properties": {
+          "metricId": {
+            "type": "string",
+            "description": "The Metric id, not a revision id.",
+            "example": "metricGroup_123"
+          },
+          "revisionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The revision the monitor scores. Null for a DELETED metric.",
+            "example": "metric_123"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the metric's scored revision. For a DELETED metric, the name of its newest revision, skipping an optimization attempt nobody applied while another revision is left, or the metricId when no revision is left.",
+            "example": "Answer relevancy"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "RETIRING",
+              "DISABLED",
+              "DELETED"
+            ],
+            "description": "ACTIVE: its scored revision is active, so it scores (a self-hosted one, or a DECISION one while decision metrics are off, still gets a SKIPPED evaluation on each session). RETIRING: still scores, but its metric or evaluator model is planned for retirement. DISABLED: scores nothing, because its metric or evaluator model is retired, or the gateway does not serve its evaluator model right now. DELETED: scores nothing, its scored revision was deleted.",
+            "example": "ACTIVE"
+          },
+          "metricRevisionNumber": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The scored revision's number within its metric (R1, R2, R3). Null for a DELETED metric.",
+            "example": 3
+          },
+          "metricRevisionName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The scored revision's own name. Null when it has none, and for a DELETED metric."
+          }
+        },
+        "required": [
+          "metricId",
+          "revisionId",
+          "name",
+          "state"
+        ]
+      },
+      "Monitor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "monitor_123"
+          },
+          "productId": {
+            "type": "string",
+            "example": "prod_123"
+          },
+          "versionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Optional version to narrow the monitor to. When null the monitor watches the whole product.",
+            "example": "version_123"
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true,
+            "example": "user_123"
+          },
+          "name": {
+            "type": "string",
+            "example": "Production quality watch"
+          },
+          "metricIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the metrics picked directly on the monitor: Metric ids, not revision ids. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
+            "example": [
+              "metricGroup_123"
+            ]
+          },
+          "metricGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Deprecated, use metricIds. The same metrics.",
+            "example": [
+              "metricGroup_123"
+            ],
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metricIds"
+          },
+          "specificationIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The Specifications (Specification.id) bound to the monitor. The monitor also scores the metrics each one links, so a metric added to or removed from a Specification takes effect on the next scan. Only Policy and Capability Specifications can be bound.",
+            "example": [
+              "specification_123"
+            ]
+          },
+          "scoredMetricIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Read-only. The ids of the metrics the monitor scores (Metric ids, not revision ids): metricIds plus the metrics of its bound Specifications that can score production sessions.",
+            "example": [
+              "metricGroup_123"
+            ]
+          },
+          "scoredMetricGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Deprecated, read scoredMetricIds. The same ids.",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "scoredMetricIds"
+          },
+          "specificationIdsByMetricId": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Read-only. For each metric id a bound Specification brings, the ids of the bound Specifications that bring it.",
+            "example": {
+              "metricGroup_123": [
+                "specification_123"
+              ]
+            }
+          },
+          "specificationIdsByMetricGroupId": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Deprecated, read specificationIdsByMetricId. The same map.",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "specificationIdsByMetricId"
+          },
+          "samplingPercentage": {
+            "type": "number",
+            "default": 10,
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 100,
+            "description": "Percentage of production sessions to evaluate (greater than 0, at most 100).",
+            "example": 10
+          },
+          "monthlyCreditCap": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "description": "Optional monthly credit ceiling for this monitor. When set it must be a positive integer; it may exceed the organization monthly allocation (spend is clamped to the spendable balance: the organization balance minus the credits that running conversations and pending evaluations hold). Null means uncapped.",
+            "example": 500
+          },
+          "filterQuery": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Optional content gate. Comma-separated terms; a session matches when at least one turn whose chosen target (filterTarget) contains ANY term (case-insensitive). Only matching sessions are sampled and evaluated; other sessions are skipped, spending no credits. Max 500 chars. Must be set together with filterTarget. Null means no content gate: every session that meets messageConditions is sampled.",
+            "example": "refund, cancel, chargeback"
+          },
+          "filterTarget": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "INPUT",
+              "OUTPUT",
+              "EITHER",
+              null
+            ],
+            "description": "Which side of a turn filterQuery is matched against: INPUT (the user turn), OUTPUT (the agent turn), or EITHER. Must be set together with filterQuery.",
+            "example": "EITHER"
+          },
+          "excludeQuery": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Optional exclude gate. Comma-separated terms; a session is dropped when at least one turn whose chosen target (excludeTarget) contains ANY term (case-insensitive). Applied on top of filterQuery: a session passes the content gate only when it passes filterQuery (if set) AND is not hit by excludeQuery. Max 500 chars. Must be set together with excludeTarget. Null means exclude nothing.",
+            "example": "test, internal"
+          },
+          "excludeTarget": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "INPUT",
+              "OUTPUT",
+              "EITHER",
+              null
+            ],
+            "description": "Which side of a turn excludeQuery is matched against: INPUT (the user turn), OUTPUT (the agent turn), or EITHER. Must be set together with excludeQuery.",
+            "example": "EITHER"
+          },
+          "messageConditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonitorMessageCondition"
+            },
+            "maxItems": 10,
+            "description": "Conditions on the number of messages in a session, joined by AND: the monitor scores a session only when every condition holds. Sessions that fail are skipped and spend no credits. An empty list turns the filter off.",
+            "example": [
+              {
+                "count": "messages",
+                "operator": "gt",
+                "value": 1
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED",
+              "CAPPED",
+              "NO_CREDITS",
+              "FAILING"
+            ],
+            "default": "ACTIVE",
+            "description": "Users may set ACTIVE or PAUSED; CAPPED and NO_CREDITS are system-set by the scanner, FAILING is reserved and never set yet, and all three are rejected on user writes.",
+            "example": "ACTIVE"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonitorMetric"
+            },
+            "description": "Read-only. Every metric in scoredMetricIds with its state, so a metric that no longer scores stays visible and can be removed."
+          },
+          "families": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonitorFamily"
+            },
+            "description": "Deprecated, read metrics. The same entries, with the metric id in metricGroupId and the revision id in metricId.",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metrics"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "productId",
+          "versionId",
+          "userId",
+          "name",
+          "metricIds",
+          "metricGroupIds",
+          "specificationIds",
+          "scoredMetricIds",
+          "scoredMetricGroupIds",
+          "specificationIdsByMetricId",
+          "specificationIdsByMetricGroupId",
+          "samplingPercentage",
+          "monthlyCreditCap",
+          "filterQuery",
+          "filterTarget",
+          "excludeQuery",
+          "excludeTarget",
+          "messageConditions",
+          "status",
+          "metrics",
+          "families",
+          "createdAt",
+          "deletedAt"
+        ]
+      },
+      "MonitorId": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "monitor_123"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "MonitorAlert": {
         "type": "object",
         "properties": {
@@ -11430,11 +11491,20 @@
             "description": "The metric the rule watches; null for an alert on a Specification",
             "example": "metricGroup_123"
           },
-          "metricId": {
+          "revisionId": {
             "type": "string",
             "nullable": true,
             "description": "The metric revision the check counted; null for an alert on a Specification",
             "example": "metric_123"
+          },
+          "metricId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Deprecated, read revisionId. The same revision id. After its sunset the name may hold the Metric id.",
+            "example": "metric_123",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "revisionId"
           },
           "metricRevisionNumber": {
             "type": "integer",
@@ -11459,12 +11529,22 @@
             "description": "The name of the Specification the rule watches, also when it was deleted since; null for an alert on a metric",
             "example": "Refunds follow the 30-day policy"
           },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonitorAlertMetric"
+            },
+            "description": "The metrics the check measured when the alert opened, most failures first, at most 50. A Specification alert counts a session once when it fails any of them. Empty for a metric alert opened before Specification alert rules existed."
+          },
           "families": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MonitorAlertFamily"
             },
-            "description": "The metrics the check measured when the alert opened, most failures first, at most 50. A Specification alert counts a session once when it fails any of them. Empty for a metric alert opened before Specification alert rules existed."
+            "description": "Deprecated, read metrics. The same entries, with the metric id in metricGroupId and the revision id in metricId.",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metrics"
           },
           "samplingPercentage": {
             "type": "number",
@@ -11515,14 +11595,58 @@
           "windowStart",
           "windowEnd",
           "metricGroupId",
+          "revisionId",
           "metricId",
           "specificationId",
           "specificationName",
+          "metrics",
           "families",
           "samplingPercentage",
           "threshold",
           "clearValue",
           "observation"
+        ]
+      },
+      "MonitorAlertMetric": {
+        "type": "object",
+        "properties": {
+          "metricId": {
+            "type": "string",
+            "description": "The Metric id, not a revision id.",
+            "example": "metricGroup_123"
+          },
+          "revisionId": {
+            "type": "string",
+            "description": "The newest revision of the metric the check counted",
+            "example": "metric_123"
+          },
+          "sampleSize": {
+            "type": "integer",
+            "description": "Sessions the check counted for this metric in the window",
+            "example": 40
+          },
+          "matchCount": {
+            "type": "integer",
+            "description": "Of those sessions, the ones that failed this metric. A metric with 0 is not a cause of the alert.",
+            "example": 5
+          },
+          "metricRevisionNumber": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The counted revision's number within its metric (R1, R2, R3). Null when that revision is deleted.",
+            "example": 3
+          },
+          "metricRevisionName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The counted revision's own name. Null when it has none or is deleted."
+          }
+        },
+        "required": [
+          "metricId",
+          "revisionId",
+          "sampleSize",
+          "matchCount"
         ]
       },
       "MonitorAlertFamily": {
@@ -11651,11 +11775,20 @@
             ],
             "example": "BAD_SESSION_COUNT"
           },
+          "metricId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The id of the metric the rule watches, a Metric id; null for a rule that watches a Specification",
+            "example": "metricGroup_123"
+          },
           "metricGroupId": {
             "type": "string",
             "nullable": true,
-            "description": "The metric the rule watches; null for a rule that watches a Specification",
-            "example": "metricGroup_123"
+            "description": "Deprecated, read metricId. The same id.",
+            "example": "metricGroup_123",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metricId"
           },
           "specificationId": {
             "type": "string",
@@ -11745,6 +11878,7 @@
           "id",
           "monitorId",
           "type",
+          "metricId",
           "metricGroupId",
           "specificationId",
           "window",
@@ -11784,295 +11918,364 @@
           "webhookSigningSecret"
         ]
       },
-      "MonitorMessageCondition": {
+      "MonitorScorePoint": {
         "type": "object",
         "properties": {
-          "count": {
-            "type": "string",
-            "enum": [
-              "messages",
-              "user_messages"
-            ],
-            "description": "`messages` counts each non-empty turn input and each non-empty turn output; `user_messages` counts non-empty turn inputs only. An input of `{}`, `{\"user_message\": null}` or `{\"user_message\": \"\"}` and an output of `{}`, `{\"assistant_message\": null}` or `{\"assistant_message\": \"\"}` count as empty. A blank `user_message` or `assistant_message` beside another key counts.",
-            "example": "messages"
-          },
-          "operator": {
-            "type": "string",
-            "enum": [
-              "lt",
-              "lte",
-              "eq",
-              "gte",
-              "gt"
-            ],
-            "description": "lt, lte, eq, gte, gt.",
-            "example": "gt"
-          },
-          "value": {
+          "scoredSessions": {
             "type": "integer",
-            "minimum": 0,
-            "maximum": 200,
-            "example": 1
-          }
-        },
-        "required": [
-          "count",
-          "operator",
-          "value"
-        ]
-      },
-      "MonitorFamily": {
-        "type": "object",
-        "properties": {
-          "metricGroupId": {
-            "type": "string",
-            "example": "metricGroup_123"
+            "example": 42
           },
-          "name": {
-            "type": "string",
-            "description": "The name of the metric's scored revision. For a DELETED metric, the name of its newest revision, skipping an optimization attempt nobody applied while another revision is left, or the metricGroupId when no revision is left.",
-            "example": "Answer relevancy"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "RETIRING",
-              "DISABLED",
-              "DELETED"
-            ],
-            "description": "ACTIVE: its scored revision is active, so it scores (a self-hosted one, or a DECISION one while decision metrics are off, still gets a SKIPPED evaluation on each session). RETIRING: still scores, but its metric or evaluator model is planned for retirement. DISABLED: scores nothing, because its metric or evaluator model is retired, or the gateway does not serve its evaluator model right now. DELETED: scores nothing, its scored revision was deleted.",
-            "example": "ACTIVE"
-          },
-          "metricId": {
-            "type": "string",
-            "nullable": true,
-            "description": "The revision the monitor scores. Null for a DELETED metric.",
-            "example": "metric_123"
-          },
-          "metricRevisionNumber": {
-            "type": "integer",
-            "nullable": true,
-            "description": "The scored revision's number within its metric (R1, R2, R3). Null for a DELETED metric.",
-            "example": 3
-          },
-          "metricRevisionName": {
-            "type": "string",
-            "nullable": true,
-            "description": "The scored revision's own name. Null when it has none, and for a DELETED metric."
-          }
-        },
-        "required": [
-          "metricGroupId",
-          "name",
-          "state",
-          "metricId"
-        ]
-      },
-      "Monitor": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "monitor_123"
-          },
-          "productId": {
-            "type": "string",
-            "example": "prod_123"
-          },
-          "versionId": {
-            "type": "string",
-            "nullable": true,
-            "description": "Optional version to narrow the monitor to. When null the monitor watches the whole product.",
-            "example": "version_123"
-          },
-          "userId": {
-            "type": "string",
-            "nullable": true,
-            "example": "user_123"
-          },
-          "name": {
-            "type": "string",
-            "example": "Production quality watch"
-          },
-          "metricGroupIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The metrics (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricGroupIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
-            "example": [
-              "metricGroup_123"
-            ]
-          },
-          "specificationIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The Specifications (Specification.id) bound to the monitor. The monitor also scores the metrics each one links, so a metric added to or removed from a Specification takes effect on the next scan. Only Policy and Capability Specifications can be bound.",
-            "example": [
-              "specification_123"
-            ]
-          },
-          "scoredMetricGroupIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Read-only. The metrics the monitor scores: metricGroupIds plus the metrics of its bound Specifications that can score production sessions.",
-            "example": [
-              "metricGroup_123"
-            ]
-          },
-          "specificationIdsByMetricGroupId": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "description": "Read-only. For each metric a bound Specification brings, the ids of the bound Specifications that bring it.",
-            "example": {
-              "metricGroup_123": [
-                "specification_123"
-              ]
-            }
-          },
-          "samplingPercentage": {
+          "score": {
             "type": "number",
-            "default": 10,
-            "minimum": 0,
-            "exclusiveMinimum": true,
-            "maximum": 100,
-            "description": "Percentage of production sessions to evaluate (greater than 0, at most 100).",
-            "example": 10
-          },
-          "monthlyCreditCap": {
-            "type": "integer",
             "nullable": true,
-            "minimum": 1,
-            "description": "Optional monthly credit ceiling for this monitor. When set it must be a positive integer; it may exceed the organization monthly allocation (spend is clamped to the spendable balance: the organization balance minus the credits that running conversations and pending evaluations hold). Null means uncapped.",
-            "example": 500
+            "description": "Weighted mean score (0-1).",
+            "example": 0.73
           },
-          "filterQuery": {
-            "type": "string",
+          "confidenceInterval": {
+            "type": "object",
             "nullable": true,
-            "maxLength": 500,
-            "description": "Optional content gate. Comma-separated terms; a session matches when at least one turn whose chosen target (filterTarget) contains ANY term (case-insensitive). Only matching sessions are sampled and evaluated; other sessions are skipped, spending no credits. Max 500 chars. Must be set together with filterTarget. Null means no content gate: every session that meets messageConditions is sampled.",
-            "example": "refund, cancel, chargeback"
-          },
-          "filterTarget": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "INPUT",
-              "OUTPUT",
-              "EITHER",
-              null
-            ],
-            "description": "Which side of a turn filterQuery is matched against: INPUT (the user turn), OUTPUT (the agent turn), or EITHER. Must be set together with filterQuery.",
-            "example": "EITHER"
-          },
-          "excludeQuery": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 500,
-            "description": "Optional exclude gate. Comma-separated terms; a session is dropped when at least one turn whose chosen target (excludeTarget) contains ANY term (case-insensitive). Applied on top of filterQuery: a session passes the content gate only when it passes filterQuery (if set) AND is not hit by excludeQuery. Max 500 chars. Must be set together with excludeTarget. Null means exclude nothing.",
-            "example": "test, internal"
-          },
-          "excludeTarget": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "INPUT",
-              "OUTPUT",
-              "EITHER",
-              null
-            ],
-            "description": "Which side of a turn excludeQuery is matched against: INPUT (the user turn), OUTPUT (the agent turn), or EITHER. Must be set together with excludeQuery.",
-            "example": "EITHER"
-          },
-          "messageConditions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonitorMessageCondition"
-            },
-            "maxItems": 10,
-            "description": "Conditions on the number of messages in a session, joined by AND: the monitor scores a session only when every condition holds. Sessions that fail are skipped and spend no credits. An empty list turns the filter off.",
-            "example": [
-              {
-                "count": "messages",
-                "operator": "gt",
-                "value": 1
+            "properties": {
+              "lower": {
+                "type": "number",
+                "example": 0.68
+              },
+              "upper": {
+                "type": "number",
+                "example": 0.78
               }
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "PAUSED",
-              "CAPPED",
-              "NO_CREDITS",
-              "FAILING"
-            ],
-            "default": "ACTIVE",
-            "description": "Users may set ACTIVE or PAUSED; CAPPED and NO_CREDITS are system-set by the scanner, FAILING is reserved and never set yet, and all three are rejected on user writes.",
-            "example": "ACTIVE"
-          },
-          "families": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonitorFamily"
             },
-            "description": "Read-only. Every metric in scoredMetricGroupIds with its state, so a metric that no longer scores stays visible and can be removed."
+            "required": [
+              "lower",
+              "upper"
+            ],
+            "description": "95% confidence interval, present only at 30 or more scored sessions."
           },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "deletedAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
+          "collectingData": {
+            "type": "boolean",
+            "example": false
           }
         },
         "required": [
-          "id",
-          "productId",
-          "versionId",
-          "userId",
-          "name",
-          "metricGroupIds",
-          "specificationIds",
-          "scoredMetricGroupIds",
-          "specificationIdsByMetricGroupId",
-          "samplingPercentage",
-          "monthlyCreditCap",
-          "filterQuery",
-          "filterTarget",
-          "excludeQuery",
-          "excludeTarget",
-          "messageConditions",
-          "status",
-          "families",
-          "createdAt",
-          "deletedAt"
-        ]
+          "scoredSessions",
+          "score",
+          "confidenceInterval",
+          "collectingData"
+        ],
+        "description": "Sampling-weighted score over a set of scored sessions. Below 30 scored sessions confidenceInterval is null and collectingData is true; score stays the point estimate (null only when nothing scored)."
       },
-      "MonitorId": {
+      "MonitorResults": {
         "type": "object",
         "properties": {
-          "id": {
+          "monitorId": {
             "type": "string",
             "example": "monitor_123"
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "bucketDays": {
+                "type": "integer",
+                "example": 1
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "bucketDays"
+            ]
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "metricId": {
+                  "type": "string",
+                  "description": "The metric this series scores: a Metric id, not a revision id.",
+                  "example": "metricGroup_123"
+                },
+                "metricGroupId": {
+                  "type": "string",
+                  "description": "Deprecated, use metricId.",
+                  "example": "metricGroup_123",
+                  "deprecated": true,
+                  "x-sunset": "2028-01-17",
+                  "x-replacement": "metricId"
+                },
+                "name": {
+                  "type": "string",
+                  "example": "Accuracy"
+                },
+                "headline": {
+                  "$ref": "#/components/schemas/MonitorScorePoint"
+                },
+                "buckets": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/MonitorScorePoint"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "bucket": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "bucket"
+                        ]
+                      }
+                    ],
+                    "description": "Sampling-weighted score over a set of scored sessions. Below 30 scored sessions confidenceInterval is null and collectingData is true; score stays the point estimate (null only when nothing scored)."
+                  }
+                }
+              },
+              "required": [
+                "metricId",
+                "metricGroupId",
+                "name",
+                "headline",
+                "buckets"
+              ]
+            },
+            "description": "One score series per metric the monitor scores."
+          },
+          "worstMetric": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MonitorScorePoint"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "metricId": {
+                    "type": "string",
+                    "description": "The metric this series scores: a Metric id, not a revision id.",
+                    "example": "metricGroup_123"
+                  },
+                  "metricGroupId": {
+                    "type": "string",
+                    "description": "Deprecated, use metricId.",
+                    "example": "metricGroup_123",
+                    "deprecated": true,
+                    "x-sunset": "2028-01-17",
+                    "x-replacement": "metricId"
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Custom judge"
+                  }
+                },
+                "required": [
+                  "metricId",
+                  "metricGroupId",
+                  "name"
+                ]
+              }
+            ],
+            "description": "Lowest-scoring metric over the range. Never an average across metrics.",
+            "nullable": true
+          },
+          "markers": {
+            "type": "object",
+            "properties": {
+              "metricRevisions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metricGroupId": {
+                      "type": "string",
+                      "description": "The metric the revision belongs to."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "revisionId": {
+                      "type": "string",
+                      "description": "The revision the marker marks."
+                    },
+                    "metricId": {
+                      "type": "string",
+                      "description": "Deprecated, use revisionId.",
+                      "deprecated": true,
+                      "x-sunset": "2028-01-17",
+                      "x-replacement": "revisionId"
+                    },
+                    "metricRevisionNumber": {
+                      "type": "integer",
+                      "description": "The marker revision's number within its metric (R1, R2, R3)."
+                    },
+                    "metricRevisionName": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The marker revision's own name, or null when it has none."
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "metricGroupId",
+                    "name",
+                    "revisionId",
+                    "metricId",
+                    "at"
+                  ]
+                }
+              },
+              "samplingChanges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "samplingPercentage": {
+                      "type": "number",
+                      "example": 10
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "samplingPercentage"
+                  ]
+                },
+                "description": "Effective sampling rate over the range. The FIRST element is the baseline (the rate already in effect when the range opens), not a change; every later element is a real change. Skip the first when drawing \"sampling changed\" markers."
+              }
+            },
+            "required": [
+              "metricRevisions",
+              "samplingChanges"
+            ]
+          },
+          "spend": {
+            "type": "object",
+            "properties": {
+              "spentCredits": {
+                "type": "integer",
+                "nullable": true,
+                "example": 240
+              },
+              "pendingCredits": {
+                "type": "integer",
+                "nullable": true,
+                "example": 12
+              },
+              "capCredits": {
+                "type": "integer",
+                "nullable": true,
+                "example": 500
+              },
+              "cycleStart": {
+                "type": "string",
+                "nullable": true,
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "spentCredits",
+              "pendingCredits",
+              "capCredits",
+              "cycleStart"
+            ],
+            "description": "The spent and pending credits are null when the caller may not read inference costs on the product of the monitor: a product-scoped role needs a group that lists `evaluation.readInference` there."
+          },
+          "sessions": {
+            "type": "object",
+            "properties": {
+              "scored": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "evaluatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "settledAtTurn": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "description": {
+                      "type": "string",
+                      "example": "Evaluated at turn 6"
+                    }
+                  },
+                  "required": [
+                    "sessionId",
+                    "evaluatedAt",
+                    "settledAtTurn",
+                    "description"
+                  ]
+                },
+                "description": "Scored sessions, most-recent first (capped at 200)."
+              },
+              "waiting": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "lastTurnAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "minutesSinceLastTurn": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "description": {
+                      "type": "string",
+                      "example": "Waiting: last turn 2 min ago"
+                    }
+                  },
+                  "required": [
+                    "sessionId",
+                    "lastTurnAt",
+                    "minutesSinceLastTurn",
+                    "description"
+                  ]
+                },
+                "description": "Production sessions attached to the monitor not yet closed (capped at 100)."
+              }
+            },
+            "required": [
+              "scored",
+              "waiting"
+            ]
           }
         },
         "required": [
-          "id"
-        ]
+          "monitorId",
+          "range",
+          "metrics",
+          "worstMetric",
+          "markers",
+          "spend",
+          "sessions"
+        ],
+        "description": "Aggregated results for a monitor over a trailing window, computed only from the monitor's own evaluations."
       },
       "MonitorMatchPreview": {
         "type": "object",
@@ -12157,7 +12360,7 @@
           "creditsPerSession": {
             "type": "integer",
             "nullable": true,
-            "description": "Credits that scoring one evaluated session costs, at the current price, for the metrics metricGroupIds and specificationIds give, as the scanner charges them. A metric that costs nothing (Self-Hosted, Human Evaluation, or disabled) counts 0, so empty lists cost 0. Null when the request omits both metricGroupIds and specificationIds.",
+            "description": "Credits that scoring one evaluated session costs, at the current price, for the metrics metricIds and specificationIds give, as the scanner charges them. A metric that costs nothing (Self-Hosted, Human Evaluation, or disabled) counts 0, so empty lists cost 0. Null when the request omits both metricIds and specificationIds.",
             "example": 4
           },
           "sampledSessions": {
@@ -16941,16 +17144,25 @@
             "description": "The condition that opens the alert",
             "example": "BAD_SESSION_COUNT"
           },
+          "metricId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of a metric this monitor scores: a Metric id, not a revision id. Mutually exclusive with specificationId.",
+            "example": "metricGroup_123"
+          },
           "metricGroupId": {
             "type": "string",
             "minLength": 1,
-            "description": "A metric this monitor scores. Mutually exclusive with specificationId.",
-            "example": "metricGroup_123"
+            "description": "Deprecated, send metricId.",
+            "example": "metricGroup_123",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metricId"
           },
           "specificationId": {
             "type": "string",
             "minLength": 1,
-            "description": "A Specification this monitor binds. The rule counts the sessions that fail any metric the Specification brings into the monitor. Mutually exclusive with metricGroupId.",
+            "description": "A Specification this monitor binds. The rule counts the sessions that fail any metric the Specification brings into the monitor. Mutually exclusive with metricId.",
             "example": "specification_123"
           },
           "window": {
@@ -17005,16 +17217,25 @@
       "UpdateMonitorAlertRuleRequest": {
         "type": "object",
         "properties": {
+          "metricId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of a metric this monitor scores: a Metric id, not a revision id. Only a rule that watches a metric accepts it. Mutually exclusive with specificationId.",
+            "example": "metricGroup_123"
+          },
           "metricGroupId": {
             "type": "string",
             "minLength": 1,
-            "description": "A metric this monitor scores. Only a rule that watches a metric accepts it. Mutually exclusive with specificationId.",
-            "example": "metricGroup_123"
+            "description": "Deprecated, send metricId.",
+            "example": "metricGroup_123",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metricId"
           },
           "specificationId": {
             "type": "string",
             "minLength": 1,
-            "description": "A Specification this monitor binds. Only a rule that watches a Specification accepts it. Mutually exclusive with metricGroupId.",
+            "description": "A Specification this monitor binds. Only a rule that watches a Specification accepts it. Mutually exclusive with metricId.",
             "example": "specification_123"
           },
           "window": {
@@ -17078,22 +17299,35 @@
             "type": "string",
             "example": "Production quality watch"
           },
+          "metricIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the metrics picked directly on the monitor: Metric ids, not revision ids. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
+            "example": [
+              "metricGroup_123"
+            ]
+          },
           "metricGroupIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The metrics (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricGroupIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
+            "description": "Deprecated, use metricIds. The same metrics.",
             "example": [
               "metricGroup_123"
-            ]
+            ],
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metricIds"
           },
           "specificationIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The Specifications (Specification.id) bound to the monitor. The monitor also scores the metrics each one links, so a metric added to or removed from a Specification takes effect on the next scan. Only Policy and Capability Specifications can be bound. At least one of metricGroupIds and specificationIds is required.",
+            "description": "The Specifications (Specification.id) bound to the monitor. The monitor also scores the metrics each one links, so a metric added to or removed from a Specification takes effect on the next scan. Only Policy and Capability Specifications can be bound. At least one of metricIds and specificationIds is required.",
             "example": [
               "specification_123"
             ]
@@ -17283,22 +17517,35 @@
             "description": "Existing monitor id when previewing an EDIT, so sampling uses its real seed (exact). Omit for a create preview (representative sampling).",
             "example": "monitor_123"
           },
+          "metricIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the metrics picked on the candidate monitor, as on create. Set it or specificationIds to receive creditsPerSession; omit both when you do not need the cost. A metric that has no active revision, or that belongs to another organization, counts 0.",
+            "example": [
+              "metricGroup_123"
+            ]
+          },
           "metricGroupIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The metrics picked on the candidate monitor, as on create. Set it or specificationIds to receive creditsPerSession; omit both when you do not need the cost. A metric that has no active revision, or that belongs to another organization, counts 0.",
+            "description": "Deprecated, use metricIds. The same metrics.",
             "example": [
               "metricGroup_123"
-            ]
+            ],
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metricIds"
           },
           "specificationIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The Specifications bound to the candidate monitor, as on create. The cost counts each metric they bring that can score production sessions, and a metric that is also in metricGroupIds once.",
+            "description": "The Specifications bound to the candidate monitor, as on create. The cost counts each metric they bring that can score production sessions, and a metric that is also in metricIds once.",
             "example": [
               "specification_123"
             ]
@@ -17327,15 +17574,28 @@
             "type": "string",
             "example": "Production quality watch"
           },
+          "metricIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the metrics picked directly on the monitor: Metric ids, not revision ids. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
+            "example": [
+              "metricGroup_123"
+            ]
+          },
           "metricGroupIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The metrics (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricGroupIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
+            "description": "Deprecated, use metricIds. The same metrics.",
             "example": [
               "metricGroup_123"
-            ]
+            ],
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metricIds"
           },
           "specificationIds": {
             "type": "array",
@@ -23414,97 +23674,6 @@
         }
       }
     },
-    "/monitors/{id}/results": {
-      "get": {
-        "tags": [
-          "monitors"
-        ],
-        "summary": "Get monitor results",
-        "description": "Aggregated results for a monitor over a trailing window (default 7 days, bucketed by day): per-metric sampling-weighted score series with 95% confidence intervals, the worst metric, metric-revision and sampling-change markers, current-cycle credit spend, and the scored/waiting session listing. Below 30 scored sessions a bucket reports a collecting-data state instead of an interval. Computed only from the monitor's own evaluations.\n",
-        "operationId": "getMonitorResults",
-        "x-stability-level": "alpha",
-        "x-cli-name": "get-results",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Monitor ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "days",
-            "in": "query",
-            "description": "Trailing window in days to aggregate (default 7, max 90).",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 90
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Monitor results retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MonitorResults"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid query parameter",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The monitor belongs to another organization",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Monitor not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/monitors/batch": {
       "delete": {
         "tags": [
@@ -23701,7 +23870,7 @@
           "monitors"
         ],
         "summary": "Update monitor",
-        "description": "Update an existing monitor. Setting status to PAUSED or ACTIVE here still works; pause or resume with POST /monitors/{id}/pause and /monitors/{id}/resume instead. A list you send replaces the stored one: metricGroupIds the picked metrics, specificationIds the bound Specifications. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
+        "description": "Update an existing monitor. Setting status to PAUSED or ACTIVE here still works; pause or resume with POST /monitors/{id}/pause and /monitors/{id}/resume instead. A list you send replaces the stored one: metricIds the picked metrics, specificationIds the bound Specifications. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
         "security": [
           {
             "bearerAuth": []
@@ -43380,12 +43549,33 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by the metric IDs picked directly on the monitor (Revision.metricGroupId). A metric a bound Specification brings does not match."
+              "description": "Filter by the ids of the metrics picked directly on the monitor: Metric ids, not revision ids. A metric a bound Specification brings does not match."
             },
             "required": false,
-            "description": "Filter by the metric IDs picked directly on the monitor (Revision.metricGroupId). A metric a bound Specification brings does not match.",
+            "description": "Filter by the ids of the metrics picked directly on the monitor: Metric ids, not revision ids. A metric a bound Specification brings does not match.",
             "style": "form",
             "explode": true,
+            "name": "metricIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Deprecated, use metricIds. The same filter.",
+              "deprecated": true,
+              "x-sunset": "2028-01-17",
+              "x-replacement": "metricIds"
+            },
+            "required": false,
+            "description": "Deprecated, use metricIds. The same filter.",
+            "style": "form",
+            "explode": true,
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "metricIds",
             "name": "metricGroupIds",
             "in": "query"
           },
@@ -43524,7 +43714,7 @@
           "monitors"
         ],
         "summary": "Create monitor",
-        "description": "Create a new monitor. It scores the metrics in metricGroupIds and the metrics of the Specifications in specificationIds; at least one of the two is required. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
+        "description": "Create a new monitor. It scores the metrics in metricIds and the metrics of the Specifications in specificationIds; at least one of the two is required. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
         "security": [
           {
             "bearerAuth": []
@@ -43613,6 +43803,100 @@
         }
       }
     },
+    "/monitors/{id}/results": {
+      "get": {
+        "operationId": "getMonitorResults",
+        "tags": [
+          "monitors"
+        ],
+        "summary": "Get monitor results",
+        "description": "Aggregated results for a monitor over a trailing window (default 7 days, bucketed by day): per-metric sampling-weighted score series with 95% confidence intervals, the worst metric, metric-revision and sampling-change markers, current-cycle credit spend, and the scored/waiting session listing. Below 30 scored sessions a bucket reports a collecting-data state instead of an interval. Computed only from the monitor's own evaluations.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "get-results",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Monitor ID",
+              "example": "monitor_123"
+            },
+            "required": true,
+            "description": "Monitor ID",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "description": "Trailing window in days to aggregate (default 7, max 90)."
+            },
+            "required": false,
+            "description": "Trailing window in days to aggregate (default 7, max 90).",
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Monitor results retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitorResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The monitor belongs to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Monitor not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/monitors/preview": {
       "post": {
         "operationId": "previewMonitorMatches",
@@ -43620,7 +43904,7 @@
           "monitors"
         ],
         "summary": "Preview monitor content-filter matches",
-        "description": "Read-only preview for a CANDIDATE monitor config: how many and which recent past sessions the given content filter, message conditions and sampling percentage would select, among the most recent closed production sessions inside a look-back window. Runs no evaluations, spends no credits, and writes nothing (no processed marks). Use it while creating or editing a monitor. The match count is exact; for a create preview (no `monitorId`) the sampled subset is representative, not the exact set the created monitor will draw. With `metricGroupIds` or `specificationIds`, it also answers the credits one evaluated session costs.",
+        "description": "Read-only preview for a CANDIDATE monitor config: how many and which recent past sessions the given content filter, message conditions and sampling percentage would select, among the most recent closed production sessions inside a look-back window. Runs no evaluations, spends no credits, and writes nothing (no processed marks). Use it while creating or editing a monitor. The match count is exact; for a create preview (no `monitorId`) the sampled subset is representative, not the exact set the created monitor will draw. With `metricIds` or `specificationIds`, it also answers the credits one evaluated session costs.",
         "security": [
           {
             "bearerAuth": []
