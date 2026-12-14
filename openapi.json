@@ -6918,7 +6918,7 @@
           "instructions": {
             "type": "string",
             "maxLength": 2000,
-            "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
+            "description": "The question, in English, naming at least one {{ evaluation_param }}. Span data is `{{ spans }}`; `{{ traces }}`, its deprecated name, is accepted until 2028-01-17 and stored as `{{ spans }}`. Each text is capped with every `{{ spans }}` counted as `{{ traces }}`."
           },
           "goodAnswer": {
             "type": "string",
@@ -6992,7 +6992,8 @@
             ]
           },
           "instructions": {
-            "type": "string"
+            "type": "string",
+            "description": "The question. In every text of the question, span data reads as `{{ traces }}` until 2028-01-17; from that date it reads as `{{ spans }}`."
           },
           "goodAnswer": {
             "type": "string",
@@ -7089,10 +7090,17 @@
               "maxLength": 64
             },
             "maxItems": 20,
-            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`, and may name one key of the test case context as `context.<key>`. `spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`.",
+            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`, and may name one key of the test case context as `context.<key>`. `traces` is the deprecated name of `spans`, accepted until 2028-01-17, and stored as `spans`.",
             "example": [
               "input",
               "actual_output"
+            ],
+            "x-deprecated-values": [
+              {
+                "value": "traces",
+                "x-sunset": "2028-01-17",
+                "x-replacement": "spans"
+              }
             ]
           },
           "judgePrompt": {
@@ -7241,7 +7249,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. Span data is `{{ spans }}`; `{{ traces }}`, its deprecated name, is accepted until 2028-01-17 and stored as `{{ spans }}`. Each text is capped with every `{{ spans }}` counted as `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -7319,7 +7327,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. Span data is `{{ spans }}`; `{{ traces }}`, its deprecated name, is accepted until 2028-01-17 and stored as `{{ spans }}`. Each text is capped with every `{{ spans }}` counted as `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -7433,7 +7441,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Derived from the question's placeholders."
+            "description": "Derived from the question's placeholders. Span data reads as `traces` until 2028-01-17; from that date it reads as `spans`."
           },
           "label": {
             "type": "string",
@@ -7481,7 +7489,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Derived from the question's placeholders."
+            "description": "Derived from the question's placeholders. Span data reads as `traces` until 2028-01-17; from that date it reads as `spans`."
           }
         },
         "required": [
@@ -7667,7 +7675,8 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Span data reads as `traces` until 2028-01-17; from that date it reads as `spans`."
           },
           "areEvalParamsTop": {
             "type": "boolean",
@@ -7830,7 +7839,7 @@
               "actual_output",
               "expected_output"
             ],
-            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
+            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters. Span data reads as `traces` until 2028-01-17; from that date it reads as `spans`."
           },
           "source": {
             "type": "string",
@@ -8590,7 +8599,14 @@
             },
             "maxItems": 20,
             "default": [],
-            "description": "`spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`."
+            "description": "`traces` is the deprecated name of `spans`, accepted until 2028-01-17, and stored as `spans`.",
+            "x-deprecated-values": [
+              {
+                "value": "traces",
+                "x-sunset": "2028-01-17",
+                "x-replacement": "spans"
+              }
+            ]
           },
           "areEvalParamsTop": {
             "type": "boolean",
@@ -8808,7 +8824,14 @@
               "maxLength": 64
             },
             "maxItems": 20,
-            "description": "The metric's current evaluation parameters, changed only if the feedback requires it. Always send them when the metric has any; omitting them can produce a revision whose declared parameters do not match its prompt. `spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`."
+            "description": "The metric's current evaluation parameters, changed only if the feedback requires it. Always send them when the metric has any; omitting them can produce a revision whose declared parameters do not match its prompt. `traces` is the deprecated name of `spans`, accepted until 2028-01-17, and stored as `spans`.",
+            "x-deprecated-values": [
+              {
+                "value": "traces",
+                "x-sunset": "2028-01-17",
+                "x-replacement": "spans"
+              }
+            ]
           },
           "feedback": {
             "type": "string",
@@ -8861,7 +8884,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The revised evaluation parameters."
+            "description": "The revised evaluation parameters. Span data reads as `traces` until 2028-01-17; from that date it reads as `spans`."
           },
           "description": {
             "type": "string",
@@ -8959,7 +8982,7 @@
               "actual_output",
               "expected_output"
             ],
-            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
+            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters. Span data reads as `traces` until 2028-01-17; from that date it reads as `spans`."
           },
           "availability": {
             "type": "object",
@@ -9224,10 +9247,17 @@
               "maxLength": 64
             },
             "maxItems": 20,
-            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`, and may name one key of the test case context as `context.<key>`. `spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`.",
+            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`, and may name one key of the test case context as `context.<key>`. `traces` is the deprecated name of `spans`, accepted until 2028-01-17, and stored as `spans`.",
             "example": [
               "input",
               "actual_output"
+            ],
+            "x-deprecated-values": [
+              {
+                "value": "traces",
+                "x-sunset": "2028-01-17",
+                "x-replacement": "spans"
+              }
             ]
           },
           "judgePrompt": {
@@ -9370,7 +9400,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. Span data is `{{ spans }}`; `{{ traces }}`, its deprecated name, is accepted until 2028-01-17 and stored as `{{ spans }}`. Each text is capped with every `{{ spans }}` counted as `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -9448,7 +9478,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. Span data is `{{ spans }}`; `{{ traces }}`, its deprecated name, is accepted until 2028-01-17 and stored as `{{ spans }}`. Each text is capped with every `{{ spans }}` counted as `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -9685,7 +9715,7 @@
               "actual_output",
               "expected_output"
             ],
-            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
+            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters. Span data reads as `traces` until 2028-01-17; from that date it reads as `spans`."
           },
           "areEvalParamsTop": {
             "type": "boolean",
@@ -10278,7 +10308,7 @@
               "actual_output",
               "expected_output"
             ],
-            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
+            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters. Span data reads as `traces` until 2028-01-17; from that date it reads as `spans`."
           },
           "areEvalParamsTop": {
             "type": "boolean",
@@ -10816,10 +10846,17 @@
               "maxLength": 64
             },
             "maxItems": 20,
-            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`, and may name one key of the test case context as `context.<key>`. `spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`.",
+            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`, and may name one key of the test case context as `context.<key>`. `traces` is the deprecated name of `spans`, accepted until 2028-01-17, and stored as `spans`.",
             "example": [
               "input",
               "actual_output"
+            ],
+            "x-deprecated-values": [
+              {
+                "value": "traces",
+                "x-sunset": "2028-01-17",
+                "x-replacement": "spans"
+              }
             ]
           },
           "areEvalParamsTop": {
@@ -10901,7 +10938,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. Span data is `{{ spans }}`; `{{ traces }}`, its deprecated name, is accepted until 2028-01-17 and stored as `{{ spans }}`. Each text is capped with every `{{ spans }}` counted as `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -10979,7 +11016,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. Span data is `{{ spans }}`; `{{ traces }}`, its deprecated name, is accepted until 2028-01-17 and stored as `{{ spans }}`. Each text is capped with every `{{ spans }}` counted as `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
