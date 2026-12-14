@@ -116,7 +116,7 @@ evaluation_ids = [e.id for e in result["evaluations"]]
 completed = galtea.evaluations.wait_for(evaluation_ids=evaluation_ids)
 
 for evaluation in completed:
-    print(f"Metric {evaluation.metric_id}: {evaluation.status} — {evaluation.score}")
+    print(f"Revision {evaluation.revision_id}: {evaluation.status} — {evaluation.score}")
 # @end wait_for_run_lifecycle
 
 # Endpoint-connection mode requires a deployed endpoint; skip when not configured
@@ -130,7 +130,7 @@ try:
     completed = galtea.evaluations.wait_for(job_id=job_id, timeout=600)
 
     for evaluation in completed:
-        print(f"Metric {evaluation.metric_id}: {evaluation.status} — {evaluation.score}")
+        print(f"Revision {evaluation.revision_id}: {evaluation.status} — {evaluation.score}")
     # @end wait_for_job_id
 except requests.exceptions.HTTPError as e:
     if e.response.status_code == 400 and "version does not have a conversation target" in e.response.text.lower():

@@ -4570,9 +4570,18 @@
             "type": "string",
             "example": "eval_123"
           },
+          "revisionId": {
+            "type": "string",
+            "description": "The revision this evaluation scored. A revision id, never a Metric id.",
+            "example": "metric_123"
+          },
           "metricId": {
             "type": "string",
-            "example": "metric_123"
+            "description": "Deprecated, read revisionId. The same revision id.",
+            "example": "metric_123",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "revisionId"
           },
           "sessionId": {
             "type": "string",
@@ -4875,6 +4884,7 @@
         },
         "required": [
           "id",
+          "revisionId",
           "metricId",
           "sessionId",
           "productId",
@@ -4982,9 +4992,18 @@
             "type": "string",
             "example": "eval_123"
           },
+          "revisionId": {
+            "type": "string",
+            "description": "The revision this evaluation scored. A revision id, never a Metric id.",
+            "example": "metric_123"
+          },
           "metricId": {
             "type": "string",
-            "example": "metric_123"
+            "description": "Deprecated, read revisionId. The same revision id.",
+            "example": "metric_123",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "revisionId"
           },
           "sessionId": {
             "type": "string",
@@ -5124,6 +5143,7 @@
         },
         "required": [
           "id",
+          "revisionId",
           "metricId",
           "sessionId",
           "productId",
@@ -5512,37 +5532,6 @@
         },
         "required": [
           "score"
-        ]
-      },
-      "EvaluateFromMetricsBody": {
-        "type": "object",
-        "properties": {
-          "newMetricId": {
-            "type": "string",
-            "minLength": 1,
-            "example": "metric_123"
-          },
-          "metricGroupId": {
-            "type": "string",
-            "minLength": 1,
-            "example": "group_123"
-          },
-          "productIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "example": [
-              "prod_1",
-              "prod_2"
-            ]
-          }
-        },
-        "required": [
-          "newMetricId",
-          "metricGroupId",
-          "productIds"
         ]
       },
       "EvaluateFromMetricsResult": {
@@ -17095,6 +17084,46 @@
         "type": "string",
         "description": "Send `return=minimal` to get no body back from a write and skip reading the resource: a create answers `201` with only `Location`, and an update answers `204`.",
         "example": "return=minimal"
+      },
+      "EvaluateFromMetricsBody": {
+        "type": "object",
+        "properties": {
+          "newRevisionId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The revision to replay the evaluations onto. A revision id, never a Metric id. Required.",
+            "example": "metric_123"
+          },
+          "newMetricId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Deprecated, send newRevisionId.",
+            "example": "metric_123",
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "newRevisionId"
+          },
+          "metricGroupId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "group_123"
+          },
+          "productIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "example": [
+              "prod_1",
+              "prod_2"
+            ]
+          }
+        },
+        "required": [
+          "metricGroupId",
+          "productIds"
+        ]
       },
       "CreateCommentRequest": {
         "type": "object",
@@ -33263,12 +33292,33 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by metric IDs"
+              "description": "Filter by the revisions the evaluations scored: revision ids, never Metric ids."
             },
             "required": false,
-            "description": "Filter by metric IDs",
+            "description": "Filter by the revisions the evaluations scored: revision ids, never Metric ids.",
             "style": "form",
             "explode": true,
+            "name": "revisionIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Deprecated, use revisionIds. The same filter.",
+              "deprecated": true,
+              "x-sunset": "2028-01-17",
+              "x-replacement": "revisionIds"
+            },
+            "required": false,
+            "description": "Deprecated, use revisionIds. The same filter.",
+            "style": "form",
+            "explode": true,
+            "deprecated": true,
+            "x-sunset": "2028-01-17",
+            "x-replacement": "revisionIds",
             "name": "metricIds",
             "in": "query"
           },
@@ -34518,7 +34568,7 @@
           "evaluations"
         ],
         "summary": "Replay evaluations onto a new metric revision",
-        "description": "Re-runs historical evaluations that used any metric in `metricGroupId` against the new metric revision `newMetricId`, scoped to the given products. Idempotent: any `(sessionId, inferenceResultId)` pair that already has an evaluation on `newMetricId` is skipped.",
+        "description": "Re-runs historical evaluations that used any metric in `metricGroupId` against the new metric revision `newRevisionId`, scoped to the given products. Idempotent: any `(sessionId, inferenceResultId)` pair that already has an evaluation on `newRevisionId` is skipped.",
         "security": [
           {
             "bearerAuth": []
