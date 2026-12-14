@@ -48,6 +48,11 @@ When creating or configuring a metric, you select which parameters are relevant 
       <td>All metrics</td>
     </tr>
     <tr>
+      <td>**context.&lt;key&gt;**</td>
+      <td>One key of the test case context, such as `context.fail_to_pass`, when the context is a JSON object. The judge gets only that key's value: a string as is, any other value as JSON. The key holds only letters, digits, `_` or `-`, and the whole parameter is at most 64 characters. A test case whose context lacks the key, or holds an empty value for it, is skipped.</td>
+      <td>AI Evaluation with an LLM judge only</td>
+    </tr>
+    <tr>
       <td>**retrieval_context**</td>
       <td>The context retrieved by your RAG system before sending the user query to your LLM. Derived from your `RETRIEVER` spans; you can also supply it directly and it is stored as a `RETRIEVER` span, not a directly-readable field. A Galtea file in the output of a `RETRIEVER` span reads as `[File N]`. On deployments that send files to the judge, it is also sent to the judge: an image or a PDF as a file, a text file as its text.</td>
       <td>Accuracy, Security & Safety, and Behavior</td>
@@ -157,7 +162,7 @@ Each section points to a different place to look:
     </tr>
     <tr>
       <td>**Missing from test case**</td>
-      <td>Edit the test case and provide the missing value. Some fields (Goal, User Persona, Scenario, Stopping Criteria) are only populated on SCENARIOS-type test cases. If your test cases use a different type, use a metric that does not require these parameters.</td>
+      <td>Edit the test case and provide the missing value. For a `context.<key>` parameter, add that key to the test case context. Some fields (Goal, User Persona, Scenario, Stopping Criteria) are only populated on SCENARIOS-type test cases. If your test cases use a different type, use a metric that does not require these parameters.</td>
     </tr>
     <tr>
       <td>**Missing from endpoint connection's output mapping**</td>

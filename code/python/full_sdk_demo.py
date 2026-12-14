@@ -226,6 +226,68 @@ metric = galtea.metrics.get_by_name(name=metric_name)
 if metric is None:
     raise ValueError("metric from get_by_name is None")
 
+# === Metrics and revisions as separate objects ===
+metric_v2_name = "metric-v2-docs-" + run_identifier
+
+# @start metrics_v2_create
+metric_v2 = galtea.metrics_v2.create(
+    name=metric_v2_name,
+    source="partial_prompt",
+    evaluator_model_name="GPT-4.1",
+    judge_prompt="Evaluate if the actual_output is polite.",
+    evaluation_params=["input", "actual_output"],
+    description="Checks politeness",
+    tags=["docs"],
+)
+# @end metrics_v2_create
+assert metric_v2.active_revision_id is not None
+
+# @start metrics_v2_get
+metric_v2 = galtea.metrics_v2.get(metric_id=metric_v2.id)
+# @end metrics_v2_get
+assert metric_v2.name == metric_v2_name
+
+# @start metrics_v2_get_by_name
+metric_v2 = galtea.metrics_v2.get_by_name(name=metric_v2_name)
+# @end metrics_v2_get_by_name
+assert metric_v2.description == "Checks politeness"
+
+# @start metrics_v2_list
+metrics_v2 = galtea.metrics_v2.list(tags=["docs"], limit=20)
+# @end metrics_v2_list
+assert metric_v2.id in [m.id for m in metrics_v2]
+
+# @start metrics_v2_update
+metric_v2 = galtea.metrics_v2.update(metric_id=metric_v2.id, description="Checks how polite the answer is")
+# @end metrics_v2_update
+assert metric_v2.description == "Checks how polite the answer is"
+
+# @start revisions_create
+revision = galtea.revisions.create(
+    metric_id=metric_v2.id,
+    name="formal",
+    evaluator_model_name="GPT-4.1",
+    judge_prompt="Evaluate if the actual_output is polite and formal.",
+    evaluation_params=["input", "actual_output"],
+)
+# @end revisions_create
+assert revision.name == "formal"
+assert galtea.metrics_v2.get(metric_id=metric_v2.id).active_revision_id == revision.id
+
+# @start revisions_list
+revisions = galtea.revisions.list(metric_id=metric_v2.id)
+# @end revisions_list
+assert len(revisions) == 2
+
+# @start revisions_get
+revision = galtea.revisions.get(revision_id=revision.id)
+# @end revisions_get
+assert revision.metric_id == metric_v2.id
+
+# @start metrics_v2_delete
+galtea.metrics_v2.delete(metric_id=metric_v2.id)
+# @end metrics_v2_delete
+
 
 # This file keeps the manual session / trace / evaluation calls on purpose: it is the
 # per-method reference the SDK API pages embed, so each call has to appear on its own. Product code

@@ -67,10 +67,13 @@ To document a second exception, drop the snippet and write one table that holds 
 
 ## Version tags
 
-The SDK reference serves every compatible SDK version, so it tags what an older SDK cannot do. Import both tags from the snippet on each page that uses one, and write each as a block.
+The SDK reference serves every compatible SDK version, so it tags what an older SDK cannot do and what may still change. Import the tags from the snippet on each page that uses one, and write each as a block.
 
 ```mdx
-import { Deprecated, Requires } from '/snippets/version-tags.mdx';
+import { Alpha, Deprecated, Requires } from '/snippets/version-tags.mdx';
+
+<Alpha name="revisions.create">
+</Alpha>
 
 <Deprecated name="test_id" removal="2028-01-17" replacement="dataset_id">
 </Deprecated>
@@ -79,11 +82,12 @@ import { Deprecated, Requires } from '/snippets/version-tags.mdx';
 </Requires>
 ```
 
+- `Alpha`: an object the SDK marks `@alpha`. `name` ends with the client attribute or class and the Python name, for example `revisions.create`. Remove the tag when the SDK promotes it.
 - `Deprecated`: `name` is the deprecated name exactly as the SDK writes it, and `removal` is its SDK removal date (`python3 .github/scripts/release-calendar.py removal-date` on the day it was deprecated). Leave out `replacement` when there is none. Keep the tag until that date.
 - `Requires`: a new SDK item. `sdk` is `>` plus the newest release line when you write the page:
   `{ gh api --paginate repos/Galtea-AI/monorepo/git/matching-refs/heads/releases/ --jq '.[].ref'; gh api --paginate repos/Galtea-AI/monorepo/git/matching-refs/tags/ --jq '.[].ref'; } | python3 .github/scripts/newest-release-line.py`.
   Remove the tag once every compatible major has the item.
-- `python scripts/version_tags.py` (from `docs/`) fails on a tag that is not on its own line, on one line with double-quoted attributes, a missing import, a removal that is not a release window, and a `Deprecated` tag that no SDK deprecation backs with the same name and date. In a pull request it also warns on an added `Requires` value below the newest release line; a backfill for an older item keeps its lower value.
+- `python scripts/version_tags.py` (from `docs/`) fails on a tag that is not on its own line, on one line with double-quoted attributes, a missing import, a removal that is not a release window, a `Deprecated` tag that no SDK deprecation backs with the same name and date, and an `Alpha` tag whose name the SDK does not mark `@alpha`. In a pull request it also warns on an added `Requires` value below the newest release line; a backfill for an older item keeps its lower value.
 
 ## Redirects
 

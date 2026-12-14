@@ -1,0 +1,57 @@
+---
+title: 'Metrics V2 Service'
+sidebarTitle: "Service"
+description: "Read and change a metric apart from its revisions with the Galtea SDK."
+icon: "chart-simple"
+---
+
+import MetricCard from '/snippets/cards/metric-card.mdx';
+import { Alpha } from '/snippets/version-tags.mdx';
+
+<Alpha name="metrics_v2">
+</Alpha>
+
+The Metrics V2 Service reads and changes a [metric](/concepts/metric) as its own object: the name, description and tags that all its revisions share, and the ID of its active revision. This Service is exposed by the `galtea.metrics_v2` object. Read and create the revisions of a metric with [`galtea.revisions`](/sdk/api/revision/service).
+
+`galtea.metrics` keeps working as before. Its `get` returns one revision with the metric's fields mixed in, and its IDs are revision IDs. `galtea.metrics_v2` takes the ID of the metric, and an ID of a revision answers `404`.
+
+<Info>
+  Remember that we will be using the `galtea` object. More information [here](/sdk/api/galtea).
+</Info>
+
+## Quick Example
+
+First, initialize the Galtea SDK:
+```python
+galtea = Galtea(api_key="YOUR_API_KEY")
+```
+
+Create a metric:
+```python
+metric_v2 = galtea.metrics_v2.create(
+    name=metric_v2_name,
+    source="partial_prompt",
+    evaluator_model_name="GPT-4.1",
+    judge_prompt="Evaluate if the actual_output is polite.",
+    evaluation_params=["input", "actual_output"],
+    description="Checks politeness",
+    tags=["docs"],
+)
+```
+
+Get a metric by name:
+```python
+metric_v2 = galtea.metrics_v2.get_by_name(name=metric_v2_name)
+```
+
+## Service Methods
+- [Create Metric](/sdk/api/metric-v2/create)
+- [Listing Metrics](/sdk/api/metric-v2/list)
+- [Retrieving Metric](/sdk/api/metric-v2/get)
+- [Retrieving Metric By Name](/sdk/api/metric-v2/get-by-name)
+- [Updating Metric](/sdk/api/metric-v2/update)
+- [Deleting Metric](/sdk/api/metric-v2/delete)
+
+## Related
+
+<MetricCard />

@@ -4,6 +4,78 @@ description: "The updates for Galtea"
 icon: "newspaper"
 ---
 
+<Update label="5.30.0" description="2026-12-14">
+
+## Latest Sign-in Follows Every Login
+
+The "Latest sign-in" column of the users list now updates each time a member signs in to Galtea IAM with a password or a social login. A new app sign-in that reuses a live Galtea IAM session keeps the earlier time. Before, it stayed at the date of the last sign-in made before the move to Galtea IAM.
+
+## Coding Agents Pass the Product Description Check
+
+When you create a product, the description check now recognizes a coding agent, such as an agent that reads an issue, changes code and opens a pull request, as an AI product. It no longer flags such a description as not describing an AI product. A text that is not about an AI product still shows the warning.
+
+## Claude Sonnet 4.5 Is No Longer Offered as a Judge
+
+Anthropic has retired Claude Sonnet 4.5, so you can no longer pick it as the judge of a new metric. Metrics that already use it keep evaluating for now. To move a metric off it, create a revision of it with another [model](/concepts/model), for example Claude Sonnet 5.5.
+
+## API Messages Say Metric, Not Metric Family
+
+API error messages and the API reference now say metric where they used to say metric family, matching the dashboard. Field names such as `metricGroupIds`, error codes and statuses do not change.
+
+## Monitors Say Metrics, Not Metric Families
+
+A Monitor's details page and its analytics tab list its **Metrics**. The Monitor description and the New revision text say metric too.
+
+## The Versions Table Names What Each Column Counts
+
+In the Analytics **Versions** table, **Score** is now **Average score**, with the same explanation as the version card. **Solved** is now **Passed test cases**. A test case passes when at least one session of the version passes every critical specification. The cost column follows as **Cost per passed test case**. When no critical specification of the product has a metric, a note above the table says why it shows "-" for passed test cases and their cost. If you can update a specification, the note ends with a link to your specifications, where you can mark one as critical and link a metric to it.
+
+## Search Every Dropdown in the Dashboard
+
+Every dropdown that lists options now opens with a search field, whether it picks one option or several. The search ignores case, accents and extra spaces, so `evaluacion` finds "Evaluación". It also matches an option's stored value, such as `es` for "Spanish", and lists options whose name starts with what you typed first. The sidebar product selector and the server-side table filters are the exception: they search on the server and do not ignore accents yet.
+
+## Evaluation results with a null character are now saved
+
+Galtea now saves the result of an evaluation when the judge's reason or an evaluator error message contains a null character (U+0000). A scored evaluation gets its score and credit charge, a failed one gets its failure status, and the text is stored without that character. Before this fix, such an evaluation stayed pending and was marked as failed after 24 hours.
+
+## Specifications follow the active revision
+
+A specification now links a metric, not one of its revisions, and scores with the metric's active revision, as monitors do: activating a revision or applying an optimization moves every linked specification to it, and deleting an older revision keeps the link. Link and unlink still take any revision ID and act on its whole metric, so linking a second revision of a linked metric changes nothing. They are deprecated in favour of `POST` and `DELETE /v2/specifications/{id}/metrics`, which take metric IDs. Also, `metric_ids` on a specification and `GET /specifications/{id}/metrics` list each metric's active revision. Analytics counts every revision of a linked metric for a specification. `specificationIds` on a metric or revision response, and on `GET /metrics/{id}`, now lists the specifications linked to the metric, so every revision of a metric shows the same list, and `PATCH /metrics/{id}` with `specificationIds` sets the links of the whole metric. In the Python SDK, the new alpha methods `specifications.link_metric_groups` and `specifications.unlink_metric_groups` take metric IDs, and `link_metrics` and `unlink_metrics` are deprecated.
+
+## Removed Members and Admins Get an Email
+
+When an admin removes a member from the dashboard, the member now gets a "You have been removed from" email, and every other admin and owner of the organization gets a "Member removed" email. Before, these emails did not arrive for removals from the dashboard.
+
+## Generated Tests No Longer End Empty
+
+A generated test whose language came back as a native name, such as "español" or "català", now gets its test cases. When the cases of a new generated test cannot be imported, the test shows Failed with the reason, not Success with no cases. A failed extension keeps the cases the test already had. Native language names now also work when you create a test case and in the language filter of the test case list and of analytics: a name the API rejected or ignored before is read as that language.
+
+## One Menu for Every Revision
+
+A revision's row in **Revision History** and its **Revision** card now offer the same actions, with the new **Select as active revision** that makes it the active one. **Delete metric** in the metric menu deletes a metric with all its revisions, and **Delete revision** deletes one revision other than the active one. See [Revisions and Analytics](/concepts/metric#revisions-and-analytics).
+
+## Deleted Data Is Now Permanently Removed After the Grace Period
+
+Soft-deleted sessions, test cases, evaluations, turns and spans are now permanently removed once the grace period of your subscription has passed. Before, they stayed stored for good. A removed record cannot be recovered. See [Data Lifecycle](/security/data-lifecycle) for what goes with a record and what stays.
+
+## A Judge Can Read One Key of the Test Case Context
+
+An AI Evaluation metric with an LLM judge can now read one key of the test case context, such as `context.fail_to_pass`, instead of the whole context. Add the key under **Context keys** when you create the metric, or list `context.<key>` in `evaluation_params`. A test case whose context lacks the key is skipped with a clear reason.
+
+## One New Revision Menu to Improve a Judge
+
+The metric page header now has a **New Revision** menu. **Edit manually** opens the revision form. When you save it, a dialog offers to evaluate the new revision on your annotated cases, with the case count and the credits, and starts nothing until you confirm. **Optimize with AI** starts from the revision you pick, legacy ones included, and says how many more evaluations to annotate when there are too few. Each row of the **Revision History** table also offers **New revision from this revision**. Through the API, start a run from a revision with `POST /v2/revisions/{id}/optimize`. It refuses a revision being optimized, a failed attempt, or one with a retired judge model.
+
+## Revisions Wait for Review Before They Become Active
+
+A [revision](/concepts/metric#revisions-waiting-for-review) you create in the dashboard, by hand or with **Optimize**, now waits for review, and the active one keeps scoring. Evaluate it, then **Activate** it, with **Undo**, or **Discard** it. Through the API, pass `pendingReview: true` to `POST /v2/revisions`, and discard with `POST /v2/revisions/{id}/discard`.
+
+## Read and Create Metrics and Revisions Separately in the Python SDK
+
+The Python SDK has two new services. `galtea.metrics_v2` reads, creates, updates and deletes a metric by its metric ID, with the ID of its active revision, and `galtea.revisions` lists, reads and creates the revisions of a metric. Both services are alpha, like the `/v2/metrics` and `/v2/revisions` endpoints they call, so they may still change. The first call to each one warns once with `GalteaAlphaWarning`. `galtea metrics-v2` and `galtea revisions` in the CLI use the same endpoints. `galtea.metrics` keeps working as before.
+
+</Update>
+
 <Update label="5.29.0" description="2026-12-07">
 
 ## Each Browser Tab Keeps Its Own Development or Production Mode
@@ -810,7 +882,7 @@ The dashboard now shows a write action, and opens a create or edit page, only wh
 ## Platform Improvements
 
 - **Invited people get the Galtea invitation email.** Before, Keycloak's own "Update your account" email went out instead of "Welcome to Galtea! You have been invited to join the Galtea platform." The sign-in link does not change.
-- **The monitor form now shows a specification's metric families correctly** even when a specification links a family only through an older metric revision. Before, such a family showed as empty or disabled in the form, though the monitor already [scored it correctly](/concepts/product/monitor#metric-families-follow-revisions-automatically).
+- **The monitor form now shows a specification's metric families correctly** even when a specification links a family only through an older metric revision. Before, such a family showed as empty or disabled in the form, though the monitor already [scored it correctly](/concepts/product/monitor#metrics-follow-revisions-automatically).
 - **A provider's content block now ends an evaluation with a clear reason**, telling you to pick a different evaluator model, instead of a generic failure. In the Val assistant, a block partway through an answer now ends the reply with a clear error instead of cutting it off with no explanation.
 - **Creating or updating a dataset now returns the full dataset**, not just its id, so you do not need a follow-up read. Organization, product, and dataset writes also accept `Prefer: return=minimal` when you only need the id, or no body, back.
 

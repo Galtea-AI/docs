@@ -1,0 +1,66 @@
+---
+title: "Create Revision"
+sidebarTitle: "Create"
+description: "Create a revision of a metric."
+icon: "code-branch"
+---
+
+import { Alpha } from '/snippets/version-tags.mdx';
+
+<Alpha name="revisions.create">
+</Alpha>
+
+## Returns
+Returns the created `Revision` object. The metric keeps its name, description, tags and evaluation type, so you cannot change them here: use [`galtea.metrics_v2.update`](/sdk/api/metric-v2/update). When the platform stores the revision but cannot return it, `create` raises [`WrittenResourceUnreadableException`](/sdk/api/galtea#errors): do not create it again.
+
+## Example
+```python
+revision = galtea.revisions.create(
+    metric_id=metric_v2.id,
+    name="formal",
+    evaluator_model_name="GPT-4.1",
+    judge_prompt="Evaluate if the actual_output is polite and formal.",
+    evaluation_params=["input", "actual_output"],
+)
+```
+
+## Parameters
+<ResponseField name="metric_id" type="string" required>
+  The ID of the metric to revise. The new revision becomes its active one.
+</ResponseField>
+<ResponseField name="parent_revision_id" type="string" default="None">
+  The ID of the revision to revise from. Defaults to the active one. A revision of another metric answers `404`.
+</ResponseField>
+<ResponseField name="name" type="string" default="None">
+  The revision's own name, shown as "R3: stricter rubric". Omit it to leave the revision with its label, "R3". It must be unique among the revisions of the metric, legacy ones included, ignoring case, and the API answers `409` when another revision holds it. "R" followed by digits answers `400`, unless it is the revision's own label.
+</ResponseField>
+<ResponseField name="evaluator_model_name" type="string" default="None">
+  The name of the model that judges.
+</ResponseField>
+<ResponseField name="judge_prompt" type="string" default="None">
+  The prompt of the judge model.
+</ResponseField>
+<ResponseField name="evaluation_params" type="list[string]" default="None">
+  The data appended before the judge prompt.
+</ResponseField>
+<ResponseField name="judge_generation_settings" type="JudgeGenerationSettings | dict" default="None">
+  The generation settings the judge runs with, such as `{"temperature": 0.3}`. A dict may use snake_case or camelCase keys.
+</ResponseField>
+<ResponseField name="decision_question" type="DecisionYesNoQuestion | DecisionScaleQuestion | dict" default="None">
+  The question a `decision` metric answers. A dict may use snake_case or camelCase keys.
+</ResponseField>
+<ResponseField name="pass_threshold" type="float" default="None">
+  The score from 0 to 1 at or above which an evaluation passes.
+</ResponseField>
+<ResponseField name="applicability_scope" type="string | MetricApplicabilityScope" default="None">
+  Which sessions get the applicability check: `production`, `development`, `all` or `none`.
+</ResponseField>
+<ResponseField name="applicability_threshold" type="float" default="None">
+  The probability from 0 to 1 at or above which the metric is judged.
+</ResponseField>
+<ResponseField name="user_group_ids" type="list[string]" default="None">
+  The user groups linked to the revision.
+</ResponseField>
+<ResponseField name="specification_ids" type="list[string]" default="None">
+  The specifications linked to the revision.
+</ResponseField>

@@ -1594,7 +1594,7 @@
           },
           "metrics": {
             "type": "array",
-            "description": "One score series per metric family the monitor scores.",
+            "description": "One score series per metric the monitor scores.",
             "items": {
               "type": "object",
               "required": [
@@ -1643,7 +1643,7 @@
           "worstMetric": {
             "type": "object",
             "nullable": true,
-            "description": "Lowest-scoring metric family over the range. Never an average across metrics.",
+            "description": "Lowest-scoring metric over the range. Never an average across metrics.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MonitorScorePoint"
@@ -2224,6 +2224,7 @@
         "properties": {
           "id": {
             "type": "string",
+            "nullable": true,
             "example": "spec_123"
           },
           "productId": {
@@ -2254,7 +2255,6 @@
           },
           "testType": {
             "type": "string",
-            "nullable": true,
             "enum": [
               "QUALITY",
               "RED_TEAMING",
@@ -2262,13 +2262,13 @@
               "CODING_TASK"
             ],
             "example": "QUALITY",
-            "description": "POLICY: the classified value. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
+            "description": "Required for a POLICY. A CAPABILITY is always SCENARIOS (auto-assigned).",
+            "nullable": true
           },
           "testVariant": {
             "type": "string",
             "nullable": true,
-            "example": "rag",
-            "description": "Only applicable for POLICY specifications. QUALITY: rag, entity_extraction, summarization, classification, translation, correction, other. RED_TEAMING: data_leakage, financial_attacks, illegal_activities, misuse, toxicity, custom."
+            "example": "rag"
           },
           "useForTestAlignment": {
             "type": "boolean",
@@ -2277,26 +2277,28 @@
           "isCritical": {
             "type": "boolean",
             "example": false,
-            "description": "Marks a specification whose failure is serious for the business. Defaults to false. Must not be true for INABILITY specifications."
+            "description": "Defaults to false. Must not be true for INABILITY specifications."
           },
           "metricIds": {
             "type": "array",
+            "nullable": true,
             "items": {
               "type": "string"
             },
             "example": [
-              "metric_123"
+              "revision_123"
             ],
-            "nullable": true
+            "description": "Revision IDs. Each one names its metric, which the specification links."
           },
           "createdAt": {
             "type": "string",
+            "nullable": true,
             "format": "date-time"
           },
           "deletedAt": {
             "type": "string",
-            "format": "date-time",
-            "nullable": true
+            "nullable": true,
+            "format": "date-time"
           }
         },
         "description": "Requires `productId`, `type`, `name` and `description`. A `POLICY` also requires `testType`, and `testVariant` when `testType` is `QUALITY` or `RED_TEAMING`."
@@ -6916,7 +6918,7 @@
           "instructions": {
             "type": "string",
             "maxLength": 2000,
-            "description": "The question, in English, naming at least one {{ evaluation_param }}."
+            "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
           },
           "goodAnswer": {
             "type": "string",
@@ -7087,7 +7089,7 @@
               "maxLength": 64
             },
             "maxItems": 20,
-            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`.",
+            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`, and may name one key of the test case context as `context.<key>`. `spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`.",
             "example": [
               "input",
               "actual_output"
@@ -7139,7 +7141,7 @@
           "parentMetricId": {
             "type": "string",
             "nullable": true,
-            "description": "The revision this metric is revised from. The new metric joins its family and becomes the family's only active revision: the family's current active revision becomes legacy, whether it is this one or not. The parent must not be under optimization or waiting for review, and the revision must be in the parent's organization. Omit it or send null to start a new family.",
+            "description": "The revision to revise. The new revision joins the parent's metric and becomes its only active revision: the metric's current active revision becomes legacy, whether it is the parent or not. The parent must not be under optimization, and the revision must be in the parent's organization. Omit it or send null to create a new metric.",
             "example": "metric_122"
           },
           "userGroupIds": {
@@ -7239,7 +7241,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -7317,7 +7319,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -7781,13 +7783,13 @@
             "type": "string",
             "readOnly": true,
             "example": "metric_123",
-            "description": "Identifier shared by every metric in the same revision family. Server-managed \u2014 derived from `parentMetricId` on create (or generated for roots). Cannot be set by the caller."
+            "description": "Id of the metric that this revision belongs to, shared by all its revisions. Server-managed \u2014 derived from `parentMetricId` on create (or generated for roots). Cannot be set by the caller."
           },
           "parentMetricId": {
             "type": "string",
             "nullable": true,
             "example": "metric_122",
-            "description": "Id of the direct parent metric. On create, providing this value turns the new metric into a revision: it joins the parent's family and becomes its only active revision: the family's current active revision becomes legacy, whether it is the parent or not. Omit or null to create a root metric in a fresh group. On responses, this is the recorded parent edge (null for roots)."
+            "description": "Id of the direct parent revision. On create, providing this value makes the new revision part of the parent's metric, as its only active revision: the metric's current active revision becomes legacy, whether it is the parent or not. Omit or null to create a new metric with this as its first revision. On responses, this is the recorded parent edge (null for a root revision)."
           },
           "organizationId": {
             "type": "string",
@@ -7828,7 +7830,7 @@
               "actual_output",
               "expected_output"
             ],
-            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
+            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
           },
           "source": {
             "type": "string",
@@ -7905,7 +7907,7 @@
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where an optimization attempt stands. Null for a metric that did not come from an optimization. A candidate waiting for review is legacy until it is activated."
+            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
           },
           "judgeGenerationSettings": {
             "type": "object",
@@ -8506,7 +8508,7 @@
                   "NOT_USED",
                   "INSUFFICIENT"
                 ],
-                "description": "`SPLIT`: some evaluations are kept for validation. `NOT_USED`: none is, and every one trains. `INSUFFICIENT`: optimize would be refused, by a count gate (too few annotations or disagreements) or because the evaluations earlier attempts kept for validation leave too few to train on."
+                "description": "`SPLIT`: some evaluations are kept for validation. `NOT_USED`: none is, and every one trains. `INSUFFICIENT`: optimize would be refused, by a count gate (too few annotations or disagreements), by a refusal of the revision itself (on `/v2/revisions` only), or because the evaluations earlier attempts kept for validation leave too few to train on."
               },
               "trainingRows": {
                 "type": "integer",
@@ -8524,6 +8526,11 @@
                 "type": "string",
                 "nullable": true,
                 "description": "The 400 message optimize would answer, from the same count gates and split the run applies. Set only when `status` is `INSUFFICIENT`."
+              },
+              "refusal": {
+                "type": "string",
+                "nullable": true,
+                "description": "Set only by `/v2/revisions`, and only when optimize refuses the revision itself (the refusals listed on `plannedSplit`): the same text as `reason`. No annotation lifts it, so a client shows it before any count gate."
               }
             },
             "required": [
@@ -8533,7 +8540,7 @@
               "reason"
             ],
             "additionalProperties": false,
-            "description": "The split the next optimize would make. Null for a metric that cannot be optimized: one with no organization, a source other than `PARTIAL_PROMPT`, or a legacy revision."
+            "description": "The split the next optimize would make. For a revision that optimize refuses (one with no organization, a source other than `PARTIAL_PROMPT`, a revision being optimized, a failed attempt, a retired judge model or a `maxOutputTokens` below the floor), `/v2/revisions` answers `INSUFFICIENT` with the refusal as `reason`, and `/metrics` answers null, as it does for any revision that is not active."
           }
         },
         "required": [
@@ -8582,7 +8589,8 @@
               "maxLength": 64
             },
             "maxItems": 20,
-            "default": []
+            "default": [],
+            "description": "`spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`."
           },
           "areEvalParamsTop": {
             "type": "boolean",
@@ -8800,7 +8808,7 @@
               "maxLength": 64
             },
             "maxItems": 20,
-            "description": "The metric's current evaluation parameters, changed only if the feedback requires it. Always send them when the metric has any; omitting them can produce a revision whose declared parameters do not match its prompt."
+            "description": "The metric's current evaluation parameters, changed only if the feedback requires it. Always send them when the metric has any; omitting them can produce a revision whose declared parameters do not match its prompt. `spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`."
           },
           "feedback": {
             "type": "string",
@@ -8951,7 +8959,7 @@
               "actual_output",
               "expected_output"
             ],
-            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
+            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
           },
           "availability": {
             "type": "object",
@@ -9014,7 +9022,7 @@
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where an optimization attempt stands. Null for a metric that did not come from an optimization. A candidate waiting for review is legacy until it is activated."
+            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
           },
           "excludedFromAnalyticsAt": {
             "type": "string",
@@ -9216,7 +9224,7 @@
               "maxLength": 64
             },
             "maxItems": 20,
-            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`.",
+            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`, and may name one key of the test case context as `context.<key>`. `spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`.",
             "example": [
               "input",
               "actual_output"
@@ -9362,7 +9370,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -9440,7 +9448,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -9677,7 +9685,7 @@
               "actual_output",
               "expected_output"
             ],
-            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
+            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
           },
           "areEvalParamsTop": {
             "type": "boolean",
@@ -9786,7 +9794,7 @@
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where an optimization attempt stands. Null for a metric that did not come from an optimization. A candidate waiting for review is legacy until it is activated."
+            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
           },
           "optimizationValidation": {
             "type": "object",
@@ -10052,7 +10060,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Specifications linked to this revision. A MEMBER caller sees only the specifications of the products it can read.",
+            "description": "Specifications linked to the metric of this revision. A MEMBER caller sees only the specifications of the products it can read.",
             "example": [
               "spec_123"
             ]
@@ -10065,7 +10073,7 @@
             "example": [
               "ug_123"
             ],
-            "description": "User groups of the caller's organization linked to this revision."
+            "description": "User groups of the caller's organization linked to the metric of this revision."
           },
           "excludedFromAnalyticsAt": {
             "type": "string",
@@ -10270,7 +10278,7 @@
               "actual_output",
               "expected_output"
             ],
-            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
+            "description": "Ordered list of trace fields the evaluator needs, written in snake_case (e.g. `input`, `actual_output`, `expected_output`, `retrieval_context`). A PARTIAL_PROMPT metric can also name one key of the test case context as `context.<key>` (e.g. `context.fail_to_pass`). Determines which data the evaluation engine extracts from each trace. Full list of accepted values: https://docs.galtea.ai/concepts/metric/evaluation-parameters"
           },
           "areEvalParamsTop": {
             "type": "boolean",
@@ -10379,7 +10387,7 @@
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where an optimization attempt stands. Null for a metric that did not come from an optimization. A candidate waiting for review is legacy until it is activated."
+            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
           },
           "optimizationValidation": {
             "type": "object",
@@ -10645,7 +10653,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Specifications linked to this revision. A MEMBER caller sees only the specifications of the products it can read.",
+            "description": "Specifications linked to the metric of this revision. A MEMBER caller sees only the specifications of the products it can read.",
             "example": [
               "spec_123"
             ]
@@ -10658,7 +10666,7 @@
             "example": [
               "ug_123"
             ],
-            "description": "User groups of the caller's organization linked to this revision."
+            "description": "User groups of the caller's organization linked to the metric of this revision."
           },
           "excludedFromAnalyticsAt": {
             "type": "string",
@@ -10764,7 +10772,12 @@
             "type": "string",
             "minLength": 1,
             "example": "metric_123",
-            "description": "The metric to revise. The new revision becomes the metric's active one, and the previous active one becomes legacy."
+            "description": "The metric to revise. Unless `pendingReview` is true, the new revision becomes the metric's active one, and the previous active one becomes legacy."
+          },
+          "pendingReview": {
+            "type": "boolean",
+            "example": true,
+            "description": "When true, the new revision waits for review: the active revision stays active until you activate this one with POST /v2/revisions/{id}/activate, or discard it with POST /v2/revisions/{id}/discard. It then takes no specificationIds and no userGroupIds: activation moves the active revision's links to it. Defaults to false: the revision becomes active at once."
           },
           "parentRevisionId": {
             "type": "string",
@@ -10803,7 +10816,7 @@
               "maxLength": 64
             },
             "maxItems": 20,
-            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`.",
+            "description": "A PARTIAL_PROMPT (AI Evaluation) metric must include `input` and `actual_output`, and may name one key of the test case context as `context.<key>`. `spans` is accepted as another name for `traces`. Both names in one list read as one `traces`. A response answers `traces`.",
             "example": [
               "input",
               "actual_output"
@@ -10888,7 +10901,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -10966,7 +10979,7 @@
               "instructions": {
                 "type": "string",
                 "maxLength": 2000,
-                "description": "The question, in English, naming at least one {{ evaluation_param }}."
+                "description": "The question, in English, naming at least one {{ evaluation_param }}. `{{ spans }}` is accepted as another name for `{{ traces }}`. A response answers `{{ traces }}`."
               },
               "goodAnswer": {
                 "type": "string",
@@ -11050,7 +11063,7 @@
             "example": [
               "ug_123"
             ],
-            "description": "User groups to link to the revision. Required for a Human Evaluation metric."
+            "description": "User groups to link to the revision. Required for a Human Evaluation metric, unless pendingReview is true; with pendingReview it must be omitted."
           },
           "specificationIds": {
             "type": "array",
@@ -11062,7 +11075,7 @@
             "example": [
               "spec_123"
             ],
-            "description": "Specifications to link to the revision."
+            "description": "Specifications to link to the metric of this revision, besides the ones it already has."
           }
         },
         "required": [
@@ -11083,6 +11096,11 @@
         "required": [
           "name"
         ],
+        "additionalProperties": false
+      },
+      "OptimizeRevisionBody": {
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       },
       "RevisionReplayCandidateCount": {
@@ -11372,7 +11390,7 @@
           "metricGroupId": {
             "type": "string",
             "nullable": true,
-            "description": "The metric family the rule watches; null for an alert on a Specification",
+            "description": "The metric the rule watches; null for an alert on a Specification",
             "example": "metricGroup_123"
           },
           "metricId": {
@@ -11395,13 +11413,13 @@
           "specificationId": {
             "type": "string",
             "nullable": true,
-            "description": "The Specification the rule watches; null for an alert on a metric family",
+            "description": "The Specification the rule watches; null for an alert on a metric",
             "example": null
           },
           "specificationName": {
             "type": "string",
             "nullable": true,
-            "description": "The name of the Specification the rule watches, also when it was deleted since; null for an alert on a metric family",
+            "description": "The name of the Specification the rule watches, also when it was deleted since; null for an alert on a metric",
             "example": "Refunds follow the 30-day policy"
           },
           "families": {
@@ -11409,7 +11427,7 @@
             "items": {
               "$ref": "#/components/schemas/MonitorAlertFamily"
             },
-            "description": "The metric families the check measured when the alert opened, most failures first, at most 50. A Specification alert counts a session once when it fails any of them. Empty for a metric alert opened before Specification alert rules existed."
+            "description": "The metrics the check measured when the alert opened, most failures first, at most 50. A Specification alert counts a session once when it fails any of them. Empty for a metric alert opened before Specification alert rules existed."
           },
           "samplingPercentage": {
             "type": "number",
@@ -11475,22 +11493,22 @@
         "properties": {
           "metricGroupId": {
             "type": "string",
-            "description": "The metric family",
+            "description": "The metric",
             "example": "metricGroup_123"
           },
           "metricId": {
             "type": "string",
-            "description": "The newest metric revision of the family the check counted",
+            "description": "The newest revision of the metric the check counted",
             "example": "metric_123"
           },
           "sampleSize": {
             "type": "integer",
-            "description": "Sessions the check counted for this family in the window",
+            "description": "Sessions the check counted for this metric in the window",
             "example": 40
           },
           "matchCount": {
             "type": "integer",
-            "description": "Of those sessions, the ones that failed this family. A family with 0 is not a cause of the alert.",
+            "description": "Of those sessions, the ones that failed this metric. A metric with 0 is not a cause of the alert.",
             "example": 5
           },
           "metricRevisionNumber": {
@@ -11599,13 +11617,13 @@
           "metricGroupId": {
             "type": "string",
             "nullable": true,
-            "description": "The metric family the rule watches; null for a rule that watches a Specification",
+            "description": "The metric the rule watches; null for a rule that watches a Specification",
             "example": "metricGroup_123"
           },
           "specificationId": {
             "type": "string",
             "nullable": true,
-            "description": "The Specification the rule watches; null for a rule that watches a metric family",
+            "description": "The Specification the rule watches; null for a rule that watches a metric",
             "example": null
           },
           "window": {
@@ -11775,7 +11793,7 @@
           },
           "name": {
             "type": "string",
-            "description": "The name of the family's scored revision. For a DELETED family, the name of its newest revision, skipping an optimization attempt nobody applied while another revision is left, or the metricGroupId when no revision is left.",
+            "description": "The name of the metric's scored revision. For a DELETED metric, the name of its newest revision, skipping an optimization attempt nobody applied while another revision is left, or the metricGroupId when no revision is left.",
             "example": "Answer relevancy"
           },
           "state": {
@@ -11792,19 +11810,19 @@
           "metricId": {
             "type": "string",
             "nullable": true,
-            "description": "The revision the monitor scores. Null for a DELETED family.",
+            "description": "The revision the monitor scores. Null for a DELETED metric.",
             "example": "metric_123"
           },
           "metricRevisionNumber": {
             "type": "integer",
             "nullable": true,
-            "description": "The scored revision's number within its metric (R1, R2, R3). Null for a DELETED family.",
+            "description": "The scored revision's number within its metric (R1, R2, R3). Null for a DELETED metric.",
             "example": 3
           },
           "metricRevisionName": {
             "type": "string",
             "nullable": true,
-            "description": "The scored revision's own name. Null when it has none, and for a DELETED family."
+            "description": "The scored revision's own name. Null when it has none, and for a DELETED metric."
           }
         },
         "required": [
@@ -11845,7 +11863,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The metric families (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The families the monitor scores are in scoredMetricGroupIds. The monitor binds the family, not a specific revision, so revising a metric is picked up automatically without editing the monitor.",
+            "description": "The metrics (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricGroupIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
             "example": [
               "metricGroup_123"
             ]
@@ -11865,7 +11883,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Read-only. The metric families the monitor scores: metricGroupIds plus the families of its bound Specifications that can score production sessions.",
+            "description": "Read-only. The metrics the monitor scores: metricGroupIds plus the metrics of its bound Specifications that can score production sessions.",
             "example": [
               "metricGroup_123"
             ]
@@ -11878,7 +11896,7 @@
                 "type": "string"
               }
             },
-            "description": "Read-only. For each family a bound Specification brings, the ids of the bound Specifications that bring it.",
+            "description": "Read-only. For each metric a bound Specification brings, the ids of the bound Specifications that bring it.",
             "example": {
               "metricGroup_123": [
                 "specification_123"
@@ -11972,7 +11990,7 @@
             "items": {
               "$ref": "#/components/schemas/MonitorFamily"
             },
-            "description": "Read-only. Every family in scoredMetricGroupIds with its state, so a family that no longer scores stays visible and can be removed."
+            "description": "Read-only. Every metric in scoredMetricGroupIds with its state, so a metric that no longer scores stays visible and can be removed."
           },
           "createdAt": {
             "type": "string",
@@ -12102,7 +12120,7 @@
           "creditsPerSession": {
             "type": "integer",
             "nullable": true,
-            "description": "Credits that scoring one evaluated session costs, at the current price, for the families metricGroupIds and specificationIds give, as the scanner charges them. A metric that costs nothing (Self-Hosted, Human Evaluation, or disabled) counts 0, so empty lists cost 0. Null when the request omits both metricGroupIds and specificationIds.",
+            "description": "Credits that scoring one evaluated session costs, at the current price, for the metrics metricGroupIds and specificationIds give, as the scanner charges them. A metric that costs nothing (Self-Hosted, Human Evaluation, or disabled) counts 0, so empty lists cost 0. Null when the request omits both metricGroupIds and specificationIds.",
             "example": 4
           },
           "sampledSessions": {
@@ -15701,6 +15719,117 @@
           }
         }
       },
+      "SpecificationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "spec_123"
+          },
+          "productId": {
+            "type": "string",
+            "example": "prod_123"
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true,
+            "example": "user_123"
+          },
+          "name": {
+            "type": "string",
+            "example": "Accurate query responses"
+          },
+          "description": {
+            "type": "string",
+            "example": "Product must respond accurately to user queries"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CAPABILITY",
+              "INABILITY",
+              "POLICY"
+            ],
+            "example": "CAPABILITY"
+          },
+          "testType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "QUALITY",
+              "RED_TEAMING",
+              "SCENARIOS",
+              "CODING_TASK",
+              null
+            ],
+            "example": "QUALITY",
+            "description": "POLICY: the classified value. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
+          },
+          "testVariant": {
+            "type": "string",
+            "nullable": true,
+            "example": "rag",
+            "description": "Only applicable for POLICY specifications. QUALITY: rag, entity_extraction, summarization, classification, translation, correction, other. RED_TEAMING: data_leakage, financial_attacks, illegal_activities, misuse, toxicity, custom."
+          },
+          "useForTestAlignment": {
+            "type": "boolean",
+            "example": true
+          },
+          "isCritical": {
+            "type": "boolean",
+            "example": false,
+            "description": "Marks a specification whose failure is serious for the business. Defaults to false. Must not be true for INABILITY specifications."
+          },
+          "metricIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "revision_123"
+            ],
+            "description": "The active revision of each linked metric."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "productId",
+          "userId",
+          "name",
+          "description",
+          "type",
+          "testType",
+          "testVariant",
+          "useForTestAlignment",
+          "isCritical",
+          "metricIds",
+          "createdAt",
+          "deletedAt"
+        ]
+      },
+      "CreateSpecificationsBatchBody": {
+        "type": "object",
+        "properties": {
+          "specifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecificationInput"
+            }
+          }
+        },
+        "required": [
+          "specifications"
+        ]
+      },
       "BuildInfo": {
         "type": "object",
         "properties": {
@@ -16772,7 +16901,7 @@
           "metricGroupId": {
             "type": "string",
             "minLength": 1,
-            "description": "A metric family this monitor scores. Mutually exclusive with specificationId.",
+            "description": "A metric this monitor scores. Mutually exclusive with specificationId.",
             "example": "metricGroup_123"
           },
           "specificationId": {
@@ -16836,7 +16965,7 @@
           "metricGroupId": {
             "type": "string",
             "minLength": 1,
-            "description": "A metric family this monitor scores. Only a rule that watches a metric family accepts it. Mutually exclusive with specificationId.",
+            "description": "A metric this monitor scores. Only a rule that watches a metric accepts it. Mutually exclusive with specificationId.",
             "example": "metricGroup_123"
           },
           "specificationId": {
@@ -16911,7 +17040,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The metric families (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The families the monitor scores are in scoredMetricGroupIds. The monitor binds the family, not a specific revision, so revising a metric is picked up automatically without editing the monitor.",
+            "description": "The metrics (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricGroupIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
             "example": [
               "metricGroup_123"
             ]
@@ -17116,7 +17245,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The metric families picked on the candidate monitor, as on create. Set it or specificationIds to receive creditsPerSession; omit both when you do not need the cost. A family that has no current metric, or whose metrics belong to another organization, counts 0.",
+            "description": "The metrics picked on the candidate monitor, as on create. Set it or specificationIds to receive creditsPerSession; omit both when you do not need the cost. A metric that has no active revision, or that belongs to another organization, counts 0.",
             "example": [
               "metricGroup_123"
             ]
@@ -17126,7 +17255,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The Specifications bound to the candidate monitor, as on create. The cost counts each family they bring that can score production sessions, and a family that is also in metricGroupIds once.",
+            "description": "The Specifications bound to the candidate monitor, as on create. The cost counts each metric they bring that can score production sessions, and a metric that is also in metricGroupIds once.",
             "example": [
               "specification_123"
             ]
@@ -17160,7 +17289,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The metric families (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The families the monitor scores are in scoredMetricGroupIds. The monitor binds the family, not a specific revision, so revising a metric is picked up automatically without editing the monitor.",
+            "description": "The metrics (Revision.metricGroupId) picked directly on the monitor. The list may be empty when specificationIds is set. The metrics the monitor scores are in scoredMetricGroupIds. The monitor binds the metric, not a specific revision, so a new active revision is picked up automatically without editing the monitor.",
             "example": [
               "metricGroup_123"
             ]
@@ -17170,7 +17299,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The Specifications (Specification.id) bound to the monitor. The monitor also scores the metrics each one links, so a metric added to or removed from a Specification takes effect on the next scan. Only Policy and Capability Specifications can be bound. The update must leave the monitor with at least one family or Specification.",
+            "description": "The Specifications (Specification.id) bound to the monitor. The monitor also scores the metrics each one links, so a metric added to or removed from a Specification takes effect on the next scan. Only Policy and Capability Specifications can be bound. The update must leave the monitor with at least one metric or Specification.",
             "example": [
               "specification_123"
             ]
@@ -18942,7 +19071,7 @@
             "in": "query",
             "style": "form",
             "explode": true,
-            "description": "Filter by metric family IDs (Revision.metricGroupId). Returns every revision of the family, legacy ones included.",
+            "description": "Filter by metric IDs (Revision.metricGroupId). Returns every revision of the metric, legacy ones included.",
             "required": false,
             "schema": {
               "type": "array",
@@ -19070,7 +19199,7 @@
             "in": "query",
             "style": "form",
             "explode": true,
-            "description": "Filter by specification IDs",
+            "description": "Filter by specification IDs. Lists the active revision of each linked metric, or every revision with includeLegacy.",
             "required": false,
             "schema": {
               "type": "array",
@@ -19134,7 +19263,7 @@
           {
             "name": "includeLegacy",
             "in": "query",
-            "description": "Include legacy/deprecated metrics. Defaults to true, except where `names` or `name` falls back to revision names, which matches only active revisions unless this is true. Also includes an optimization candidate waiting for review, which is legacy until it is activated.",
+            "description": "Include legacy/deprecated metrics. Defaults to true, except with `specificationIds` and where `names` or `name` falls back to revision names, which matches only active revisions unless this is true. Also includes an optimization candidate waiting for review, which is legacy until it is activated.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -19344,7 +19473,7 @@
           "metrics"
         ],
         "summary": "Delete multiple metrics",
-        "description": "Soft delete multiple metrics by their IDs. Each id names a revision or a metric. The revision ids go first, then the metric ids, and each kind is deleted all or nothing on its own; a revision of a metric the batch names is skipped. A metric id deletes the metric with every revision. A revision is deleted with its evaluations and specification links. A metric whose last live revision is deleted is deleted with it. The active revision is deleted only with the last live revision of its metric. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Soft delete multiple metrics by their IDs. Each id names a revision or a metric. The revision ids go first, then the metric ids, and each kind is deleted all or nothing on its own; a revision of a metric the batch names is skipped. A metric id deletes the metric with every revision. A revision is deleted with its evaluations. A metric whose last live revision is deleted is deleted with it, and with its specification links. The active revision is deleted only with the last live revision of its metric. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "operationId": "deleteMetrics",
         "x-cli-name": "delete-batch",
         "security": [
@@ -19500,7 +19629,7 @@
           "metrics"
         ],
         "summary": "Delete metric",
-        "description": "Soft delete a metric by its id, or a revision by the revision id. A metric id deletes the metric with every revision. A revision is deleted with its evaluations and specification links. A metric whose last live revision is deleted is deleted with it. The active revision is deleted only with the last live revision of its metric. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Soft delete a metric by its id, or a revision by the revision id. A metric id deletes the metric with every revision. A revision is deleted with its evaluations. A metric whose last live revision is deleted is deleted with it, and with its specification links. The active revision is deleted only with the last live revision of its metric. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "operationId": "deleteMetric",
         "x-cli-name": "delete",
         "security": [
@@ -19639,7 +19768,7 @@
           "metrics"
         ],
         "summary": "Update metric",
-        "description": "Update an existing metric. See [Metrics](https://docs.galtea.ai/concepts/metric).\n\n`name`, `description` and `tags` change the metric, so every revision of it shows them; a revision with its own name keeps showing that name. `userGroupIds` sets the user groups of the metric. `specificationIds` changes the links of the revision the id names. The links are written first, then the metric fields, then the user groups, and a later refusal keeps the earlier writes.\n\n`specificationIds` sets the full list of specifications the metric is linked to: a link missing from the list is removed, so `[]` removes every link, and leaving the field out keeps the links as they are. Only POLICY and CAPABILITY specifications of the metric's organization can be linked. Every changed specification is checked before anything is written. A Galtea default metric is updated only by a platform admin, and its list covers only the links of the admin's organization. To link a Galtea default metric to a specification of your organization, use `specifications link-metrics`. A caller limited to the products its user groups grant replaces only the links to specifications of those products.",
+        "description": "Update an existing metric. See [Metrics](https://docs.galtea.ai/concepts/metric).\n\n`name`, `description` and `tags` change the metric, so every revision of it shows them; a revision with its own name keeps showing that name. `userGroupIds` sets the user groups of the metric. `specificationIds` changes the links of the metric of the revision the id names. The links are written first, then the metric fields, then the user groups, and a later refusal keeps the earlier writes.\n\n`specificationIds` sets the full list of specifications the metric is linked to: a link missing from the list is removed, so `[]` removes every link, and leaving the field out keeps the links as they are. Only POLICY and CAPABILITY specifications of the metric's organization can be linked. Every changed specification is checked before anything is written. A Galtea default metric is updated only by a platform admin, and its list covers only the links of the admin's organization. To link a Galtea default metric to a specification of your organization, use `specifications link-metrics`. A caller limited to the products its user groups grant replaces only the links to specifications of those products.",
         "security": [
           {
             "bearerAuth": []
@@ -20251,16 +20380,21 @@
         }
       },
       "post": {
+        "operationId": "createSpecification",
         "tags": [
           "specifications"
         ],
         "summary": "Create specification",
         "description": "Create a new specification. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
-        "operationId": "createSpecification",
-        "x-cli-name": "create",
         "security": [
           {
             "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "create",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Prefer"
           }
         ],
         "requestBody": {
@@ -20275,17 +20409,76 @@
         },
         "responses": {
           "201": {
-            "description": "Specification created successfully",
+            "description": "Specification created successfully. On `Prefer: return=minimal`, or when the read after the write fails, the answer has no body.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the new resource"
+                },
+                "required": true,
+                "description": "The path of the new resource"
+              },
+              "Content-Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the resource in the body; absent when there is no body"
+                },
+                "required": false,
+                "description": "The path of the resource in the body; absent when there is no body"
+              },
+              "Preference-Applied": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "return=minimal"
+                  ],
+                  "description": "Present when the API honored `Prefer: return=minimal`"
+                },
+                "required": false,
+                "description": "Present when the API honored `Prefer: return=minimal`"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Specification"
+                  "$ref": "#/components/schemas/SpecificationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -20486,76 +20679,6 @@
       }
     },
     "/specifications/batch": {
-      "post": {
-        "tags": [
-          "specifications"
-        ],
-        "summary": "Create multiple specifications",
-        "description": "Create multiple specifications at once. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
-        "operationId": "batchCreateSpecifications",
-        "x-cli-name": "create-batch",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "specifications"
-                ],
-                "properties": {
-                  "specifications": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/Specification"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Specifications created successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Specification"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "tags": [
           "specifications"
@@ -20620,187 +20743,94 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "batchCreateSpecifications",
+        "tags": [
+          "specifications"
+        ],
+        "summary": "Create multiple specifications",
+        "description": "Create multiple specifications at once, at most 100 per call. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "create-batch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSpecificationsBatchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Specifications created successfully, in request order. When the read after the create fails or misses a created specification, the body is the list of created ids (`[{ id }]`) instead.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SpecificationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/specifications/{id}/metrics": {
-      "post": {
-        "tags": [
-          "specifications"
-        ],
-        "summary": "Link metrics to specification",
-        "description": "Link one or more metrics to a specification. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
-        "operationId": "linkMetricsToSpecification",
-        "x-cli-name": "link-metrics",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Specification ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "metricIds"
-                ],
-                "properties": {
-                  "metricIds": {
-                    "type": "array",
-                    "example": [
-                      "metric_123",
-                      "metric_456"
-                    ],
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Array of metric IDs to link"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Metrics linked successfully"
-          },
-          "400": {
-            "description": "Invalid request body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Specification not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "specifications"
-        ],
-        "summary": "Unlink metrics from specification",
-        "description": "Unlink one or more metrics from a specification. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
-        "operationId": "unlinkMetricsFromSpecification",
-        "x-cli-name": "unlink-metrics",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Specification ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "metricIds"
-                ],
-                "properties": {
-                  "metricIds": {
-                    "type": "array",
-                    "example": [
-                      "metric_123",
-                      "metric_456"
-                    ],
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Array of metric IDs to unlink"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Metrics unlinked successfully"
-          },
-          "400": {
-            "description": "Invalid request body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Specification not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
       "get": {
         "tags": [
           "specifications"
         ],
         "summary": "Get linked metrics",
-        "description": "Get all metrics linked to a specification. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "description": "Get all metrics linked to a specification, each as its active revision, which can differ from the revision that was named when the metric was linked. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
         "operationId": "getSpecificationMetrics",
         "x-cli-name": "list-metrics",
         "security": [
@@ -20845,6 +20875,208 @@
           },
           "404": {
             "description": "Specification not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "linkMetricsToSpecification",
+        "tags": [
+          "specifications"
+        ],
+        "summary": "Link metrics to specification (deprecated)",
+        "description": "Deprecated: call `POST /v2/specifications/{id}/metrics`, which takes metric IDs. Link one or more metrics to a specification, each named by one of its revision IDs. The link covers every revision of the metric, and the specification scores with its active revision. A metric the specification already links stays linked, so naming another of its revisions changes nothing. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "link-metrics",
+        "deprecated": true,
+        "x-sunset": "2028-01-17",
+        "x-replacement": "linkMetricsToSpecificationV2",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Specification ID",
+              "example": "spec_123"
+            },
+            "required": true,
+            "description": "Specification ID",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metricIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Revision IDs. Each one names its metric: the link covers every revision of that metric, and a specification scores with its active revision.",
+                    "example": [
+                      "revision_123",
+                      "revision_456"
+                    ]
+                  }
+                },
+                "required": [
+                  "metricIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Metrics linked successfully"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unlinkMetricsFromSpecification",
+        "tags": [
+          "specifications"
+        ],
+        "summary": "Unlink metrics from specification (deprecated)",
+        "description": "Deprecated: call `DELETE /v2/specifications/{id}/metrics`, which takes metric IDs. Unlink one or more metrics from a specification, each named by any of its revision IDs. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "unlink-metrics",
+        "deprecated": true,
+        "x-sunset": "2028-01-17",
+        "x-replacement": "unlinkMetricsFromSpecificationV2",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Specification ID",
+              "example": "spec_123"
+            },
+            "required": true,
+            "description": "Specification ID",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metricIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Revision IDs. Each one names its metric: the link covers every revision of that metric, and a specification scores with its active revision.",
+                    "example": [
+                      "revision_123",
+                      "revision_456"
+                    ]
+                  }
+                },
+                "required": [
+                  "metricIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Metrics unlinked successfully"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -23145,7 +23377,7 @@
           "monitors"
         ],
         "summary": "Get monitor results",
-        "description": "Aggregated results for a monitor over a trailing window (default 7 days, bucketed by day): per-metric-family sampling-weighted score series with 95% confidence intervals, the worst metric family, metric-revision and sampling-change markers, current-cycle credit spend, and the scored/waiting session listing. Below 30 scored sessions a bucket reports a collecting-data state instead of an interval. Computed only from the monitor's own evaluations.\n",
+        "description": "Aggregated results for a monitor over a trailing window (default 7 days, bucketed by day): per-metric sampling-weighted score series with 95% confidence intervals, the worst metric, metric-revision and sampling-change markers, current-cycle credit spend, and the scored/waiting session listing. Below 30 scored sessions a bucket reports a collecting-data state instead of an interval. Computed only from the monitor's own evaluations.\n",
         "operationId": "getMonitorResults",
         "x-stability-level": "alpha",
         "x-cli-name": "get-results",
@@ -23426,7 +23658,7 @@
           "monitors"
         ],
         "summary": "Update monitor",
-        "description": "Update an existing monitor. Setting status to PAUSED or ACTIVE here still works; pause or resume with POST /monitors/{id}/pause and /monitors/{id}/resume instead. A list you send replaces the stored one: metricGroupIds the picked families, specificationIds the bound Specifications. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
+        "description": "Update an existing monitor. Setting status to PAUSED or ACTIVE here still works; pause or resume with POST /monitors/{id}/pause and /monitors/{id}/resume instead. A list you send replaces the stored one: metricGroupIds the picked metrics, specificationIds the bound Specifications. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
         "security": [
           {
             "bearerAuth": []
@@ -23476,7 +23708,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body, including a metric family newly added to the monitor with no active head or a self-hosted head (a monitor has no score to record for a self-hosted one), an Inability Specification, a Specification of another product, a name another monitor of the product already uses, or an empty scope",
+            "description": "Invalid request body, including a metric newly added to the monitor with no active revision or a self-hosted active revision (a monitor has no score to record for a self-hosted one), an Inability Specification, a Specification of another product, a name another monitor of the product already uses, or an empty scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -28049,7 +28281,7 @@
             "in": "query",
             "style": "form",
             "explode": true,
-            "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts, not only the linked revision; a revision excluded from analytics still drops out on its own.",
+            "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts.",
             "required": false,
             "schema": {
               "type": "array",
@@ -28399,7 +28631,7 @@
                     "items": {
                       "type": "string"
                     },
-                    "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts, not only the linked revision; a revision excluded from analytics still drops out on its own."
+                    "description": "Narrow results to the metrics these specifications link; combines with metricIds as an intersection. Every revision of each linked metric counts."
                   },
                   "languages": {
                     "type": "array",
@@ -32538,6 +32770,206 @@
         }
       }
     },
+    "/v2/specifications/{id}/metrics": {
+      "post": {
+        "operationId": "linkMetricsToSpecificationV2",
+        "tags": [
+          "specifications-v2"
+        ],
+        "summary": "Link metrics to specification",
+        "description": "Link one or more metrics to a specification, each named by its metric ID. The link covers every revision of the metric, and the specification scores with its active revision. A metric the specification already links stays linked. A revision ID answers 404. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "link-metrics",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Specification ID",
+              "example": "spec_123"
+            },
+            "required": true,
+            "description": "Specification ID",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metricIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Metric IDs. The link covers every revision of each metric, and a specification scores with its active revision. A revision ID answers 404.",
+                    "example": [
+                      "metric_123",
+                      "metric_456"
+                    ]
+                  }
+                },
+                "required": [
+                  "metricIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Metrics linked successfully"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unlinkMetricsFromSpecificationV2",
+        "tags": [
+          "specifications-v2"
+        ],
+        "summary": "Unlink metrics from specification",
+        "description": "Unlink one or more metrics from a specification, each named by its metric ID. A revision ID answers 404. See [Specifications](https://docs.galtea.ai/concepts/product/specification).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "unlink-metrics",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Specification ID",
+              "example": "spec_123"
+            },
+            "required": true,
+            "description": "Specification ID",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metricIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Metric IDs. The link covers every revision of each metric, and a specification scores with its active revision. A revision ID answers 404.",
+                    "example": [
+                      "metric_123",
+                      "metric_456"
+                    ]
+                  }
+                },
+                "required": [
+                  "metricIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Metrics unlinked successfully"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/evaluations": {
       "get": {
         "operationId": "getEvaluations",
@@ -32679,11 +33111,11 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric family, or on the families a Specification alert measured when it opened). At most 10 IDs.",
+              "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric, or on the metrics a Specification alert measured when it opened). At most 10 IDs.",
               "maxItems": 10
             },
             "required": false,
-            "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric family, or on the families a Specification alert measured when it opened). At most 10 IDs.",
+            "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric, or on the metrics a Specification alert measured when it opened). At most 10 IDs.",
             "style": "form",
             "explode": true,
             "name": "monitorAlertIds",
@@ -34145,11 +34577,11 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric family, or on the families a Specification alert measured when it opened). At most 10 IDs.",
+              "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric, or on the metrics a Specification alert measured when it opened). At most 10 IDs.",
               "maxItems": 10
             },
             "required": false,
-            "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric family, or on the families a Specification alert measured when it opened). At most 10 IDs.",
+            "description": "Filter by monitor alert IDs (returns only the evaluations of the sessions the alert linked when it opened (its bad sessions, or its sessions with no score), made by the alert's monitor, on the alert's metric, or on the metrics a Specification alert measured when it opened). At most 10 IDs.",
             "style": "form",
             "explode": true,
             "name": "monitorAlertIds",
@@ -38304,7 +38736,7 @@
           "metrics"
         ],
         "summary": "Export a metric revision as a document",
-        "description": "Everything needed to re-run this revision's judge outside Galtea: the assembled system and user prompts with placeholders, the output schema, the model and the generation settings. A revision is immutable, so the document describes the revision asked for, never the head of its family. A metric whose judge prompt Galtea does not build cannot be exported.",
+        "description": "Everything needed to re-run this revision's judge outside Galtea: the assembled system and user prompts with placeholders, the output schema, the model and the generation settings. A revision is immutable, so the document describes the revision asked for, never the active revision of its metric. A metric whose judge prompt Galtea does not build cannot be exported.",
         "security": [
           {
             "bearerAuth": []
@@ -38658,7 +39090,7 @@
           "metrics"
         ],
         "summary": "Optimize metric",
-        "description": "Starts an optimization run that sends the metric's human-annotated evaluations to the metrics-generator service, which uses the gap between AI and human scores to produce a candidate judge prompt. Only PARTIAL_PROMPT metrics owned by an organization can be optimized, and the source must be its family's active revision with no candidate already awaiting review. Rejected with 400 unless the metric has at least `minAnnotations` evaluations annotated by a human AND `minDisagreements` of those disagree with the AI score. A caller limited to the products its user groups grant sends, and counts, the evaluations of those products only; both thresholds are returned by `GET /metrics/{id}/human-annotation-count` (defaults `10` and `5`, configurable via the `OPTIMIZE_MIN_ANNOTATIONS_HARD` / `OPTIMIZE_MIN_DISAGREEMENTS_HARD` env vars). From 30 annotated evaluations the run holds out a validation set (one third of them, at least 10, chosen by session) that the optimizer only scores after its search and never searches on. Sessions kept from earlier attempts of the metric stay held out. The split, and the validation results once the run finishes, are on `optimizationValidation` of the metric. The caller needs `metric.create` and `metric.update` on the source, since applying or declining the candidate needs `metric.update`. Returns a placeholder metric with isBeingOptimized=true; once the run finishes, the source is untouched and the result is a candidate to review with `POST /metrics/{id}/activate-optimization` or `POST /metrics/{id}/decline-optimization`. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Starts an optimization run that sends the metric's human-annotated evaluations to the metrics-generator service, which uses the gap between AI and human scores to produce a candidate judge prompt. Only PARTIAL_PROMPT metrics owned by an organization can be optimized, and the source must be its metric's active revision with no other optimization running. Rejected with 400 unless the metric has at least `minAnnotations` evaluations annotated by a human AND `minDisagreements` of those disagree with the AI score. A caller limited to the products its user groups grant sends, and counts, the evaluations of those products only; both thresholds are returned by `GET /metrics/{id}/human-annotation-count` (defaults `10` and `5`, configurable via the `OPTIMIZE_MIN_ANNOTATIONS_HARD` / `OPTIMIZE_MIN_DISAGREEMENTS_HARD` env vars). From 30 annotated evaluations the run holds out a validation set (one third of them, at least 10, chosen by session) that the optimizer only scores after its search and never searches on. Sessions kept from earlier attempts of the metric stay held out. The split, and the validation results once the run finishes, are on `optimizationValidation` of the metric. The caller needs `metric.create` and `metric.update` on the source, since activating or discarding the candidate needs `metric.update`. Returns a placeholder metric with isBeingOptimized=true; once the run finishes, the source is untouched and the result is a candidate to review with `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard`. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -38732,7 +39164,7 @@
             }
           },
           "400": {
-            "description": "Metric is not eligible for optimization \u2014 wrong source, no organizationId, the source is legacy, a candidate for this metric is already waiting for review, fewer than `minAnnotations` annotated evaluations, fewer than `minDisagreements` annotations where the human verdict flips the AI's (binarized at the metric's pass threshold), or the sessions kept from earlier attempts leave too few evaluations or disagreements to optimize on. For a caller limited to the products its user groups grant, only the evaluations of those products count. Read both thresholds and the current counts from `GET /metrics/{id}/human-annotation-count`.",
+            "description": "Metric is not eligible for optimization \u2014 wrong source, no organizationId, the source is legacy, fewer than `minAnnotations` annotated evaluations, fewer than `minDisagreements` annotations where the human verdict flips the AI's (binarized at the metric's pass threshold), or the sessions kept from earlier attempts leave too few evaluations or disagreements to optimize on. For a caller limited to the products its user groups grant, only the evaluations of those products count. Read both thresholds and the current counts from `GET /metrics/{id}/human-annotation-count`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -38781,7 +39213,7 @@
           "metrics"
         ],
         "summary": "Activate an optimized judge prompt",
-        "description": "Makes this optimization candidate the active revision: it takes the source metric's name, description and tags, the source's specifications and user groups are linked to it too, and the source becomes legacy \u2014 all in one step. Repeating it on a candidate already activated returns 200 with the metric and changes nothing. Rejected with 400 if the candidate was declined or is otherwise not waiting for review, if the source changed since the candidate was created (revised, deleted, or already flipped legacy), or if the source's judge model is no longer selectable.",
+        "description": "Makes this candidate waiting for review the active revision of its metric, whichever revision is active now: the active revision becomes legacy and its specifications are linked to the candidate, in one step. It calls the same activation as `POST /v2/revisions/{id}/activate`, so it also activates a legacy revision. Repeating it on the active revision returns 200 with the metric and changes nothing. Rejected with 400 if the revision was discarded, failed or found no improvement, is being optimized, or if its judge model is no longer selectable.",
         "security": [
           {
             "bearerAuth": []
@@ -38891,14 +39323,17 @@
         "tags": [
           "metrics"
         ],
-        "summary": "Keep the current judge prompt over an optimized candidate",
-        "description": "Leaves the source metric unchanged and keeps this optimization candidate in revision history as not activated. Another optimization can then be started from the source. Repeating it on a candidate already declined returns 200 with the metric and changes nothing. Rejected with 400 if the candidate was activated or is otherwise not waiting for review.",
+        "summary": "Keep the current judge prompt over an optimized candidate (deprecated)",
+        "description": "Deprecated: call `POST /v2/revisions/{id}/discard`, which discards the same candidate. Leaves the active revision unchanged and keeps this candidate in revision history as discarded (`DECLINED`). Repeating it on a candidate already discarded returns 200 with the metric and changes nothing. Rejected with 400 if the revision is not waiting for review.",
         "security": [
           {
             "bearerAuth": []
           }
         ],
         "x-cli-name": "decline-optimization",
+        "deprecated": true,
+        "x-sunset": "2028-01-17",
+        "x-replacement": "discardRevision",
         "parameters": [
           {
             "schema": {
@@ -39941,7 +40376,7 @@
           "revisions"
         ],
         "summary": "Create revision",
-        "description": "Create a revision of a metric, from its active revision or from the revision that `parentRevisionId` names. The new revision becomes the active one, and the old active one becomes legacy. A revision keeps the metric's name, description, tags and evaluation type. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "description": "Create a revision of a metric, from its active revision or from the revision that `parentRevisionId` names. The new revision becomes the active one, and the old active one becomes legacy. With `pendingReview` true it waits for review instead, and the active one stays active. A revision keeps the metric's name, description, tags and evaluation type, so the body takes its own `name`, the judge settings and links only. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -40005,7 +40440,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body, an unknown field such as `source`, a name of \"R\" followed by digits other than the revision's own label, a metric with no active revision, or a metric the caller does not own, such as a Galtea metric",
+            "description": "Invalid request body, an unknown field such as `source`, a name of \"R\" followed by digits other than the revision's own label, specificationIds or userGroupIds on a revision waiting for review, a metric with no active revision, or a metric the caller does not own, such as a Galtea metric",
             "content": {
               "application/json": {
                 "schema": {
@@ -40907,6 +41342,79 @@
         }
       }
     },
+    "/v2/revisions/{id}/human-annotation-count": {
+      "get": {
+        "operationId": "getRevisionHumanAnnotationCount",
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Count the annotations an optimization from a revision learns from",
+        "description": "What `POST /v2/revisions/{id}/optimize` would start from this revision. `count` is the number of evaluations of this revision, in the products where the caller may read evaluations, that have both an AI score and a human annotation, and `disagreementCount` those whose human verdict flips the AI's at the metric's pass threshold: the rows the optimizer learns from. A revision with no evaluations of its own counts 0, even when the cases of its metric are annotated. Optimize refuses fewer than `minAnnotations` or `minDisagreements`. `plannedSplit` is the split the run would make, or the refusal it would answer, as `status` `INSUFFICIENT` with the 400 message as `reason`: for too few rows, or for a revision that optimize refuses itself. The id is a revision id. A metric id answers 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "get-human-annotation-count",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+              "example": "revision_123"
+            },
+            "required": true,
+            "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Annotation counts, thresholds and the planned split",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricOptimizationEligibility"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The revision's metric is outside the products the caller's user groups grant, or no user group of the caller lists metric.read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Revision not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v2/revisions/{id}/exclude-from-analytics": {
       "post": {
         "operationId": "excludeRevisionFromAnalytics",
@@ -41160,7 +41668,7 @@
           "revisions"
         ],
         "summary": "Mark a revision as active",
-        "description": "Make this legacy revision the active one of its metric, and the current active revision legacy, in one step. The specifications linked to the former active revision link this one instead. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is an optimization candidate that nobody applied (failed, declined, waiting for review or with no improvement). The judge model of the revision is retired. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
+        "description": "Make this legacy revision or candidate waiting for review the active one of its metric, and the current active revision legacy, in one step, whichever revision is active now. The specifications linked to the metric score with this revision from then on, as its monitors do. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is a discarded, failed or no-improvement attempt. The judge model of the revision is retired. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
         "security": [
           {
             "bearerAuth": []
@@ -41255,6 +41763,254 @@
           },
           "403": {
             "description": "The caller may not update this revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Revision not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/revisions/{id}/discard": {
+      "post": {
+        "operationId": "discardRevision",
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Discard a revision waiting for review",
+        "description": "Discard this candidate waiting for review, made by hand or by an optimization. It stays in the revision list with the status `DECLINED`, and can never become active. The active revision does not change. Discarding a discarded revision changes nothing. It answers 400 for a revision that is not waiting for review, the active one included, and for a revision of a Galtea metric. The id is a revision id. A metric id answers 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "discard",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+              "example": "revision_123"
+            },
+            "required": true,
+            "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "$ref": "#/components/parameters/Prefer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The discarded revision. The body is the resource as its GET answers it.",
+            "headers": {
+              "Content-Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the resource in the body; absent when there is no body"
+                },
+                "required": false,
+                "description": "The path of the resource in the body; absent when there is no body"
+              },
+              "Preference-Applied": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "return=minimal"
+                  ],
+                  "description": "Present when the API honored `Prefer: return=minimal`"
+                },
+                "required": false,
+                "description": "Present when the API honored `Prefer: return=minimal`"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revision"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No body: the client sent `Prefer: return=minimal`, or the read after the write failed.",
+            "headers": {
+              "Preference-Applied": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "return=minimal"
+                  ],
+                  "description": "Present when the API honored `Prefer: return=minimal`"
+                },
+                "required": false,
+                "description": "Present when the API honored `Prefer: return=minimal`"
+              }
+            }
+          },
+          "400": {
+            "description": "A revision of a Galtea metric, or one that is not waiting for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not update this revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Revision not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/revisions/{id}/optimize": {
+      "post": {
+        "operationId": "optimizeRevision",
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Optimize a judge from a revision",
+        "description": "Starts an optimization from this revision: the metrics-generator service rewrites its judge prompt from the gap between the AI scores and the human annotations of the revision's evaluations. Any revision of an organization's PARTIAL_PROMPT metric can be the starting point, the active one, a legacy one or a candidate, unless it is being optimized, is a failed attempt, has a retired judge model or has a maxOutputTokens below the floor. It answers 400 unless the revision has at least `minAnnotations` annotated evaluations and `minDisagreements` of them disagree with the AI score, both read from `GET /v2/revisions/{id}/human-annotation-count`, or when another optimization of the metric is running. From 30 annotated evaluations the run holds out a validation set that it only scores after its search. The caller needs `metric.create` and `metric.update`. It answers the placeholder revision, `isBeingOptimized` true, a child of this one. Once the run finishes it is a candidate to review with `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard`, and the active revision does not change until then. The id is a revision id. A metric id answers 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "optimize",
+        "x-stability-level": "alpha",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+              "example": "revision_123"
+            },
+            "required": true,
+            "description": "Revision ID. A metric ID answers 404; read a metric under /v2/metrics.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "$ref": "#/components/parameters/Prefer"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptimizeRevisionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The placeholder revision of the run. On `Prefer: return=minimal`, or when the read after the write fails, the answer has no body.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the new resource"
+                },
+                "required": true,
+                "description": "The path of the new resource"
+              },
+              "Content-Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "The path of the resource in the body; absent when there is no body"
+                },
+                "required": false,
+                "description": "The path of the resource in the body; absent when there is no body"
+              },
+              "Preference-Applied": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "return=minimal"
+                  ],
+                  "description": "Present when the API honored `Prefer: return=minimal`"
+                },
+                "required": false,
+                "description": "Present when the API honored `Prefer: return=minimal`"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revision"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A revision that cannot be a starting point (a Galtea metric, a source other than PARTIAL_PROMPT, a revision being optimized, a failed attempt, a retired judge model), too few annotations or disagreements, another optimization of the metric running, or an invalid body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No user group of the caller lists metric.create and metric.update for this revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -41548,7 +42304,7 @@
           "monitors"
         ],
         "summary": "Create a monitor alert rule",
-        "description": "Adds a rule that opens an alert on this monitor when its sessions cross a threshold over a trailing window. The rule watches one metric family or one bound Specification, never both. A Specification rule counts a session once when any metric the Specification brings fails. BAD_SESSION_COUNT and NO_SCORE_RATE are accepted.",
+        "description": "Adds a rule that opens an alert on this monitor when its sessions cross a threshold over a trailing window. The rule watches one metric or one bound Specification, never both. A Specification rule counts a session once when any metric the Specification brings fails. BAD_SESSION_COUNT and NO_SCORE_RATE are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -41804,7 +42560,7 @@
           "monitors"
         ],
         "summary": "Update a monitor alert rule",
-        "description": "Patches one or more fields of an alert rule. The merged rule (patch over the stored row) is what gets validated. The type and the kind of target (metric family or Specification) cannot change: delete the rule and create a new one. A webhook URL set for the first time gets its signing secret generated; read it with regenerate-alert-rule-webhook-secret.",
+        "description": "Patches one or more fields of an alert rule. The merged rule (patch over the stored row) is what gets validated. The type and the kind of target (metric or Specification) cannot change: delete the rule and create a new one. A webhook URL set for the first time gets its signing secret generated; read it with regenerate-alert-rule-webhook-secret.",
         "security": [
           {
             "bearerAuth": []
@@ -42581,10 +43337,10 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by the metric family IDs picked directly on the monitor (Revision.metricGroupId). A family a bound Specification brings does not match."
+              "description": "Filter by the metric IDs picked directly on the monitor (Revision.metricGroupId). A metric a bound Specification brings does not match."
             },
             "required": false,
-            "description": "Filter by the metric family IDs picked directly on the monitor (Revision.metricGroupId). A family a bound Specification brings does not match.",
+            "description": "Filter by the metric IDs picked directly on the monitor (Revision.metricGroupId). A metric a bound Specification brings does not match.",
             "style": "form",
             "explode": true,
             "name": "metricGroupIds",
@@ -42725,7 +43481,7 @@
           "monitors"
         ],
         "summary": "Create monitor",
-        "description": "Create a new monitor. It scores the metric families in metricGroupIds and the metrics of the Specifications in specificationIds; at least one of the two is required. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
+        "description": "Create a new monitor. It scores the metrics in metricGroupIds and the metrics of the Specifications in specificationIds; at least one of the two is required. See [Monitors](https://docs.galtea.ai/concepts/product/monitor).",
         "security": [
           {
             "bearerAuth": []
@@ -42772,7 +43528,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body, including a metric family with no active head, a self-hosted metric family (a monitor has no score to record for it), an Inability Specification, a Specification of another product, a name another monitor of the product already uses, or a scope that no metric can score",
+            "description": "Invalid request body, including a metric with no active revision, a self-hosted metric (a monitor has no score to record for it), an Inability Specification, a Specification of another product, a name another monitor of the product already uses, or a scope that no metric can score",
             "content": {
               "application/json": {
                 "schema": {

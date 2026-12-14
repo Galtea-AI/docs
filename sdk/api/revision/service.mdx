@@ -1,0 +1,50 @@
+---
+title: 'Revisions Service'
+sidebarTitle: "Service"
+description: "Read and create the revisions of a metric with the Galtea SDK."
+icon: "code-branch"
+---
+
+import MetricCard from '/snippets/cards/metric-card.mdx';
+import { Alpha } from '/snippets/version-tags.mdx';
+
+<Alpha name="revisions">
+</Alpha>
+
+The Revisions Service reads and creates the revisions of a [metric](/concepts/metric#revisions-and-analytics). A revision holds the judge settings of a metric. A new revision becomes the active one, and the previous active one becomes legacy. This Service is exposed by the `galtea.revisions` object. The name, description and tags that all revisions share live on [`galtea.metrics_v2`](/sdk/api/metric-v2/service).
+
+<Info>
+  Remember that we will be using the `galtea` object. More information [here](/sdk/api/galtea).
+</Info>
+
+## Quick Example
+
+First, initialize the Galtea SDK:
+```python
+galtea = Galtea(api_key="YOUR_API_KEY")
+```
+
+Create a revision of a metric:
+```python
+revision = galtea.revisions.create(
+    metric_id=metric_v2.id,
+    name="formal",
+    evaluator_model_name="GPT-4.1",
+    judge_prompt="Evaluate if the actual_output is polite and formal.",
+    evaluation_params=["input", "actual_output"],
+)
+```
+
+List the revisions of a metric:
+```python
+revisions = galtea.revisions.list(metric_id=metric_v2.id)
+```
+
+## Service Methods
+- [Listing Revisions](/sdk/api/revision/list)
+- [Retrieving Revision](/sdk/api/revision/get)
+- [Create Revision](/sdk/api/revision/create)
+
+## Related
+
+<MetricCard />

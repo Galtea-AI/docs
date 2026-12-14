@@ -1,0 +1,37 @@
+---
+title: "Create Metric (V2)"
+sidebarTitle: "Create"
+description: "Create a metric with its first revision."
+icon: "chart-simple"
+---
+
+import { Alpha } from '/snippets/version-tags.mdx';
+
+<Alpha name="metrics_v2.create">
+</Alpha>
+
+## Returns
+Returns the created `MetricV2` object. The judge settings go to its first revision: read them with [`galtea.revisions.list`](/sdk/api/revision/list). When the platform stores the metric but cannot return it, `create` raises [`WrittenResourceUnreadableException`](/sdk/api/galtea#errors): do not create it again. An API refusal, such as a name already in use, raises the error instead of returning `None`.
+
+## Example
+```python
+metric_v2 = galtea.metrics_v2.create(
+    name=metric_v2_name,
+    source="partial_prompt",
+    evaluator_model_name="GPT-4.1",
+    judge_prompt="Evaluate if the actual_output is polite.",
+    evaluation_params=["input", "actual_output"],
+    description="Checks politeness",
+    tags=["docs"],
+)
+```
+
+## Parameters
+It takes the parameters of [`galtea.metrics.create`](/sdk/api/metric/create), except `test_type`, which is no longer used. `source` is required.
+
+<ResponseField name="name" type="string" required>
+  The name of the metric. It is unique in your organization.
+</ResponseField>
+<ResponseField name="source" type="string" required>
+  The source of the metric: `self_hosted`, `partial_prompt`, `human_evaluation` or `decision`.
+</ResponseField>
