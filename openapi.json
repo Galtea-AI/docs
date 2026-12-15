@@ -7642,7 +7642,7 @@
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
+            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated. ACTIVATED is a finished attempt that was activated at some point, and DECLINED one that never was. NO_IMPROVEMENT is no longer answered."
           },
           "judgeGenerationSettings": {
             "type": "object",
@@ -8765,13 +8765,11 @@
               "OPTIMIZING",
               "READY_FOR_REVIEW",
               "FAILED",
-              "NO_IMPROVEMENT",
-              "DECLINED",
-              "ACTIVATED"
+              "DONE"
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
+            "description": "Where an optimization stands: OPTIMIZING while it runs, READY_FOR_REVIEW while a candidate waits for a person, FAILED, or DONE once it finished or a person decided. Null for a revision no optimization made and no person put up for review. Which revision the metric uses is `isActive`, not this status."
           },
           "excludedFromAnalyticsAt": {
             "type": "string",
@@ -9544,13 +9542,11 @@
               "OPTIMIZING",
               "READY_FOR_REVIEW",
               "FAILED",
-              "NO_IMPROVEMENT",
-              "DECLINED",
-              "ACTIVATED"
+              "DONE"
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
+            "description": "Where an optimization stands: OPTIMIZING while it runs, READY_FOR_REVIEW while a candidate waits for a person, FAILED, or DONE once it finished or a person decided. Null for a revision no optimization made and no person put up for review. Which revision the metric uses is `isActive`, not this status."
           },
           "optimizationValidation": {
             "type": "object",
@@ -10137,13 +10133,11 @@
               "OPTIMIZING",
               "READY_FOR_REVIEW",
               "FAILED",
-              "NO_IMPROVEMENT",
-              "DECLINED",
-              "ACTIVATED"
+              "DONE"
             ],
             "readOnly": true,
             "example": "READY_FOR_REVIEW",
-            "description": "Where a candidate or an optimization attempt stands. Null for a revision that is not a candidate: one made by hand and activated at once, or a metric that did not come from an optimization. READY_FOR_REVIEW is a candidate, made by hand or by an optimization, waiting for review: it is legacy until it is activated."
+            "description": "Where an optimization stands: OPTIMIZING while it runs, READY_FOR_REVIEW while a candidate waits for a person, FAILED, or DONE once it finished or a person decided. Null for a revision no optimization made and no person put up for review. Which revision the metric uses is `isActive`, not this status."
           },
           "optimizationValidation": {
             "type": "object",
@@ -40055,7 +40049,7 @@
           "metrics"
         ],
         "summary": "Activate an optimized judge prompt",
-        "description": "Makes this candidate waiting for review the active revision of its metric, whichever revision is active now: the active revision becomes legacy and its specifications are linked to the candidate, in one step. It calls the same activation as `POST /v2/revisions/{id}/activate`, so it also activates a legacy revision. Repeating it on the active revision returns 200 with the metric and changes nothing. Rejected with 400 if the revision was discarded, failed or found no improvement, is being optimized, or if its judge model is no longer selectable.",
+        "description": "Makes this candidate waiting for review the active revision of its metric, whichever revision is active now: the active revision becomes legacy and its specifications are linked to the candidate, in one step. It calls the same activation as `POST /v2/revisions/{id}/activate`, so it also activates a legacy revision, a discarded candidate and an attempt that found no improvement. Repeating it on the active revision returns 200 with the metric and changes nothing. Rejected with 400 if the revision is a failed attempt, is being optimized, or if its judge model is no longer selectable.",
         "security": [
           {
             "bearerAuth": []
@@ -40166,7 +40160,7 @@
           "metrics"
         ],
         "summary": "Keep the current judge prompt over an optimized candidate (deprecated)",
-        "description": "Deprecated: call `POST /v2/revisions/{id}/discard`, which discards the same candidate. Leaves the active revision unchanged and keeps this candidate in revision history as discarded (`DECLINED`). Repeating it on a candidate already discarded returns 200 with the metric and changes nothing. Rejected with 400 if the revision is not waiting for review.",
+        "description": "Deprecated: call `POST /v2/revisions/{id}/discard`, which discards the same candidate. Leaves the active revision unchanged and keeps this candidate in revision history as discarded (`DECLINED`), and it can still be activated later. Repeating it on a candidate already discarded returns 200 with the metric and changes nothing, even when it was selected later. Rejected with 400 if the revision was never discarded and is not waiting for review.",
         "security": [
           {
             "bearerAuth": []
@@ -42510,7 +42504,7 @@
           "revisions"
         ],
         "summary": "Mark a revision as active",
-        "description": "Make this legacy revision or candidate waiting for review the active one of its metric, and the current active revision legacy, in one step, whichever revision is active now. The specifications linked to the metric score with this revision from then on, as its monitors do. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is a discarded, failed or no-improvement attempt. The judge model of the revision is retired. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
+        "description": "Make this legacy revision or candidate waiting for review the active one of its metric, and the current active revision legacy, in one step, whichever revision is active now. The specifications linked to the metric score with this revision from then on, as its monitors do. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is a failed optimization attempt. A discarded candidate and an attempt that found no improvement can be activated. The judge model of the revision is retired. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
         "security": [
           {
             "bearerAuth": []
@@ -42633,7 +42627,7 @@
           "revisions"
         ],
         "summary": "Discard a revision waiting for review",
-        "description": "Discard this candidate waiting for review, made by hand or by an optimization. It stays in the revision list with the status `DECLINED`, and can never become active. The active revision does not change. Discarding a discarded revision changes nothing. It answers 400 for a revision that is not waiting for review, the active one included, and for a revision of a Galtea metric. The id is a revision id. A metric id answers 404.",
+        "description": "Discard this candidate waiting for review, made by hand or by an optimization. It stays in the revision list with the status `DONE`, and you can still activate it later. The active revision does not change. Discarding a discarded revision changes nothing and answers 200, even when it was selected later and is now the active one. It answers 400 for a revision that was never discarded and is not waiting for review, the active one included, and for a revision of a Galtea metric. The id is a revision id. A metric id answers 404.",
         "security": [
           {
             "bearerAuth": []
