@@ -266,7 +266,7 @@ Set these on your organization. A product can replace each one, and each product
   - API: the same two endpoints, fields `otelInputSourceRule` and `otelOutputSourceRule`.
   - CLI: the same two commands.
 - **The [session metadata rules](#set-session-metadata-from-a-span-value)**, on a product or a version only:
-  - Dashboard: **Advanced Options** of each product's edit form, and of each version's create and edit forms. A version's page lists the rules it uses, each marked as its own or from the product.
+  - Dashboard: **Advanced Options** of each product's edit form, and of each version's create and edit forms. A version's page lists the rules it uses, each marked **From product** or **This version** next to its key.
   - API: `POST /products`, `PATCH /products/{id}`, `POST /versions` and `PATCH /versions/{id}`, field `otelSessionMetadataRules`.
   - CLI: `galtea products create`, `galtea products update`, `galtea versions create` and `galtea versions update`.
   - Python SDK: `otel_session_metadata_rules` on `galtea.versions.create` and `galtea.versions.update`.
@@ -479,7 +479,7 @@ For a product rule, a turn whose `ExecuteActivity:save_reply` span holds `"premi
 - **New spans only.** A rule applies to spans ingested after you save it. Stored sessions are not filled.
 - **In the dashboard.** The session page lists the span values in its **Span values** card, read-only and apart from the metadata you send. Each value shows where it came from: a span attribute, a resource attribute or a product or version rule, with the span that carried it. A key that dropped values says so.
 
-Set the rules in the dashboard, with the API, the CLI or the Python SDK, as [Where to set each setting](#where-to-set-each-setting) lists. The SDK sets them on a version only. The dashboard form checks that each rule has a key, a span name, an attribute and a path, and that a predicate you fill has both its path and its value. The API checks the rest, and the form shows its refusal on the field it names. For example, the path `$[0].items[*].type` is refused for its wildcard, and `$[0].items[0:2]` for its slice.
+Set the rules in the dashboard, with the API, the CLI or the Python SDK, as [Where to set each setting](#where-to-set-each-setting) lists. The SDK sets them on a version only. In the dashboard form, **Value path** is the rule's `path`. The optional predicate is behind the **Only when** switch of each rule: turned on, it opens two fields, **Filter path**, which is `predicate.path`, and **Value**, which is `predicate.equals`. A rule with the switch off is saved with no predicate. The form checks that each rule has a key, a span name, an attribute and a value path, and, with the switch on, both predicate fields. The API checks the rest, and the form shows its refusal on the field it names. For example, the path `$[0].items[*].type` is refused for its wildcard, and `$[0].items[0:2]` for its slice.
 
 ## Monitor a Mistral Workflows Agent
 
