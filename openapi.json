@@ -4162,6 +4162,120 @@
           "readOn"
         ]
       },
+      "EndpointConnectionTest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Optional ID of an existing endpoint connection. When provided, stored connection data is used as base and remaining fields act as overrides.",
+            "example": "id_123"
+          },
+          "productId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Required without an ID: the product the connection would be saved under. The test needs permission to create a connection for it: an unknown product is a 404, a product the caller may not create a connection for is a 403. With an ID, it may be omitted, and any other value than the stored product is a 400.",
+            "example": "product_123"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "The endpoint URL to test.",
+            "example": "https://api.example.com"
+          },
+          "httpMethod": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP method (GET, POST, etc.)"
+          },
+          "authType": {
+            "type": "string",
+            "nullable": true,
+            "description": "Authentication type (NONE, BEARER, API_KEY, BASIC)"
+          },
+          "authToken": {
+            "type": "string",
+            "nullable": true,
+            "description": "Authentication token (for BEARER or API_KEY). With an ID, a blank value (null or empty string) keeps the stored token, and the token is dropped when authType changes to NONE or BASIC."
+          },
+          "username": {
+            "type": "string",
+            "nullable": true,
+            "description": "Username (for BASIC auth)"
+          },
+          "password": {
+            "type": "string",
+            "nullable": true,
+            "description": "Password (for BASIC auth). With an ID, a blank value (null or empty string) keeps the stored password, and the password is dropped when authType changes to NONE, BEARER or API_KEY.",
+            "example": "securePass123!"
+          },
+          "headers": {
+            "type": "object",
+            "description": "Custom headers as key-value pairs. With an ID, a value of \"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\" (the masked value a read returns) sends the stored value of that header name. Without an ID, or for a header with no stored value, \"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\" is a 400. A value in the stored ciphertext shape is a 400."
+          },
+          "inputTemplate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Input template with Jinja2 placeholders"
+          },
+          "timeout": {
+            "type": "number",
+            "nullable": true,
+            "description": "Request timeout in seconds: a whole number from 1 to 120, or a 400. With an ID, the stored timeout applies when omitted, even one saved above the cap."
+          },
+          "acknowledgedInsecureHttp": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Required true to test an http:// or ws:// URL. With an ID, the stored value applies when omitted. It is ignored for an https:// or wss:// URL."
+          },
+          "outputMapping": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "JSONPath expressions applied to a successful response. The result is returned in `extractedOutput`. It is not read from the stored connection."
+          },
+          "streamFormat": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "SSE",
+              "NDJSON",
+              "WEBSOCKET",
+              "GRPC",
+              "",
+              null
+            ],
+            "description": "How the agent frames a streamed reply. Null or an empty string reads one plain reply. Set together with streamAssembly. With an ID, the stored value applies when omitted."
+          },
+          "streamAssembly": {
+            "type": "object",
+            "description": "How the chunks of a streamed reply become one object for `outputMapping`, with the same keys as on a save (preset, textPath, mode, eventField, terminalEvent, textEvent, errorEvent, quietPeriodSeconds). An unknown key, or a named preset with any other key or another streamFormat, is a 400. With an ID, the stored value applies when omitted.",
+            "nullable": true
+          },
+          "grpcSchema": {
+            "type": "object",
+            "description": "GRPC only, and required there: `{ format, content }` as on a save. The method that the URL path names must be in it, unary or server streaming. With an ID, the stored schema applies when omitted.",
+            "nullable": true
+          },
+          "grpcClientCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only: a PEM client certificate, sent with grpcClientKey. With an ID, a blank value keeps the stored one."
+          },
+          "grpcClientKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only: the PEM key of grpcClientCertificate, without a passphrase. With an ID, a blank value keeps the stored one."
+          },
+          "grpcServerCaCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "GRPC only: a PEM CA certificate to trust besides the public roots. With an ID, the stored one applies when omitted, and a blank value tests without it."
+          }
+        }
+      },
       "EndpointConnectionUpdate": {
         "type": "object",
         "properties": {
@@ -24565,308 +24679,6 @@
         }
       }
     },
-    "/endpointConnections/testConnection": {
-      "post": {
-        "tags": [
-          "endpoint-connections"
-        ],
-        "summary": "Test endpoint connection",
-        "description": "Test an endpoint connection by making a sample request. Can be used in two modes: (1) Without an ID \u2014 all connection fields are required (creation flow). (2) With an ID \u2014 fetches the stored connection and applies any provided fields as overrides (update flow). The credential fields are the exception: a blank `authToken`, `password`, `grpcClientCertificate` or `grpcClientKey` keeps the stored one, and changing `authType` drops the credentials the new type does not use, exactly as saving would. With an ID, the test needs permission to update the connection, whatever the `url`. While the connection holds a stored secret, a `url` of another origin (scheme, host or port) is a 400 and nothing is sent, and so is a template tag in the host. The stored URL, or another path on its origin, still works. A stored URL with a template tag in its host has no known origin, so only the identical URL passes. Without an ID, it needs permission to create one. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).\n",
-        "operationId": "testEndpointConnection",
-        "x-cli-name": "test",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "description": "Optional ID of an existing endpoint connection. When provided, stored connection data is used as base and remaining fields act as overrides.",
-                    "example": "id_123"
-                  },
-                  "url": {
-                    "type": "string",
-                    "description": "The endpoint URL to test.",
-                    "example": "https://api.example.com"
-                  },
-                  "httpMethod": {
-                    "type": "string",
-                    "description": "HTTP method (GET, POST, etc.)"
-                  },
-                  "authType": {
-                    "type": "string",
-                    "description": "Authentication type (NONE, BEARER, API_KEY, BASIC)"
-                  },
-                  "authToken": {
-                    "type": "string",
-                    "description": "Authentication token (for BEARER or API_KEY). With an ID, a blank value (null or empty string) keeps the stored token, and the token is dropped when authType changes to NONE or BASIC."
-                  },
-                  "username": {
-                    "type": "string",
-                    "description": "Username (for BASIC auth)"
-                  },
-                  "password": {
-                    "type": "string",
-                    "description": "Password (for BASIC auth). With an ID, a blank value (null or empty string) keeps the stored password, and the password is dropped when authType changes to NONE, BEARER or API_KEY.",
-                    "example": "securePass123!"
-                  },
-                  "headers": {
-                    "type": "object",
-                    "description": "Custom headers as key-value pairs. With an ID, a value of \"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\" (the masked value a read returns) sends the stored value of that header name. Without an ID, or for a header with no stored value, \"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\" is a 400. A value in the stored ciphertext shape is a 400."
-                  },
-                  "inputTemplate": {
-                    "type": "string",
-                    "description": "Input template with Jinja2 placeholders"
-                  },
-                  "timeout": {
-                    "type": "number",
-                    "description": "Request timeout in seconds"
-                  },
-                  "acknowledgedInsecureHttp": {
-                    "type": "boolean",
-                    "description": "Required true to test an http:// or ws:// URL. With an ID, the stored value applies when omitted. It is ignored for an https:// or wss:// URL."
-                  },
-                  "outputMapping": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string"
-                    },
-                    "description": "JSONPath expressions applied to a successful response. The result is returned in `extractedOutput`. It is not read from the stored connection."
-                  },
-                  "streamFormat": {
-                    "type": "string",
-                    "nullable": true,
-                    "enum": [
-                      "SSE",
-                      "NDJSON",
-                      "WEBSOCKET",
-                      "GRPC",
-                      ""
-                    ],
-                    "description": "How the agent frames a streamed reply. Null or an empty string reads one plain reply. Set together with streamAssembly. With an ID, the stored value applies when omitted."
-                  },
-                  "streamAssembly": {
-                    "type": "object",
-                    "nullable": true,
-                    "description": "How the chunks of a streamed reply become one object for `outputMapping`, with the same keys as on a save (preset, textPath, mode, eventField, terminalEvent, textEvent, errorEvent, quietPeriodSeconds). An unknown key, or a named preset with any other key or another streamFormat, is a 400. With an ID, the stored value applies when omitted."
-                  },
-                  "grpcSchema": {
-                    "type": "object",
-                    "nullable": true,
-                    "description": "GRPC only, and required there: `{ format, content }` as on a save. The method that the URL path names must be in it, unary or server streaming. With an ID, the stored schema applies when omitted."
-                  },
-                  "grpcClientCertificate": {
-                    "type": "string",
-                    "description": "GRPC only: a PEM client certificate, sent with grpcClientKey. With an ID, a blank value keeps the stored one."
-                  },
-                  "grpcClientKey": {
-                    "type": "string",
-                    "description": "GRPC only: the PEM key of grpcClientCertificate, without a passphrase. With an ID, a blank value keeps the stored one."
-                  },
-                  "grpcServerCaCertificate": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "GRPC only: a PEM CA certificate to trust besides the public roots. With an ID, the stored one applies when omitted, and a blank value tests without it."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Test connection result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "statusCode",
-                    "latency"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "latency": {
-                      "type": "number"
-                    },
-                    "response": {
-                      "type": "object",
-                      "description": "The endpoint response. Each inline file payload that `output_files` matched is replaced by a placeholder such as `<base64, 1.2 MB>`. The bytes of a file a run would store are in `extractedOutput.output_files`. A refused payload is not echoed."
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "extractedOutput": {
-                      "type": "object",
-                      "description": "The output mapping applied to a successful response. Absent when no mapping was sent.",
-                      "properties": {
-                        "output": {
-                          "type": "string"
-                        },
-                        "retrieval_context": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "session_id": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "traces": {
-                          "type": "array",
-                          "nullable": true,
-                          "items": {
-                            "type": "object"
-                          }
-                        },
-                        "metadata": {
-                          "type": "object",
-                          "description": "Values of the mapping keys that are not special keys."
-                        },
-                        "output_files": {
-                          "type": "array",
-                          "nullable": true,
-                          "description": "The files `output_files` matched, as a run would store them. Nothing is downloaded or stored by the test. Null when the mapping has no `output_files` key, and empty when it matched no file.",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "position": {
-                                "type": "integer",
-                                "description": "1-based order of the file in the response."
-                              },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "base64",
-                                  "data_uri",
-                                  "url",
-                                  "galtea_file"
-                                ],
-                                "description": "How the endpoint sent the file. `galtea_file` is a file already in Galtea storage, which a run links rather than copies."
-                              },
-                              "filename": {
-                                "type": "string",
-                                "nullable": true,
-                                "description": "The name the file would be stored under."
-                              },
-                              "mime_type": {
-                                "type": "string",
-                                "nullable": true,
-                                "description": "The type the file would be stored as, decided by its extension. Null when the type is not allowed, or for a URL with no extension until a run downloads it."
-                              },
-                              "size_bytes": {
-                                "type": "integer",
-                                "nullable": true,
-                                "description": "The decoded size of an inline file. Null for a URL or a Galtea file."
-                              },
-                              "host": {
-                                "type": "string",
-                                "nullable": true,
-                                "description": "The host of a URL file. Null for any other file."
-                              },
-                              "base64": {
-                                "type": "string",
-                                "nullable": true,
-                                "description": "The bytes of an inline file, for a preview. Null for any other file."
-                              },
-                              "uri": {
-                                "type": "string",
-                                "nullable": true,
-                                "description": "The storage URI of a Galtea file, as the endpoint sent it, for a preview through the storage routes. Null for any other file."
-                              }
-                            }
-                          }
-                        },
-                        "output_file_refusals": {
-                          "type": "array",
-                          "nullable": true,
-                          "description": "Why a file would fail the turn, as far as the test can tell without a download or a storage read. A Galtea file of another organization is refused here; a missing one only when a run reads it. Null when the mapping has no `output_files` key.",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "position": {
-                                "type": "integer"
-                              },
-                              "message": {
-                                "type": "string"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "extractionError": {
-                      "type": "string",
-                      "description": "Why the output mapping could not be applied."
-                    },
-                    "streamTruncated": {
-                      "type": "boolean",
-                      "description": "Present and true when the streamed reply closed before its terminal event, so `response` and `extractedOutput` hold the partial reply, as on a turn."
-                    },
-                    "timeToFirstToken": {
-                      "type": "number",
-                      "description": "Milliseconds from the start of the request to the first chunk of the streamed reply that carried text, as on a turn. Absent when the reply did not stream or carried no text."
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request: a malformed or unrenderable field, a scheme the deployment does not allow, a URL whose host is a blocked address, or, with an ID and a stored secret, a URL of another origin or a template tag in the host. The endpoint was never contacted, so this is not reported as an unsuccessful test.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "With an ID, the caller may not update the connection. Without an ID, the caller may not create one. The endpoint was never contacted.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Endpoint connection not found (when id is provided)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/endpointConnections/parse-curl": {
       "post": {
         "tags": [
@@ -37779,6 +37591,244 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/endpointConnections/testConnection": {
+      "post": {
+        "operationId": "testEndpointConnection",
+        "tags": [
+          "endpoint-connections"
+        ],
+        "summary": "Test endpoint connection",
+        "description": "Test an endpoint connection by making a sample request. Can be used in two modes: (1) Without an ID: `productId`, `url`, `httpMethod` and `authType` are required (creation flow), and the test needs permission to create a connection for that product. (2) With an ID \u2014 fetches the stored connection and applies any provided fields as overrides (update flow). The credential fields are the exception: a blank `authToken`, `password`, `grpcClientCertificate` or `grpcClientKey` keeps the stored one, and changing `authType` drops the credentials the new type does not use, exactly as saving would. With an ID, the test needs permission to update the connection, whatever the `url`. While the connection holds a stored secret, a `url` of another origin (scheme, host or port) is a 400 and nothing is sent, and so is a template tag in the host. The stored URL, or another path on its origin, still works. A stored URL with a template tag in its host has no known origin, so only the identical URL passes. A `productId` sent with an ID must be the product of the stored connection. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "test",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointConnectionTest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Test connection result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "latency": {
+                      "type": "number"
+                    },
+                    "response": {
+                      "type": "object",
+                      "description": "The endpoint response. Each inline file payload that `output_files` matched is replaced by a placeholder such as `<base64, 1.2 MB>`. The bytes of a file a run would store are in `extractedOutput.output_files`. A refused payload is not echoed."
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "extractedOutput": {
+                      "type": "object",
+                      "properties": {
+                        "output": {
+                          "type": "string"
+                        },
+                        "retrieval_context": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "session_id": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "traces": {
+                          "type": "array",
+                          "nullable": true,
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "description": "Values of the mapping keys that are not special keys."
+                        },
+                        "output_files": {
+                          "type": "array",
+                          "nullable": true,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "position": {
+                                "type": "integer",
+                                "description": "1-based order of the file in the response."
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "base64",
+                                  "data_uri",
+                                  "url",
+                                  "galtea_file"
+                                ],
+                                "description": "How the endpoint sent the file. `galtea_file` is a file already in Galtea storage, which a run links rather than copies."
+                              },
+                              "filename": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "The name the file would be stored under."
+                              },
+                              "mime_type": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "The type the file would be stored as, decided by its extension. Null when the type is not allowed, or for a URL with no extension until a run downloads it."
+                              },
+                              "size_bytes": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "The decoded size of an inline file. Null for a URL or a Galtea file."
+                              },
+                              "host": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "The host of a URL file. Null for any other file."
+                              },
+                              "base64": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "The bytes of an inline file, for a preview. Null for any other file."
+                              },
+                              "uri": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "The storage URI of a Galtea file, as the endpoint sent it, for a preview through the storage routes. Null for any other file."
+                              }
+                            },
+                            "required": [
+                              "position",
+                              "kind",
+                              "filename",
+                              "mime_type",
+                              "size_bytes",
+                              "host",
+                              "base64",
+                              "uri"
+                            ]
+                          },
+                          "description": "The files `output_files` matched, as a run would store them. Nothing is downloaded or stored by the test. Null when the mapping has no `output_files` key, and empty when it matched no file."
+                        },
+                        "output_file_refusals": {
+                          "type": "array",
+                          "nullable": true,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "position": {
+                                "type": "integer"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "position",
+                              "message"
+                            ]
+                          },
+                          "description": "Why a file would fail the turn, as far as the test can tell without a download or a storage read. A Galtea file of another organization is refused here; a missing one only when a run reads it. Null when the mapping has no `output_files` key."
+                        }
+                      },
+                      "required": [
+                        "output"
+                      ],
+                      "description": "The output mapping applied to a successful response. Absent when no mapping was sent."
+                    },
+                    "extractionError": {
+                      "type": "string",
+                      "description": "Why the output mapping could not be applied."
+                    },
+                    "streamTruncated": {
+                      "type": "boolean",
+                      "description": "Present and true when the streamed reply closed before its terminal event, so `response` and `extractedOutput` hold the partial reply, as on a turn."
+                    },
+                    "timeToFirstToken": {
+                      "type": "number",
+                      "description": "Milliseconds from the start of the request to the first chunk of the streamed reply that carried text, as on a turn. Absent when the reply did not stream or carried no text."
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "latency"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request: no `productId` without an ID, a `productId` that is not the stored product with an ID, a `timeout` that is not a whole number from 1 to 120, a malformed or unrenderable field, a scheme the deployment does not allow, a URL whose host is a blocked address, or, with an ID and a stored secret, a URL of another origin or a template tag in the host. The endpoint was never contacted, so this is not reported as an unsuccessful test.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "With an ID, the caller may not update the connection. Without an ID, the caller may not create a connection for `productId`. The endpoint was never contacted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "With an ID, the endpoint connection was not found. Without an ID, the product `productId` was not found. The endpoint was never contacted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The caller sent more tests than the per-user budget allows in the current minute. The endpoint was never contacted.",
             "content": {
               "application/json": {
                 "schema": {

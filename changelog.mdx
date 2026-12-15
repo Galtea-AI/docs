@@ -84,6 +84,16 @@ A product or a version can now hold rules that copy a value from a span into the
 
 A span can now give a value to a key of its session with the attribute `galtea.session.metadata.<key>`, with no API call. The same attribute on the resource covers every span of a process, such as `OTEL_RESOURCE_ATTRIBUTES=galtea.session.metadata.region=eu`. Galtea keeps every distinct value with its origin in the session's span metadata, apart from the metadata you send, and a Monitor can filter on them with the source `session_spans`. See [Session metadata](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#session-metadata-optional).
 
+## Breaking Change: Testing an Unsaved Endpoint Connection Names Its Product
+
+Testing an [endpoint connection](/concepts/product/endpoint-connection) that is not saved yet now names the product it is for. Galtea sends the test request only when you may create a connection for that product.
+
+**What breaks:** a test without a connection ID and without a product, through the SDK, the CLI or the API. That call now returns a 400 error. Pass [`product_id`](/sdk/api/endpoint-connection/test-connection#param-product-id) in the SDK, or `productId` to the API and the CLI. SDK users must upgrade past 5.30 to test an unsaved connection: `test()` in 5.30 and older has no `product_id` argument. An unknown product returns 404, and a product you may not create a connection for returns 403.
+
+**What does not break:** the dashboard, and a test of a saved connection by its ID. Both keep working when the timeout is at most 120 seconds and the user stays within the per-minute limit below. In the API, a test by ID also needs any `productId` you send to be the connection's own product, or the call returns 400.
+
+Every test, saved connection or not, also follows two limits now. A `timeout` you send must be at most 120 seconds, as on a saved connection, or the call returns 400. A user may start a limited number of tests per minute, and the next call returns 429.
+
 </Update>
 
 <Update label="5.30.0" description="2026-12-14">
