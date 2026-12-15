@@ -34,6 +34,10 @@ A span that reaches a closed session now sets the session's end user only when t
 
 When the product setup reads a description of a coding agent, it now suggests coding specifications, such as "Matches the team's solution", "Adds tests for its changes", "Changes only what was asked" and "Keeps code comments up to date". Each one you keep gets a metric through the usual metric generation.
 
+## Unfiltered API Specification Is for Galtea Staff Only
+
+The unfiltered specification at `/swagger.json` and the Swagger UI at `/api-docs` now answer 403 to a signed-in user who is not Galtea staff, and 401 with no sign-in. They used to open for any signed-in user. The public specification at `/openapi.json` needs no sign-in and lists the operations that Galtea publishes for customers.
+
 ## Evaluations Hold Their Credits While They Run
 
 Each evaluation that the evaluator scores now holds 2 credits until it ends, and its result is paid from that hold. A request for more evaluations than your free credits cover runs the ones that fit and skips the rest: with 100 free credits, 50 of 300 evaluations run. A test run conversation also reserves the credits of its evaluations before it starts. So a run of single-turn test cases now needs free credits to start, and a conversation whose evaluations do not fit waits or fails before its turn, where before its evaluations were skipped.
