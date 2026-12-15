@@ -40,7 +40,7 @@ You can create, view, and manage sessions programmatically using the [Galtea SDK
 </ResponseField>
 
 <ResponseField name="End User" type="Text" optional>
-  The customer of your agent who held the conversation. It is not a Galtea user. Read-only: OpenTelemetry ingest sets it once, from the first trace that names an end user, and a later trace with another end user does not change it. Null when no trace names one. Only a conversation that Galtea assembles from spans takes it: spans of an existing Trace, such as a Direct Inference turn, set none. A trace file import never sets it. A session that an import created can still take it from a later OpenTelemetry batch with the same conversation key. Each [trace](/concepts/product/version/session/trace) also stores the end user of its own spans. Galtea reads the framework attributes with no setup, and your organization or product can name custom ones. See [End user](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#end-user-optional). Filter the list by it with `end_user` ([List Sessions](/sdk/api/session/list)).
+  The customer of your agent who held the conversation. It is not a Galtea user. Read-only: OpenTelemetry ingest sets it once, from the first trace that names an end user, and a later trace with another end user does not change it. Null when no trace names one. Only a conversation that Galtea assembles from spans takes it: spans of an existing Trace, such as a Direct Inference turn, set none. A trace file import never sets it. A session that an import created can still take it from a later OpenTelemetry batch with the same conversation key. A closed session takes it only when the product's policy reopens it (see [Turns that arrive after a session closes](#turns-that-arrive-after-a-session-closes)). Each [trace](/concepts/product/version/session/trace) also stores the end user of its own spans. Galtea reads the framework attributes with no setup, and your organization or product can name custom ones. See [End user](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#end-user-optional). Filter the list by it with `end_user` ([List Sessions](/sdk/api/session/list)).
 </ResponseField>
 
 <ResponseField name="Run" type="Run" optional>
@@ -63,6 +63,12 @@ You can create, view, and manage sessions programmatically using the [Galtea SDK
 
 <ResponseField name="Metadata" type="Object" optional>
   Additional custom metadata about the session. This can be used to store any relevant information that doesn't fit into the other fields.
+
+  Only what you send. Values from OpenTelemetry spans go to Span Metadata and never change it.
+</ResponseField>
+
+<ResponseField name="Span Metadata" type="Object" optional>
+  The values that spans sent over OpenTelemetry, or their resource, carry for the session in the attribute `galtea.session.metadata.<key>`, and the values that a [session metadata rule](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#set-session-metadata-from-a-span-value) of the product or version copies from a span. Read-only, and set only by ingestion. Each key keeps every distinct value with its origin (`span_attribute`, `span_rule` or `resource`), and an update of the session's metadata leaves it as it is. A Monitor selects these sessions with a `session_spans` condition. See [Session metadata](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#session-metadata-optional).
 </ResponseField>
 
 <ResponseField name="Status" type="Enum">
@@ -124,8 +130,10 @@ You configure auto-close per product with three fields: **Auto Close Scope** (wh
 When a new trace arrives for a closed session, the product's **Closed Session Inference Creation Policy** decides what happens:
 
 - `REOPEN_AND_REEVALUATE` (the default): the API stores the turn and opens the session again. The status goes back to `PENDING`, so the auto-close sweep closes the session again later. The session's existing monitor evaluations move to the `OUTDATED` status, so their scores stop counting as current, and a [Monitor](/concepts/product/monitor) scores the session again once it closes. A development (test) session reopens the same way; it has no monitor evaluations, so only the turn is stored and the status changes.
-- `IGNORE`: the API accepts the call, returns success, and stores nothing. The late turn is silently dropped.
+- `IGNORE`: the API accepts the call, returns success, and stores no turn. The late turn is silently dropped.
 - `REJECT`: the API refuses the call and returns an error.
+
+The policy also decides what an OpenTelemetry span can set on the closed session. Only `REOPEN_AND_REEVALUATE` lets a span set the end user or add a [span metadata](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#session-metadata-optional) value. Under `IGNORE` and `REJECT` the session keeps its fields.
 
 The default keeps every late turn, so a user who replies after a long gap does not lose that turn. If you set the policy to `IGNORE` or `REJECT` and still want late turns kept, raise the inactivity window or set the scope so those sessions are not auto-closed. The [Monitor Production Responses](/sdk/tutorials/monitor-production-responses-to-user-queries#late-turns-on-a-closed-session) tutorial walks through this trade-off.
 

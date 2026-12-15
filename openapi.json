@@ -6474,6 +6474,69 @@
               }
             }
           },
+          "otelSessionMetadataRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Key of the session span values (`session_spans`) the rule fills: 1 to 255 characters, no whitespace. A dot is part of the key.",
+                  "example": "customer_type"
+                },
+                "spanName": {
+                  "type": "string",
+                  "description": "Exact OTLP span name to match.",
+                  "example": "ExecuteActivity:save_reply"
+                },
+                "attribute": {
+                  "type": "string",
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "example": "app.arguments"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "example": "$[0].payload.customer_type"
+                },
+                "predicate": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "example": "$[0].kind"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "example": "profile"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                }
+              },
+              "required": [
+                "key",
+                "spanName",
+                "attribute",
+                "path"
+              ]
+            },
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "example": [
+              {
+                "key": "customer_type",
+                "spanName": "ExecuteActivity:save_reply",
+                "attribute": "app.arguments",
+                "path": "$[0].payload.customer_type"
+              }
+            ]
+          },
           "initializationEndpointConnectionId": {
             "type": "string",
             "nullable": true,
@@ -11052,6 +11115,40 @@
           "value"
         ]
       },
+      "MetadataCondition": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "default": "session_metadata",
+            "enum": [
+              "session_metadata",
+              "version_facts",
+              "session_spans"
+            ],
+            "description": "Where the value comes from. `session_metadata`: the metadata the user sends with the session. `version_facts`: the facts of the version that served the session. `session_spans`: the values OpenTelemetry spans carry for the session in `galtea.session.metadata.<key>`; a key can hold several, and the condition passes when any of them matches. A response always carries it. A stored condition with a source this release does not know matches nothing.",
+            "example": "session_metadata"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "A top-level key of the source, compared as plain text: a dot or a quote is part of the key, not a path.",
+            "example": "customer_type"
+          },
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "An RE2 pattern the value must contain. Case-sensitive: use ^ and $ to match the whole value, and start with (?i) to ignore case. Lookarounds and backreferences are not supported.",
+            "example": "^premium$"
+          }
+        },
+        "required": [
+          "key",
+          "pattern"
+        ]
+      },
       "MonitorFamily": {
         "type": "object",
         "properties": {
@@ -11325,6 +11422,21 @@
               }
             ]
           },
+          "metadataConditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetadataCondition"
+            },
+            "maxItems": 10,
+            "description": "Conditions on the values of a session, joined by AND: the monitor scores a session only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The monitor reads the values when it decides, a few minutes after the session closes, and again on each scan until every monitor of the product has decided the session. A change after that has no effect. A session that reopens and closes again is decided again with the values then. Sessions that fail are skipped and spend no credits. An empty list turns the filter off.",
+            "example": [
+              {
+                "source": "session_metadata",
+                "key": "customer_type",
+                "pattern": "^premium$"
+              }
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -11385,6 +11497,7 @@
           "excludeQuery",
           "excludeTarget",
           "messageConditions",
+          "metadataConditions",
           "status",
           "metrics",
           "families",
@@ -12326,9 +12439,14 @@
             "description": "Sessions read that hold at least one turn. The scanner never evaluates a session with no turn.",
             "example": 480
           },
+          "metadataMatchCount": {
+            "type": "integer",
+            "description": "Sessions with at least one turn whose metadata meets every metadata condition. Equals `withTurnsCount` when no metadata condition is set.",
+            "example": 300
+          },
           "contentFilterMatchCount": {
             "type": "integer",
-            "description": "Sessions with at least one turn whose content filter passes. Equals `withTurnsCount` when no content filter is set.",
+            "description": "Sessions that meet the metadata conditions and whose content filter passes. Equals `metadataMatchCount` when no content filter is set.",
             "example": 150
           },
           "matchCount": {
@@ -12397,6 +12515,7 @@
           "candidateLimit",
           "candidateLimitReached",
           "withTurnsCount",
+          "metadataMatchCount",
           "contentFilterMatchCount",
           "matchCount",
           "sampledCount",
@@ -13453,6 +13572,69 @@
               "user.id"
             ]
           },
+          "otelSessionMetadataRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Key of the session span values (`session_spans`) the rule fills: 1 to 255 characters, no whitespace. A dot is part of the key.",
+                  "example": "customer_type"
+                },
+                "spanName": {
+                  "type": "string",
+                  "description": "Exact OTLP span name to match.",
+                  "example": "ExecuteActivity:save_reply"
+                },
+                "attribute": {
+                  "type": "string",
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "example": "app.arguments"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "example": "$[0].payload.customer_type"
+                },
+                "predicate": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "example": "$[0].kind"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "example": "profile"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                }
+              },
+              "required": [
+                "key",
+                "spanName",
+                "attribute",
+                "path"
+              ]
+            },
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "example": [
+              {
+                "key": "customer_type",
+                "spanName": "ExecuteActivity:save_reply",
+                "attribute": "app.arguments",
+                "path": "$[0].payload.customer_type"
+              }
+            ]
+          },
           "source": {
             "type": "string",
             "nullable": true,
@@ -13773,6 +13955,69 @@
             "example": [
               "app.customer.id",
               "user.id"
+            ]
+          },
+          "otelSessionMetadataRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Key of the session span values (`session_spans`) the rule fills: 1 to 255 characters, no whitespace. A dot is part of the key.",
+                  "example": "customer_type"
+                },
+                "spanName": {
+                  "type": "string",
+                  "description": "Exact OTLP span name to match.",
+                  "example": "ExecuteActivity:save_reply"
+                },
+                "attribute": {
+                  "type": "string",
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "example": "app.arguments"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "example": "$[0].payload.customer_type"
+                },
+                "predicate": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "example": "$[0].kind"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "example": "profile"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                }
+              },
+              "required": [
+                "key",
+                "spanName",
+                "attribute",
+                "path"
+              ]
+            },
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "example": [
+              {
+                "key": "customer_type",
+                "spanName": "ExecuteActivity:save_reply",
+                "attribute": "app.arguments",
+                "path": "$[0].payload.customer_type"
+              }
             ]
           }
         },
@@ -14265,6 +14510,69 @@
               "app.customer.id",
               "user.id"
             ]
+          },
+          "otelSessionMetadataRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Key of the session span values (`session_spans`) the rule fills: 1 to 255 characters, no whitespace. A dot is part of the key.",
+                  "example": "customer_type"
+                },
+                "spanName": {
+                  "type": "string",
+                  "description": "Exact OTLP span name to match.",
+                  "example": "ExecuteActivity:save_reply"
+                },
+                "attribute": {
+                  "type": "string",
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "example": "app.arguments"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "example": "$[0].payload.customer_type"
+                },
+                "predicate": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "example": "$[0].kind"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "example": "profile"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                }
+              },
+              "required": [
+                "key",
+                "spanName",
+                "attribute",
+                "path"
+              ]
+            },
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "example": [
+              {
+                "key": "customer_type",
+                "spanName": "ExecuteActivity:save_reply",
+                "attribute": "app.arguments",
+                "path": "$[0].payload.customer_type"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -14465,6 +14773,69 @@
                 "equals": "assistant"
               }
             }
+          },
+          "otelSessionMetadataRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Key of the session span values (`session_spans`) the rule fills: 1 to 255 characters, no whitespace. A dot is part of the key.",
+                  "example": "customer_type"
+                },
+                "spanName": {
+                  "type": "string",
+                  "description": "Exact OTLP span name to match.",
+                  "example": "ExecuteActivity:save_reply"
+                },
+                "attribute": {
+                  "type": "string",
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "example": "app.arguments"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "example": "$[0].payload.customer_type"
+                },
+                "predicate": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "example": "$[0].kind"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "example": "profile"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                }
+              },
+              "required": [
+                "key",
+                "spanName",
+                "attribute",
+                "path"
+              ]
+            },
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "example": [
+              {
+                "key": "customer_type",
+                "spanName": "ExecuteActivity:save_reply",
+                "attribute": "app.arguments",
+                "path": "$[0].payload.customer_type"
+              }
+            ]
           },
           "initializationEndpointConnectionId": {
             "type": "string",
@@ -15508,7 +15879,7 @@
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, stored as sent.",
+            "description": "Arbitrary metadata, stored as sent. Values from OpenTelemetry spans never change it: they go to `spanMetadata`.",
             "example": {
               "key": "value"
             }
@@ -15688,7 +16059,7 @@
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, returned as stored. Usually an object, but any JSON value is accepted.",
+            "description": "Arbitrary metadata, returned as stored. Usually an object, but any JSON value is accepted. Only what the user sends: values from spans are in `spanMetadata`.",
             "example": {
               "key": "value"
             }
@@ -15698,6 +16069,76 @@
             "nullable": true,
             "description": "The run that created this session. Null for a session created outside a launch (production traffic, an imported trace). A session a run only scored names no run here; filter with `involvedInRunIds` to reach those too.",
             "example": "run_123"
+          },
+          "spanMetadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      },
+                      "origin": {
+                        "type": "string",
+                        "example": "span_attribute"
+                      },
+                      "span": {
+                        "type": "string"
+                      },
+                      "rule": {
+                        "type": "string",
+                        "enum": [
+                          "product",
+                          "version"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "origin"
+                    ]
+                  }
+                },
+                "dropped": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                }
+              },
+              "required": [
+                "values"
+              ]
+            },
+            "readOnly": true,
+            "description": "The values OpenTelemetry ingest read for this session, apart from `metadata`: from the attribute `galtea.session.metadata.<key>` on a span or its resource, and from the session metadata rules of its product or version. Each key keeps every distinct value in arrival order, with its origin (`span_attribute`, `span_rule` or `resource`) and, for a value read from a span, the span name. A `span_rule` value also names whose rule read it in `rule` (`product` or `version`). A value already held keeps its first origin. A key keeps at most 8 values and the session at most 32 keys; `dropped: true` marks a key that lost a value. Null when no span set any. Read-only.",
+            "example": {
+              "account_type": {
+                "values": [
+                  {
+                    "value": "A",
+                    "origin": "span_attribute",
+                    "span": "transfer"
+                  }
+                ]
+              }
+            }
           },
           "endUser": {
             "type": "string",
@@ -15730,6 +16171,7 @@
           "isProduction",
           "isSeed",
           "runId",
+          "spanMetadata",
           "endUser",
           "deletedAt"
         ]
@@ -15809,7 +16251,7 @@
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, returned as stored. Usually an object, but any JSON value is accepted.",
+            "description": "Arbitrary metadata, returned as stored. Usually an object, but any JSON value is accepted. Only what the user sends: values from spans are in `spanMetadata`.",
             "example": {
               "key": "value"
             }
@@ -15819,6 +16261,76 @@
             "nullable": true,
             "description": "The run that created this session. Null for a session created outside a launch (production traffic, an imported trace). A session a run only scored names no run here; filter with `involvedInRunIds` to reach those too.",
             "example": "run_123"
+          },
+          "spanMetadata": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      },
+                      "origin": {
+                        "type": "string",
+                        "example": "span_attribute"
+                      },
+                      "span": {
+                        "type": "string"
+                      },
+                      "rule": {
+                        "type": "string",
+                        "enum": [
+                          "product",
+                          "version"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "origin"
+                    ]
+                  }
+                },
+                "dropped": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                }
+              },
+              "required": [
+                "values"
+              ]
+            },
+            "readOnly": true,
+            "description": "The values OpenTelemetry ingest read for this session, apart from `metadata`: from the attribute `galtea.session.metadata.<key>` on a span or its resource, and from the session metadata rules of its product or version. Each key keeps every distinct value in arrival order, with its origin (`span_attribute`, `span_rule` or `resource`) and, for a value read from a span, the span name. A `span_rule` value also names whose rule read it in `rule` (`product` or `version`). A value already held keeps its first origin. A key keeps at most 8 values and the session at most 32 keys; `dropped: true` marks a key that lost a value. Null when no span set any. Read-only.",
+            "example": {
+              "account_type": {
+                "values": [
+                  {
+                    "value": "A",
+                    "origin": "span_attribute",
+                    "span": "transfer"
+                  }
+                ]
+              }
+            }
           },
           "endUser": {
             "type": "string",
@@ -15857,6 +16369,7 @@
           "isProduction",
           "isSeed",
           "runId",
+          "spanMetadata",
           "endUser",
           "deletedAt",
           "turnCount"
@@ -15896,7 +16409,7 @@
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, stored as sent.",
+            "description": "Arbitrary metadata, stored as sent. It replaces the whole value. It leaves `spanMetadata`, the values from OpenTelemetry spans, as it is.",
             "example": {
               "key": "value"
             }
@@ -17456,6 +17969,22 @@
               }
             ]
           },
+          "metadataConditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetadataCondition"
+            },
+            "maxItems": 10,
+            "default": [],
+            "description": "Conditions on the values of a session, joined by AND: the monitor scores a session only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The monitor reads the values when it decides, a few minutes after the session closes, and again on each scan until every monitor of the product has decided the session. A change after that has no effect. A session that reopens and closes again is decided again with the values then. Sessions that fail are skipped and spend no credits. An empty list turns the filter off. Defaults to [].",
+            "example": [
+              {
+                "source": "session_metadata",
+                "key": "customer_type",
+                "pattern": "^premium$"
+              }
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -17540,6 +18069,21 @@
                 "count": "messages",
                 "operator": "gt",
                 "value": 1
+              }
+            ]
+          },
+          "metadataConditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetadataCondition"
+            },
+            "maxItems": 10,
+            "description": "Candidate metadata conditions, joined by AND. Omitted or [] previews no metadata filter.",
+            "example": [
+              {
+                "source": "session_metadata",
+                "key": "customer_type",
+                "pattern": "^premium$"
               }
             ]
           },
@@ -17721,6 +18265,21 @@
                 "count": "messages",
                 "operator": "gt",
                 "value": 1
+              }
+            ]
+          },
+          "metadataConditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetadataCondition"
+            },
+            "maxItems": 10,
+            "description": "Conditions on the values of a session, joined by AND: the monitor scores a session only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The monitor reads the values when it decides, a few minutes after the session closes, and again on each scan until every monitor of the product has decided the session. A change after that has no effect. A session that reopens and closes again is decided again with the values then. Sessions that fail are skipped and spend no credits. An empty list turns the filter off. The list replaces the stored one. Send [] to turn the filter off; null is refused.",
+            "example": [
+              {
+                "source": "session_metadata",
+                "key": "customer_type",
+                "pattern": "^premium$"
               }
             ]
           },
@@ -43973,7 +44532,7 @@
           "monitors"
         ],
         "summary": "Preview monitor content-filter matches",
-        "description": "Read-only preview for a CANDIDATE monitor config: how many and which recent past sessions the given content filter, message conditions and sampling percentage would select, among the most recent closed production sessions inside a look-back window. Runs no evaluations, spends no credits, and writes nothing (no processed marks). Use it while creating or editing a monitor. The match count is exact; for a create preview (no `monitorId`) the sampled subset is representative, not the exact set the created monitor will draw. With `metricIds` or `specificationIds`, it also answers the credits one evaluated session costs.",
+        "description": "Read-only preview for a CANDIDATE monitor config: how many and which recent past sessions the given content filter, message conditions, metadata conditions and sampling percentage would select, among the most recent closed production sessions inside a look-back window. Runs no evaluations, spends no credits, and writes nothing (no processed marks). Use it while creating or editing a monitor. The match count is exact; for a create preview (no `monitorId`) the sampled subset is representative, not the exact set the created monitor will draw. With `metricIds` or `specificationIds`, it also answers the credits one evaluated session costs.",
         "security": [
           {
             "bearerAuth": []

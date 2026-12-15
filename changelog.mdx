@@ -26,6 +26,10 @@ Val now counts "yesterday", "last week" and "this month" from today's date in yo
 
 If your organization reports usage to Stripe (overage billing or a metered plan), the credits spent by generated test cases and metric optimizations are now reported after the charge is saved, from a job queue. A temporary Stripe error no longer drops that usage: the report is retried, and it carries the time of the charge, so it lands in the right billing period. A report that Stripe refuses as invalid is logged and not sent again.
 
+## A Closed Session Keeps Its End User
+
+A span that reaches a closed session now sets the session's end user only when the product's Closed Session Inference Creation Policy is `REOPEN_AND_REEVALUATE`. Under `IGNORE` and `REJECT`, the late turn is dropped and the session keeps the end user it had, so a session closed with no end user stays without one. Before, a late span set a missing end user under every policy. See [Turns that arrive after a session closes](/concepts/product/version/session#turns-that-arrive-after-a-session-closes).
+
 ## Coding Specifications for Software Development Products
 
 When the product setup reads a description of a coding agent, it now suggests coding specifications, such as "Matches the team's solution", "Adds tests for its changes", "Changes only what was asked" and "Keeps code comments up to date". Each one you keep gets a metric through the usual metric generation.
@@ -44,9 +48,25 @@ You can send `spans` as the evaluation parameter for span data since the previou
 
 While the services restart during the upgrade, usually a few minutes, an evaluation of a metric that reads span data may fail with an invalid parameter error, or score as if no tool was called. Run that evaluation again after the upgrade.
 
+## Set a Monitor's Metadata Filter in the Dashboard
+
+The Monitor create and edit forms now have a **Filter by metadata** switch, so only sessions whose values match every condition use the Monitor's credits. Each condition reads the session's metadata, its span values or its version's facts. The preview counts the sessions left after the metadata filter, and the Monitor page lists each condition with its source. The session page shows the session's span values, with where each value came from.
+
 ## Full-Prompt Metrics Are Disabled
 
 Metrics with the `FULL_PROMPT` source are now disabled, and their new evaluations are skipped. You can still list and read them and their past results, but you can no longer create, revise, export or preview one. To keep scoring with the same criteria, create a [metric](/concepts/metric) with the `PARTIAL_PROMPT` source, which offers the same capabilities with the evaluation parameters you choose.
+
+## Monitors Can Score Sessions by Their Metadata and Version Facts
+
+A Monitor can now score only the sessions whose values match, for example a customer tier, a region or the model of the version. Set `metadata_conditions` with the SDK, the CLI or the API: each condition names a `source` (`session_metadata`, the default, or `version_facts`), a key and an RE2 pattern its value must contain, and a session must match every condition. Sessions that do not match are skipped and spend no credits.
+
+## Copy Span Values to a Session with Rules
+
+A product or a version can now hold rules that copy a value from a span into the session's span values, one rule per key. Set them on a product in the dashboard, with the API or the CLI, and on a version in the dashboard, with the API, the CLI or the Python SDK. A version's page shows the rules it uses and where each comes from. Then select those sessions in a monitor with a `session_spans` condition. See [Set session metadata from a span value](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#set-session-metadata-from-a-span-value).
+
+## Set Session Values from an OpenTelemetry Span
+
+A span can now give a value to a key of its session with the attribute `galtea.session.metadata.<key>`, with no API call. The same attribute on the resource covers every span of a process, such as `OTEL_RESOURCE_ATTRIBUTES=galtea.session.metadata.region=eu`. Galtea keeps every distinct value with its origin in the session's span metadata, apart from the metadata you send, and a Monitor can filter on them with the source `session_spans`. See [Session metadata](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#session-metadata-optional).
 
 </Update>
 

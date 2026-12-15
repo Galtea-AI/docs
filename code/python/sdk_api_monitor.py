@@ -5,7 +5,7 @@ Demonstrates how to create, list, get, update, pause, resume, and delete monitor
 
 from datetime import datetime
 
-from galtea import Galtea, MonitorMessageCondition
+from galtea import Galtea, MetadataCondition, MetadataConditionSource, MonitorMessageCondition
 
 from _test_helpers import create_test_product
 
@@ -82,6 +82,29 @@ specification_monitor = galtea.monitors.create(
 if specification_monitor is None:
     raise ValueError("specification_monitor is None")
 
+# @start create_with_metadata_conditions
+premium_monitor = galtea.monitors.create(
+    name="Premium customers monitor",
+    product_id=product_id,
+    metric_ids=[metric_id],
+    # Score only sessions whose metadata says customer_type "premium" and a region that starts with "eu-",
+    # served by a version whose facts say model "gpt-4o".
+    metadata_conditions=[
+        MetadataCondition(key="customer_type", pattern="^premium$"),
+        MetadataCondition(key="region", pattern="^eu-"),
+        MetadataCondition(source=MetadataConditionSource.VERSION_FACTS, key="model", pattern="^gpt-4o$"),
+    ],
+)
+# @end create_with_metadata_conditions
+
+if premium_monitor is None:
+    raise ValueError("premium_monitor is None")
+assert [(condition.source, condition.key, condition.pattern) for condition in premium_monitor.metadata_conditions] == [
+    ("session_metadata", "customer_type", "^premium$"),
+    ("session_metadata", "region", "^eu-"),
+    ("version_facts", "model", "^gpt-4o$"),
+]
+
 # @start get
 monitor = galtea.monitors.get(monitor_id=monitor.id)
 # @end get
@@ -102,6 +125,11 @@ galtea.monitors.update(monitor.id, sampling_percentage=25)
 # Turn the message filter off, so every session is eligible whatever its number of messages.
 galtea.monitors.update(monitor.id, message_conditions=[])
 # @end update_message_conditions
+
+# @start update_metadata_conditions
+# Turn the metadata filter off, so a session is eligible whatever its metadata.
+galtea.monitors.update(premium_monitor.id, metadata_conditions=[])
+# @end update_metadata_conditions
 
 # @start update_specifications
 # Replace the bound Specifications. Pass an empty list to unbind them all.
@@ -124,3 +152,4 @@ galtea.monitors.delete(monitor_id=monitor.id)
 # @end delete
 
 galtea.monitors.delete(monitor_id=specification_monitor.id)
+galtea.monitors.delete(monitor_id=premium_monitor.id)

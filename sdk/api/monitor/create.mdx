@@ -39,6 +39,22 @@ specification_monitor = galtea.monitors.create(
 )
 ```
 
+To score only the sessions whose metadata, or whose version facts, match:
+```python
+premium_monitor = galtea.monitors.create(
+    name="Premium customers monitor",
+    product_id=product_id,
+    metric_ids=[metric_id],
+    # Score only sessions whose metadata says customer_type "premium" and a region that starts with "eu-",
+    # served by a version whose facts say model "gpt-4o".
+    metadata_conditions=[
+        MetadataCondition(key="customer_type", pattern="^premium$"),
+        MetadataCondition(key="region", pattern="^eu-"),
+        MetadataCondition(source=MetadataConditionSource.VERSION_FACTS, key="model", pattern="^gpt-4o$"),
+    ],
+)
+```
+
 ## Parameters
 <ResponseField name="name" type="string" required>
   Name of the monitor.
@@ -78,4 +94,8 @@ specification_monitor = galtea.monitors.create(
   Conditions on a session's number of messages, joined by AND. A session must meet every condition to be scored. At most `10` conditions.
   Omit it, or pass `None`, to use the API default: `messages` above `1`, so a session where only the agent spoke once is skipped. Pass `[]` to score every session.
   Each `MonitorMessageCondition` has a `count` (`messages` counts user and agent messages, `user_messages` counts only user messages), an `operator` (`lt`, `lte`, `eq`, `gte` or `gt`) and a `value` (an integer from `0` to `200`; `lt` with `0` is refused). A list that no session can meet is refused too, such as `messages` `gt` `5` with `messages` `lte` `3`, or more user messages than the messages allow. A message is a non-empty turn input or output: text, a file or audio. Sessions that fail a condition are skipped and spend no credits.
+</ResponseField>
+<ResponseField name="metadata_conditions" type="list[MetadataCondition]" optional>
+  Conditions on the values of a session, joined by AND. A session is scored only when every condition matches. At most `10` conditions. Omit it, or pass `None` or `[]`, for no filter.
+  Each `MetadataCondition` has a `source` (`session_metadata`, the default, `version_facts` or `session_spans`), a `key`, a top-level key of that source (up to `255` characters, a dot or a quote is part of the key), and a `pattern`, an [RE2](https://github.com/google/re2/wiki/Syntax) pattern the value must contain (up to `256` characters). See [Metadata conditions](/concepts/product/monitor#metadata-conditions) for how a value matches.
 </ResponseField>
