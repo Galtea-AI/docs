@@ -228,7 +228,7 @@ Galtea stores each conversation under a Product and one of its Versions. So afte
 - **Production sessions.** Sessions created this way are production sessions, so [Monitors](/concepts/product/monitor) evaluate them automatically. The one exception is a conversation that names a test case: it creates a non-production session, which no Monitor scores.
 - **Automatic input and output.** Each turn's input and output are read from the turn's own spans. A managed platform whose LLM text lives only in `gen_ai.*` attributes or vendor span events still produces turns with non-empty input and output. When one span is the root of the turn (for example, an agent span that wraps child LLM and tool spans, the usual shape from MLflow autolog or an agent framework), the turn takes the root span's input and output: the user message and the agent's final answer. This applies per field. The input comes from the root when the root carries a user message. An empty root input, such as `{}`, `""` or an empty message list `[]`, does not count, so the turn takes the user message from a child span instead. The output comes from the root only when the root's output is a plain answer (a text reply, or a chat-completion or `assistant_message` envelope, a chat message list or a raw OpenAI, Anthropic or Gemini response that reduces to text, which then wins over the reply of a child LLM span); when the root's output is a wrapper object that is not the answer (for example a status or tool-decision blob), the turn keeps the child span's real reply instead. A field the root does not carry, or a turn with no single root (for example, several sibling LLM calls), falls back to the first prompt as the turn input and the last completion as the turn output. A turn where no span carries a user message, such as a greeting the agent sends first, has an empty input. A configured input or output source rule replaces that fallback and the root span for its field, and leaves the field empty when it matches no span rather than falling back: see [Recover the turn input from a non-LLM span](#recover-the-turn-input-from-a-non-llm-span). When the chosen value is a list of chat messages or a raw model response, the turn shows the text. The input is the user's latest message. The user messages right before it, after the assistant's last message, join it with a space. A user message made only of tool results does not count. The output is the assistant's reply to that message. This covers OpenTelemetry GenAI and OpenLLMetry message lists. It also covers raw OpenAI (Chat Completions and Responses), Anthropic and Gemini objects, such as MLflow autolog stores. Reasoning, thinking and tool-call parts never enter that text. A reply made only of tool calls is no answer, so the turn keeps an earlier reply after the same user message. A message that holds an image or another file is kept as it is, so the turn keeps the file. The span record keeps the full value. See [How span content maps to Span records](/sdk/tutorials/send-opentelemetry-traces-to-galtea#how-span-content-maps-to-span-records) for the per-field precedence. For turns answered without any LLM call, see [Recover replies that do not come from the LLM](#recover-replies-that-do-not-come-from-the-llm).
 - **Idempotent ingestion.** Re-sent or late span batches do not create duplicate sessions, turns, or spans. Later turns append to the same session.
-- **Works together with the SDK.** If a session with the same custom ID already exists on the Version the spans route to (for example, created by the SDK), ingestion adds the turns to it instead of creating a new one.
+- **Works together with the SDK.** If a session with the same custom ID already exists on the Version the spans route to (for example, created by the SDK), ingestion adds the turns to it instead of creating a new one. [Set session metadata before the spans arrive](#set-session-metadata-before-the-spans-arrive) uses this.
 
 <Note>
   Two behaviors to plan for:
@@ -332,6 +332,39 @@ Two things to know:
 - **You may still set the key on every span.** It is not required, and it costs nothing to keep if your instrumentation already does it.
 
 Parent and child links survive the same split. A span whose parent travels in a later request is still nested under that parent in the trace tree.
+
+## Set Session Metadata Before the Spans Arrive
+
+Spans never change the metadata you send. A value they carry goes to the session's span values, through the [Session metadata](#session-metadata-optional) attribute or a [session metadata rule](#set-session-metadata-from-a-span-value), and a Monitor reads it with the `session_spans` source.
+
+When the value lives in your application and not in a span, such as the channel or the customer plan, store it as session metadata. Create the session through the API before its spans arrive. A Monitor reads it with the default `session_metadata` source (see [Metadata conditions](/concepts/product/monitor#metadata-conditions)).
+
+1. Create the session on the Version your spans route to. Give it your conversation ID as its custom ID, and the metadata you want to store.
+2. Send the spans with the same conversation key, `galtea.session.custom_id`. Galtea adds their turns to that session and keeps its metadata.
+
+```python
+# 1. Create the session first, on the Version your spans route to,
+#    with your conversation ID as its custom ID and the metadata you want to store.
+session = galtea.sessions.create(
+    version_id=version_id,
+    custom_id=conversation_id,
+    is_production=True,
+    metadata={"channel": "web", "plan": "pro"},
+)
+
+# 2. Emit the spans of the conversation with the same conversation key.
+#    `provider` is your TracerProvider, whose exporter sends to Galtea.
+#    Galtea adds their turns to the session above and keeps its metadata.
+tracer = provider.get_tracer("my-agent")
+with tracer.start_as_current_span("chat-turn") as span:
+    span.set_attribute("galtea.session.custom_id", conversation_id)
+    span.set_attribute("galtea.span.input", "Which plan am I on?")
+    span.set_attribute("galtea.span.output", "You are on the Pro plan.")
+```
+
+Point the exporter at your Galtea OTel endpoint, as [Send OpenTelemetry Traces to Galtea](/sdk/tutorials/send-opentelemetry-traces-to-galtea) explains. The session must be on the same Version as the spans: a session with the same custom ID on another Version does not receive them.
+
+You can also set the metadata later with [Update Session](/sdk/api/session/update). An update replaces the whole metadata object, so read it and merge your key first. It leaves the span values as they are. A metadata change after a Monitor decided the session does not change that decision.
 
 ## Recover Replies That Do Not Come from the LLM
 

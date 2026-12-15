@@ -54,6 +54,35 @@ galtea.sessions.update(
 # @end metadata_update
 
 
+# @start metadata_merge
+# An update replaces the whole metadata object. To change one key and keep the
+# others, read the stored metadata, change the key, and send the merged object.
+stored = galtea.sessions.get(session_id=session.id).metadata or {}
+galtea.sessions.update(
+    session_id=session.id,
+    metadata={**stored, "user_tier": "enterprise"},
+)
+# @end metadata_merge
+
+assert galtea.sessions.get(session_id=session.id).metadata == {
+    "user_tier": "enterprise",
+    "source": "mobile_app",
+    "language": "en",
+}
+
+galtea.sessions.update(session_id=session.id, metadata={"user_tier": "free"})
+assert galtea.sessions.get(session_id=session.id).metadata == {"user_tier": "free"}, (
+    "An update with one key no longer replaces the whole object: update the merge section and its page"
+)
+
+# update.mdx and session.mdx say a metadata update works on a closed session and does not reopen it.
+galtea.sessions.finish(session_id=session.id)
+galtea.sessions.update(session_id=session.id, metadata={"user_tier": "pro"})
+closed = galtea.sessions.get(session_id=session.id)
+assert closed.metadata == {"user_tier": "pro"}
+assert closed.status == "COMPLETED", f"A metadata update changed a closed session to {closed.status}"
+
+
 # The finish examples use their own fresh session: finishing is terminal, so each example
 # closes a session that has not already been errored or finished by the examples above.
 session = galtea.sessions.create(version_id=version_id, is_production=True)

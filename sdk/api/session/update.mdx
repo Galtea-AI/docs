@@ -37,7 +37,7 @@ The `update()` method allows you to modify an existing session after it has been
 </ResponseField>
 
 <ResponseField name="metadata" type="object" optional>
-  Additional metadata to associate with the session.
+  Metadata to store on the session. It replaces the whole stored object: keys you leave out are removed. It leaves `span_metadata`, the values from OpenTelemetry spans, as it is. To change one key and keep the others, see [Change one metadata key](#change-one-metadata-key).
 </ResponseField>
 
 <ResponseField name="error" type="string" optional>
@@ -76,9 +76,9 @@ except Exception as e:
     )
 ```
 
-### Adding Session Metadata
+### Setting Session Metadata
 
-Update a session with additional metadata:
+Store metadata on a session. This replaces any metadata the session already holds:
 
 ```python
 galtea.sessions.update(
@@ -91,12 +91,31 @@ galtea.sessions.update(
 )
 ```
 
+### Change One Metadata Key
+
+An update sends a new metadata object, and the API stores it as sent. To change one key and keep the others, read the stored metadata, change the key, and send the merged object:
+
+```python
+# An update replaces the whole metadata object. To change one key and keep the
+# others, read the stored metadata, change the key, and send the merged object.
+stored = galtea.sessions.get(session_id=session.id).metadata or {}
+galtea.sessions.update(
+    session_id=session.id,
+    metadata={**stored, "user_tier": "enterprise"},
+)
+```
+
+The read and the update are two calls, so two writers that change the same session at the same time can drop each other's keys. Let one writer own the metadata of a session, or send all keys in one update.
+
+A metadata update works on a closed session too. It does not reopen the session, and it does not change a decision that a [Monitor](/concepts/product/monitor) already took on it (see [Metadata conditions](/concepts/product/monitor#metadata-conditions)).
+
 ## Notes
 
 <Note>
   All fields except `session_id` default to `PydanticUndefined` (from `pydantic_core`).
   Omit a field (or pass `PydanticUndefined`) to leave it unchanged.
   Pass `None` to clear `custom_id`, `stopping_reason`, `metadata` or `error`.
+  A `metadata` value replaces the stored object. It does not merge with it.
   A session always has a status, so `status=None` is refused with a 400.
   Pass a value to update it.
 </Note>
