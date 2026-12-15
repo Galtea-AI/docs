@@ -10,6 +10,10 @@ icon: "newspaper"
 
 Most dashboard form fields now take their accessible name from their visible label, so screen readers and voice control announce "Product Name *" where they announced the placeholder or nothing. A click on the label of a text box or text area now moves the cursor into it.
 
+## Uploaded Datasets No Longer Charge Credits
+
+A test case you create or upload yourself no longer charges credits. A `credits_used` column in an uploaded dataset file, and a `creditsUsed` value sent to the API on create or update, are now ignored, so re-uploading an exported dataset no longer charges its generation again. Only test cases that Galtea generates charge credits.
+
 ## Evaluations Name Their Revision
 
 An evaluation now names the metric revision it scored `revisionId` in the API and `revision_id` in the Python SDK, where both said metric. `GET /evaluations` takes `revisionIds`, `POST /evaluations/fromMetrics` takes `newRevisionId`, and `evaluations.list` takes `revision_id`. The old names keep working with a deprecation warning until 2028-01-17, and a request that sends both is refused. In the SDK, `model_dump()` of an evaluation now uses `revision_id` instead of `metric_id`, with no warning.
@@ -41,6 +45,10 @@ A span that reaches a closed session now sets the session's end user only when t
 ## Coding Specifications for Software Development Products
 
 When the product setup reads a description of a coding agent, it now suggests coding specifications, such as "Matches the team's solution", "Adds tests for its changes", "Changes only what was asked" and "Keeps code comments up to date". Each one you keep gets a metric through the usual metric generation.
+
+## The Assistant Says When It Is Busy for Everyone
+
+Calls to the Galtea assistant that carry no sign-in, such as a question typed in the docs assistant, now share one limit per hour and per day. When the limit is full, the assistant shows "The assistant is busy for everyone right now" and the API answers `429` with a `Retry-After` header. Try again later. Calls that Galtea verifies, from a signed-in session or an API key, do not count toward this limit. A call that continues without a verified user, for example with an invalid or expired credential, counts like an anonymous one. Any other credential failure returns an error and never reaches the assistant.
 
 ## Unfiltered API Specification Is for Galtea Staff Only
 
