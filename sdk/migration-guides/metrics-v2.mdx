@@ -1,0 +1,93 @@
+---
+title: "Metrics and Revisions"
+description: "How to move your SDK code from galtea.metrics to galtea.metrics_v2 and galtea.revisions before 2028-01-17"
+icon: "code-branch"
+---
+
+`galtea.metrics` treats each revision of a metric as a metric of its own. `galtea.metrics_v2` reads and writes the metric, and `galtea.revisions` its revisions. Every `galtea.metrics` method but `delete` is deprecated and is removed on 2028-01-17. Until then each one still works and prints a `GalteaDeprecationWarning` that names its replacement.
+
+## Check your IDs first
+
+<Warning>
+  The `id` of a `galtea.metrics` object is the ID of a **revision**. The `id` of a `galtea.metrics_v2` object is the ID of the **metric**, and its `active_revision_id` is the revision it scores with. A revision ID sent where a metric ID is expected fails as not found, and the other way round.
+</Warning>
+
+Pass the ID that each call asks for:
+
+| Where you pass it | ID it takes |
+| --- | --- |
+| `galtea.metrics_v2.get`, `update` and `delete` | Metric |
+| `galtea.specifications.link_metric_groups` and monitors | Metric |
+| `galtea.revisions.get`, `exclude_from_analytics` and the other revision methods | Revision |
+| `metrics=[{"id": ...}]` of an evaluation | Revision: pass `active_revision_id`, or the metric's name |
+
+## The new calls
+
+| You wrote | Now write |
+| --- | --- |
+| `galtea.metrics.create(name=..., ...)` | `galtea.metrics_v2.create(name=..., ...)` |
+| `galtea.metrics.get(metric_id=<revision ID>)` | `galtea.revisions.get(revision_id=...)`, or `galtea.metrics_v2.get(metric_id=...)` for the metric |
+| `galtea.metrics.get_by_name(name=...)` | `galtea.metrics_v2.get_by_name(name=...)` |
+| `galtea.metrics.list(...)` | `galtea.metrics_v2.list(...)`: one entry per metric |
+| `galtea.metrics.list(from_created_at=..., to_created_at=...)` | `galtea.metrics_v2.list(from_created_at=..., to_created_at=...)`, as keyword arguments. They also take a `datetime` or a `date` |
+| `galtea.metrics.list(include_legacy=True)` | `galtea.revisions.list(metric_id=...)`: every revision of one metric, legacy ones included |
+| `galtea.metrics.get_analytics_exclusion_impact(metric_id=...)` | `galtea.revisions.get_analytics_exclusion_impact(revision_id=...)` |
+| `galtea.metrics.set_analytics_exclusion(metric_id=..., excluded=True)` | `galtea.revisions.exclude_from_analytics(revision_id=...)` |
+| `galtea.metrics.set_analytics_exclusion(metric_id=..., excluded=False)` | `galtea.revisions.include_in_analytics(revision_id=...)` |
+| `galtea.metrics.delete(metric_id=...)` | Unchanged. `galtea.metrics_v2.delete(metric_id=...)` also deletes a metric with every revision. |
+
+`galtea.metrics_v2.create` differs from `galtea.metrics.create` in four ways:
+
+- `classifier_question` and `test_type` were already deprecated: send `decision_question` and no type.
+- `source` is required. `galtea.metrics.create` accepted a call without it.
+- The positional order changed: `name`, then `source`, `evaluator_model_name` and `judge_prompt`. Pass every argument by keyword, because a positional call from the old order puts each value in the wrong argument without an error.
+- It raises on a failure, such as a metric that already exists, where `galtea.metrics.create` logged the error and returned `None`. Code that checks for `None` never runs its fallback: look the metric up with `galtea.metrics_v2.get_by_name` and catch `EntityNotFoundException` before you create it, as the example below does.
+
+```python
+try:
+    galtea.metrics_v2.get_by_name(name="politeness-check")
+except EntityNotFoundException:
+    galtea.metrics_v2.create(
+        name="politeness-check",
+        source="self_hosted",
+        description="Checks if polite words appear in the output",
+    )
+```
+
+A `galtea.metrics_v2` object holds the name, description and tags that every revision shares. The judge settings, such as `judge_prompt` and `pass_threshold`, are on the revision: read them with `galtea.revisions.get(revision_id=metric.active_revision_id)`. To change them, create a revision with `galtea.revisions.create(metric_id=...)`. It becomes the active one.
+
+## What the new code looks like
+
+Create a metric, then read it:
+
+```python
+metric_v2 = galtea.metrics_v2.create(
+    name=metric_v2_name,
+    source="partial_prompt",
+    evaluator_model_name="GPT-4.1",
+    judge_prompt="Evaluate if the actual_output is polite.",
+    evaluation_params=["input", "actual_output"],
+    description="Checks politeness",
+    tags=["docs"],
+)
+```
+
+```python
+metric_v2 = galtea.metrics_v2.get(metric_id=metric_v2.id)
+```
+
+Create a new revision of it:
+
+```python
+revision = galtea.revisions.create(
+    metric_id=metric_v2.id,
+    name="formal",
+    evaluator_model_name="GPT-4.1",
+    judge_prompt="Evaluate if the actual_output is polite and formal.",
+    evaluation_params=["input", "actual_output"],
+)
+```
+
+## The REST API
+
+The v1 `/metrics` operations that have a `/v2/metrics` or `/v2/revisions` replacement answer with `Deprecation` and `Sunset` headers. Each one names its replacement in the API reference. [Versions and deprecation](/api-reference/versions-and-deprecation) explains the headers.

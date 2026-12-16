@@ -22,10 +22,10 @@ product_id: str = create_test_product(
 )
 
 # A monitor scores production sessions with metrics, not specific metric revisions.
-# Pass the metric's id, `metric.metric_id`, not the revision id `metric.id`.
+# Pass the metric's id, `metric.id`, not the revision id `metric.active_revision_id`.
 # A monitor cannot bind a self-hosted metric: it evaluates production sessions with no caller
 # to supply a score, and a self-hosted metric's score always comes from the caller.
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name=f"monitor-demo-metric-{run_identifier}",
     evaluator_model_name="GPT-4.1",
     source="partial_prompt",
@@ -33,11 +33,9 @@ metric = galtea.metrics.create(
     evaluation_params=["input", "actual_output"],
     description="Metric for monitor documentation",
 )
-if metric is None:
-    raise ValueError("metric is None")
-if metric.metric_id is None:
-    raise ValueError("metric.metric_id is None")
-metric_id: str = metric.metric_id
+if metric.active_revision_id is None:
+    raise ValueError("metric.active_revision_id is None")
+metric_id: str = metric.id
 
 # @start create
 monitor = galtea.monitors.create(
@@ -67,7 +65,7 @@ specification = galtea.specifications.create(
 )
 if specification is None:
     raise ValueError("specification is None")
-galtea.specifications.link_metrics(specification_id=specification.id, metric_ids=[metric.id])
+galtea.specifications.link_metrics(specification_id=specification.id, metric_ids=[metric.active_revision_id])
 
 # @start create_with_specification
 specification_monitor = galtea.monitors.create(

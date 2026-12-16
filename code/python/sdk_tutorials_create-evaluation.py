@@ -67,16 +67,16 @@ print(f"\nAll evaluations submitted for Version ID: {version_id}")
 # @end create_evaluations
 
 # Create a specification with linked metrics so the specification-based evaluation works
-factual_accuracy = galtea.metrics.get_by_name(name="Factual Accuracy")
-if factual_accuracy is None:
-    raise ValueError("Could not find 'Factual Accuracy' metric")
+factual_accuracy = galtea.metrics_v2.get_by_name(name="Factual Accuracy")
+if factual_accuracy.active_revision_id is None:
+    raise ValueError("'Factual Accuracy' has no active revision")
 
 galtea.specifications.create(
     product_id=product_id,
     name="Factually correct answers",
     description="The assistant provides factually correct answers to user questions.",
     type="CAPABILITY",
-    metric_ids=[factual_accuracy.id],
+    metric_ids=[factual_accuracy.active_revision_id],
 )
 
 # @start specification_based_evaluation

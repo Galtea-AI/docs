@@ -1,0 +1,133 @@
+---
+title: 'Update Session'
+sidebarTitle: "Update"
+description: "Update an existing session with metadata and status information"
+---
+
+import { Deprecated } from '/v5.31/snippets/version-tags.mdx';
+
+<Warning>
+  You are reading the docs of Galtea 5.31. [Read this page in the latest version](/sdk/api/session/update).
+</Warning>
+
+## Overview
+
+The `update()` method allows you to modify an existing session after it has been created. This is useful when you need to update session metadata, status, or other properties.
+
+## Parameters
+
+<ResponseField name="session_id" type="string" required>
+  The ID of the session to update.
+</ResponseField>
+
+<ResponseField name="custom_id" type="string" optional>
+  The custom ID associated with the session.
+</ResponseField>
+
+<ResponseField name="status" type="string" optional>
+  The status of the session. Valid values are `PENDING`, `COMPLETED`, `FAILED`. Other string values are sent to the API unchanged, so values added in newer API versions can be used; the API rejects invalid ones.
+</ResponseField>
+
+<ResponseField name="context" type="string" optional>
+  Ignored. The API never stored a context sent on an update. Set the context when you [create the session](/v5.31/sdk/api/session/create).
+
+  <Deprecated name="context" removal="2028-01-17">
+    Passing it warns, and the API deprecates it on `PATCH /sessions/{id}`.
+  </Deprecated>
+</ResponseField>
+
+<ResponseField name="stopping_reason" type="string" optional>
+  The reason the session was stopped. Useful for recording why a conversation ended.
+</ResponseField>
+
+<ResponseField name="metadata" type="object" optional>
+  Metadata to store on the session. It replaces the whole stored object: keys you leave out are removed. It leaves `span_metadata`, the values from OpenTelemetry spans, as it is. To change one key and keep the others, see [Change one metadata key](#change-one-metadata-key).
+</ResponseField>
+
+<ResponseField name="error" type="string" optional>
+  Any error message associated with the session. Useful for tracking failed sessions or sessions that encountered issues.
+</ResponseField>
+
+## Returns
+
+Returns the updated `Session` object.
+
+## Example
+
+```python
+updated_session = galtea.sessions.update(
+    session_id=session_id,
+    custom_id=custom_session_id + "_" + run_identifier,
+    metadata={"updated_at": run_identifier},
+)
+```
+
+## Use Cases
+
+### Recording Session Errors
+
+Store error information when a session encounters issues:
+
+```python
+try:
+    # Your agent logic that might fail
+    raise Exception("Connection timeout")
+except Exception as e:
+    # Record the error in the session
+    galtea.sessions.update(
+        session_id=session.id,
+        error=str(e),
+    )
+```
+
+### Setting Session Metadata
+
+Store metadata on a session. This replaces any metadata the session already holds:
+
+```python
+galtea.sessions.update(
+    session_id=session.id,
+    metadata={
+        "user_tier": "premium",
+        "source": "mobile_app",
+        "language": "en",
+    },
+)
+```
+
+### Change One Metadata Key
+
+An update sends a new metadata object, and the API stores it as sent. To change one key and keep the others, read the stored metadata, change the key, and send the merged object:
+
+```python
+# An update replaces the whole metadata object. To change one key and keep the
+# others, read the stored metadata, change the key, and send the merged object.
+stored = galtea.sessions.get(session_id=session.id).metadata or {}
+galtea.sessions.update(
+    session_id=session.id,
+    metadata={**stored, "user_tier": "enterprise"},
+)
+```
+
+The read and the update are two calls, so two writers that change the same session at the same time can drop each other's keys. Let one writer own the metadata of a session, or send all keys in one update.
+
+A metadata update works on a closed session too. It does not reopen the session, and it does not change a decision that a [Monitor](/v5.31/concepts/product/monitor) already took on it (see [Metadata conditions](/v5.31/concepts/product/monitor#metadata-conditions)).
+
+## Notes
+
+<Note>
+  All fields except `session_id` default to `PydanticUndefined` (from `pydantic_core`).
+  Omit a field (or pass `PydanticUndefined`) to leave it unchanged.
+  Pass `None` to clear `custom_id`, `stopping_reason`, `metadata` or `error`.
+  A `metadata` value replaces the stored object. It does not merge with it.
+  A session always has a status, so `status=None` is refused with a 400.
+  Pass a value to update it.
+</Note>
+
+## Related Methods
+
+- [Create Session](/v5.31/sdk/api/session/create) - Create a new session
+- [Finish Session](/v5.31/sdk/api/session/finish) - Close a session so it becomes eligible for evaluation
+- [Get Session](/v5.31/sdk/api/session/get) - Retrieve a session
+- [Get Session By Custom ID](/v5.31/sdk/api/session/get-by-custom-id) - Retrieve a session by its Custom ID
+- [List Sessions](/v5.31/sdk/api/session/list) - List all sessions

@@ -39,7 +39,7 @@ user_group_id: str = user_group.id
 
 # @start create_human_metric
 # Create a human evaluation metric with user groups
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name="human_helpfulness_" + run_identifier,
     source="human_evaluation",
     judge_prompt=(
@@ -53,8 +53,6 @@ metric = galtea.metrics.create(
     description="A human evaluation metric scored by quality reviewers.",
 )
 
-if metric is None:
-    raise ValueError("Failed to create metric")
 print(f"Created metric: {metric.name} (ID: {metric.id})")
 # @end create_human_metric
 
@@ -68,7 +66,7 @@ specification = galtea.specifications.create(
     type="POLICY",
     dataset_type="ACCURACY",
     test_variant="other",
-    metric_ids=[metric.id],
+    metric_ids=[metric.active_revision_id],
 )
 if specification is None:
     raise ValueError("Failed to create specification")
@@ -107,5 +105,5 @@ if sessions:
 
 # Cleanup
 galtea.products.delete(product_id=product_id)
-galtea.metrics.delete(metric_id=metric.id)
+galtea.metrics_v2.delete(metric_id=metric.id)
 galtea.user_groups.delete(user_group_id=user_group_id)

@@ -14,7 +14,7 @@ load_dotenv()
 galtea = Galtea(api_key=os.getenv("GALTEA_API_KEY"))
 
 # Create a new metric
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name=metric_name,
     source="partial_prompt",
     judge_prompt="""
@@ -40,6 +40,4 @@ metric = galtea.metrics.create(
 )
 # @end example
 
-if metric is None:
-    raise ValueError("metric is None")
-galtea.metrics.delete(metric.id)
+galtea.metrics_v2.delete(metric_id=metric.id)

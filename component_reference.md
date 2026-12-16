@@ -72,7 +72,7 @@ The SDK reference serves every compatible SDK version, so it tags what an older 
 ```mdx
 import { Alpha, Deprecated, Requires } from '/snippets/version-tags.mdx';
 
-<Alpha name="revisions.create">
+<Alpha name="specifications.link_metric_groups">
 </Alpha>
 
 <Deprecated name="test_id" removal="2028-01-17" replacement="dataset_id">
@@ -82,7 +82,7 @@ import { Alpha, Deprecated, Requires } from '/snippets/version-tags.mdx';
 </Requires>
 ```
 
-- `Alpha`: an object the SDK marks `@alpha`. `name` ends with the client attribute or class and the Python name, for example `revisions.create`. Remove the tag when the SDK promotes it.
+- `Alpha`: an object the SDK marks `@alpha`. `name` ends with the client attribute or class and the Python name, for example `specifications.link_metric_groups`. Remove the tag when the SDK promotes it.
 - `Deprecated`: `name` is the deprecated name exactly as the SDK writes it, and `removal` is its SDK removal date (`python3 .github/scripts/release-calendar.py removal-date` on the day it was deprecated). Leave out `replacement` when there is none. Keep the tag until that date.
 - `Requires`: a new SDK item. `sdk` is `>` plus the newest release line when you write the page:
   `{ gh api --paginate repos/Galtea-AI/monorepo/git/matching-refs/heads/releases/ --jq '.[].ref'; gh api --paginate repos/Galtea-AI/monorepo/git/matching-refs/tags/ --jq '.[].ref'; } | python3 .github/scripts/newest-release-line.py`.

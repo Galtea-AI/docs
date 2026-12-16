@@ -44,7 +44,7 @@ try:
     version_id = version.id
 
     # Create a specification with a linked metric so evaluations.run() has something to evaluate
-    _metric = galtea.metrics.get_by_name(name="Role Adherence")
+    _metric = galtea.metrics_v2.get_by_name(name="Role Adherence")
     _spec = galtea.specifications.create(
         product_id=product_id,
         name="Helpful financial information",
@@ -54,7 +54,7 @@ try:
     )
     galtea.specifications.link_metrics(
         specification_id=_spec.id,
-        metric_ids=[_metric.id],
+        metric_ids=[_metric.active_revision_id],
     )
 
     # Create a behavior test linked to the specification, then wait for test cases

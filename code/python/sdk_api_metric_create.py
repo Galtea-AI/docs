@@ -12,7 +12,7 @@ run_identifier = datetime.now().strftime("%Y%m%d%H%M%S")
 galtea = Galtea(api_key="YOUR_API_KEY")
 
 # @start ai_evaluation
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name="accuracy_v1_" + run_identifier,
     evaluator_model_name="GPT-4.1",
     source="partial_prompt",
@@ -27,14 +27,15 @@ metric = galtea.metrics.create(
 )
 # @end ai_evaluation
 
-if metric is None:
-    raise ValueError("metric is None")
-if metric.applicability_scope != "PRODUCTION" or metric.applicability_threshold != 0.3:
+if metric.active_revision_id is None:
+    raise ValueError("metric.active_revision_id is None")
+revision = galtea.revisions.get(revision_id=metric.active_revision_id)
+if revision.applicability_scope != "PRODUCTION" or revision.applicability_threshold != 0.3:
     raise ValueError("the applicability check was not stored")
-galtea.metrics.delete(metric_id=metric.id)
+galtea.metrics_v2.delete(metric_id=metric.id)
 
 # @start self_hosted
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name="accuracy_v1_self_" + run_identifier,
     source="self_hosted",
     tags=["custom", "accuracy"],
@@ -42,9 +43,7 @@ metric = galtea.metrics.create(
 )
 # @end self_hosted
 
-if metric is None:
-    raise ValueError("metric is None")
-galtea.metrics.delete(metric_id=metric.id)
+galtea.metrics_v2.delete(metric_id=metric.id)
 
 # Setup: create a user group for the human evaluation example
 user_group = galtea.user_groups.create(
@@ -56,7 +55,7 @@ if user_group is None:
 user_group_id = user_group.id
 
 # @start human_evaluation
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name="human_eval_v1_" + run_identifier,
     source="human_evaluation",
     judge_prompt="Review the actual output and score it based on helpfulness, accuracy, and tone. Score 1 if the response is helpful and accurate. Score 0 if it is unhelpful or incorrect.",
@@ -67,6 +66,4 @@ metric = galtea.metrics.create(
 )
 # @end human_evaluation
 
-if metric is None:
-    raise ValueError("metric is None")
-galtea.metrics.delete(metric_id=metric.id)
+galtea.metrics_v2.delete(metric_id=metric.id)

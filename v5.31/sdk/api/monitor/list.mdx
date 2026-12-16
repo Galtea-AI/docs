@@ -1,0 +1,67 @@
+---
+title: 'Listing Monitors'
+sidebarTitle: "List"
+description: "List monitors with optional filters."
+---
+
+import { Deprecated } from '/v5.31/snippets/version-tags.mdx';
+
+<Warning>
+  You are reading the docs of Galtea 5.31. [Read this page in the latest version](/sdk/api/monitor/list).
+</Warning>
+
+## Returns
+Returns a list of [Monitor](/v5.31/concepts/product/monitor) objects.
+
+## Example
+```python
+monitors = galtea.monitors.list(
+    product_ids=[product_id],
+    statuses=["ACTIVE"],
+)
+```
+
+## Parameters
+<ResponseField name="product_ids" type="list[string]" optional>
+  Filter monitors by product IDs.
+</ResponseField>
+<ResponseField name="version_ids" type="list[string]" optional>
+  Filter monitors by version IDs.
+</ResponseField>
+<ResponseField name="names" type="list[string]" optional>
+  Filter by exact monitor names.
+</ResponseField>
+<ResponseField name="name" type="string" optional>
+  Filter by partial name match.
+</ResponseField>
+<ResponseField name="statuses" type="list[string | MonitorStatus]" optional>
+  Filter by monitor status.
+  Possible values: `ACTIVE`, `PAUSED`, `CAPPED`, `NO_CREDITS`, `FAILING`. Other string values are sent to the API unchanged, so values added in newer API versions can be used; the API rejects invalid ones.
+</ResponseField>
+<ResponseField name="metric_ids" type="list[string]" optional>
+  Filter by the ids of metrics (`metric.metric_id`). A monitor matches only when it picked the metric
+  directly. A metric it scores only through a bound Specification does not match.
+</ResponseField>
+<ResponseField name="metric_group_ids" type="list[string]" optional>
+  <Deprecated name="metric_group_ids" removal="2028-01-17" replacement="metric_ids">
+  Pass `metric_ids`. The SDK sends the value as `metric_ids`. Passing both raises a `ValueError`.
+  </Deprecated>
+</ResponseField>
+<ResponseField name="from_created_at" type="str | int" default="None">
+  Filter monitors created at or after this timestamp. Accepts ISO 8601 string (e.g., `'2024-01-01T00:00:00Z'`) or Unix timestamp in seconds.
+</ResponseField>
+<ResponseField name="to_created_at" type="str | int" default="None">
+  Filter monitors created at or before this timestamp. Accepts ISO 8601 string (e.g., `'2024-12-31T23:59:59Z'`) or Unix timestamp in seconds.
+</ResponseField>
+<ResponseField name="sort_by_created_at" type="string" optional>
+  Sort monitors by creation date. Valid values are `"asc"` and `"desc"`.
+</ResponseField>
+<ResponseField name="offset" type="int" optional>
+  Number of monitors to skip before starting to collect results. Use for pagination.
+</ResponseField>
+<ResponseField name="limit" type="int" optional>
+  Maximum number of monitors to return in a single request.
+</ResponseField>
+<ResponseField name="id" type="string | list[string]" default="None">
+  The ID or IDs of the monitor(s) to retrieve.
+</ResponseField>

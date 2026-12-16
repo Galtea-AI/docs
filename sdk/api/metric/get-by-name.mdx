@@ -4,12 +4,18 @@ sidebarTitle: "Get By Name"
 description: "Retrieve a specific metric by its name."
 ---
 
+import { Deprecated } from '/snippets/version-tags.mdx';
+
+<Deprecated name="get_by_name" removal="2028-01-17" replacement="galtea.metrics_v2.get_by_name()">
+It returns the active revision of the metric, so its `id` is a revision ID. For the metric itself, use `galtea.metrics_v2.get_by_name()`.
+</Deprecated>
+
 ## Returns
 Returns a [Metric](/concepts/metric) object for the given metric name.
 
 ## Example
 ```python
-metric = galtea.metrics.get_by_name(name=metric_name)
+metric = galtea.metrics_v2.get_by_name(name=metric_name)
 ```
 
 ## Parameters
@@ -27,7 +33,7 @@ The platform looks for the name in two steps:
 A revision can keep its own name after its metric is renamed. In that case the returned `name` is the revision's own name, so it can differ from the name you asked for. Do not compare the returned `name` with the name you passed.
 
 <Tip>
-  Names can change. When you have a metric's ID, call [`galtea.metrics.get`](/sdk/api/metric/get) instead.
+  Names can change. When you have a metric's ID, call [`galtea.metrics_v2.get`](/sdk/api/metric-v2/get) instead. For a revision ID, call [`galtea.revisions.get`](/sdk/api/revision/get).
 </Tip>
 
 ## Errors
@@ -35,4 +41,4 @@ A revision can keep its own name after its metric is renamed. In that case the r
 | Error | Cause |
 |-------|-------|
 | `EntityNotFoundException` | No metric and no active revision carries that name. Import it with `from galtea import EntityNotFoundException`. |
-| `AmbiguousMetricNameException` | No metric holds the name, and more than one active revision carries it as its own name. The API answers 409. Import it with `from galtea import AmbiguousMetricNameException`, then call [`galtea.metrics.get`](/sdk/api/metric/get) with the ID of the metric you mean. |
+| `AmbiguousMetricNameException` | No metric holds the name, and more than one active revision carries it as its own name. The API answers 409. Import it with `from galtea import AmbiguousMetricNameException`, then call [`galtea.metrics_v2.get`](/sdk/api/metric-v2/get) with the ID of the metric you mean. |

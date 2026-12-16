@@ -43,18 +43,23 @@ if behavior_dataset is None:
 
 # Create a specification with linked metrics so the specification-based evaluation
 # examples below work. Reused by every `specification_ids=` snippet in this tutorial.
-role_adherence = galtea_client.metrics.get_by_name(name="Role Adherence")
-conversation_relevancy = galtea_client.metrics.get_by_name(name="Conversation Relevancy")
-knowledge_retention = galtea_client.metrics.get_by_name(name="Knowledge Retention")
-if role_adherence is None or conversation_relevancy is None or knowledge_retention is None:
-    raise ValueError("Could not find the conversational metrics to link")
+role_adherence = galtea_client.metrics_v2.get_by_name(name="Role Adherence")
+conversation_relevancy = galtea_client.metrics_v2.get_by_name(name="Conversation Relevancy")
+knowledge_retention = galtea_client.metrics_v2.get_by_name(name="Knowledge Retention")
+conversation_revision_ids = [
+    role_adherence.active_revision_id,
+    conversation_relevancy.active_revision_id,
+    knowledge_retention.active_revision_id,
+]
+if None in conversation_revision_ids:
+    raise ValueError("A conversational metric to link has no active revision")
 
 conversation_spec = galtea_client.specifications.create(
     product_id=product_id,
     name="Consistent in-role conversation",
     description="The assistant stays in role and gives relevant, consistent answers across the conversation.",
     type="CAPABILITY",
-    metric_ids=[role_adherence.id, conversation_relevancy.id, knowledge_retention.id],
+    metric_ids=conversation_revision_ids,
 )
 
 
@@ -183,11 +188,11 @@ galtea_client.evaluations.create(
 metric_name = "conversation-consistency"
 metric_created = None
 try:
-    metric_created = galtea_client.metrics.get_by_name(metric_name)
+    metric_created = galtea_client.metrics_v2.get_by_name(metric_name)
 except Exception:
     pass
 if metric_created is None:
-    metric_created = galtea_client.metrics.create(
+    metric_created = galtea_client.metrics_v2.create(
         name=metric_name,
         source="self_hosted",
     )
@@ -228,4 +233,4 @@ galtea_client.evaluations.create(
 # === Cleanup ===
 galtea_client.products.delete(product_id=product_id)
 if metric_created:
-    galtea_client.metrics.delete(metric_id=metric_created.id)
+    galtea_client.metrics_v2.delete(metric_id=metric_created.id)

@@ -4,6 +4,38 @@ description: "The updates for Galtea"
 icon: "newspaper"
 ---
 
+<Update label="5.32.0" description="2026-12-16">
+
+## Inline Code Stays Readable in Grey Text
+
+Inline code, such as a metadata pattern on a monitor's Overview tab, now uses the main text color. Before, it took the grey of the sentence around it, which was hard to read in the light theme. In the dark theme, inline code in normal text is also a little brighter.
+
+## SDK Date Filters Take a datetime or a date
+
+Every date filter in the Python SDK, such as `from_created_at`, now also takes a Python `datetime` or `date`. A `date` means midnight UTC, and a `datetime` or ISO string without a timezone is read as UTC. A date-only string such as `'2024-01-01'` now works on the v2 routes too.
+
+## Deactivated Users No Longer Get Organization Emails
+
+A deactivated user no longer gets the organization's credit emails, such as credit warnings. A deactivated owner or admin also stops getting its billing, plan and team emails, such as invoice receipts, renewal reminders and seat limit notices. A monitor alert email also skips the address of a deactivated member.
+
+## Metrics v2 Replaces the v1 Metric Calls
+
+The `/v2/metrics` and `/v2/revisions` API routes, and `galtea.metrics_v2` and `galtea.revisions` in the Python SDK, are no longer alpha, apart from the code-metric dry run and the evaluation on annotated cases. The v1 `/metrics` operations they replace, and every `galtea.metrics` method but `delete`, are deprecated until 2028-01-17: they keep working, and warn with the date and the call to use instead. `galtea.revisions` can now exclude a revision from analytics, include it again, and count what an exclusion affects. See the [migration guide](/sdk/migration-guides/metrics-v2).
+
+## Registration Looks the Same for Every Address
+
+The registration page now shows the same confirmation for every valid email address. If the address already has an account, we send an email that says so and points to sign-in or password reset. If you do not get an email within a few minutes, check your spam folder and try again later, because we send one email per address every three minutes.
+
+## A Failed Test Case Augmentation Answers a Code and a Short Message
+
+When a test case augmentation fails, the status of its task now holds an `error_code` (`GENERATION_FAILED`, `REGION_UNAVAILABLE` or `INTERNAL_ERROR`) and a short `error` message. Before, the answer could also include technical details of the failure, such as a stack trace. The API reference now lists the task states that the `status` field has always held: `PENDING`, `STARTED`, `SUCCESS`, `FAILURE`, `RETRY` and `REVOKED`. Before, it listed `IN_PROGRESS`, `COMPLETED` and `FAILED`, which the field never held.
+
+## Test Case Values in the Endpoint URL
+
+An endpoint connection URL now takes values from each test case in its path and query, such as `{{ context.user_id }}` or `{{ input.user_id }}`, next to `{{ session_id }}` and `{{ galtea_session_id }}`. Test case values and `{{ galtea_session_id }}` are URL-encoded, and `{{ session_id }}` is sent as before, so an agent whose API carries the user in the URL can be tested per user without a proxy in between.
+
+</Update>
+
 <Update label="5.31.0" description="2026-12-16">
 
 ## Form Fields Take Their Name From Their Label

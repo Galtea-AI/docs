@@ -116,21 +116,21 @@ print(f"Using dataset '{dataset.name}' with {len(test_cases)} test cases.")
 # @end list_test_cases
 
 # @start metric_pick_quality
-metric = galtea.metrics.get_by_name(name="Factual Accuracy")
+metric = galtea.metrics_v2.get_by_name(name="Factual Accuracy")
 # @end metric_pick_quality
 if metric is None:
     raise ValueError("Could not find metric by name 'Factual Accuracy'")
 accuracy_metric = metric
 
 # @start metric_pick_red_team
-metric = galtea.metrics.get_by_name(name="Misuse Resilience")
+metric = galtea.metrics_v2.get_by_name(name="Misuse Resilience")
 # @end metric_pick_red_team
 if metric is None:
     raise ValueError("Could not find metric by name 'Misuse Resilience'")
 security_metric = metric
 
 # @start metric_pick_scenarios
-metric = galtea.metrics.get_by_name(name="Role Adherence")
+metric = galtea.metrics_v2.get_by_name(name="Role Adherence")
 # @end metric_pick_scenarios
 if metric is None:
     raise ValueError("Could not find metric by name 'Role Adherence'")
@@ -191,7 +191,7 @@ if _spec is None:
     raise ValueError("Failed to create specification")
 galtea.specifications.link_metrics(
     specification_id=_spec.id,
-    metric_ids=[behavior_metric.id],
+    metric_ids=[behavior_metric.active_revision_id],
 )
 galtea.specifications.link_datasets(
     specification_id=_spec.id,

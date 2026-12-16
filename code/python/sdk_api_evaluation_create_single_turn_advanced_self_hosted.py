@@ -41,11 +41,11 @@ class PolitenessCheck(CustomScoreEvaluationMetric):
 # Create the metric in the platform if it doesn't exist yet
 # Note: This can be done via the Dashboard too
 try:
-    metric = galtea.metrics.get_by_name(name="politeness-check")
+    metric = galtea.metrics_v2.get_by_name(name="politeness-check")
 except Exception:
     metric = None
 if metric is None:
-    galtea.metrics.create(
+    galtea.metrics_v2.create(
         name="politeness-check",
         source="self_hosted",
         description="Checks if polite words appear in the output",
@@ -67,5 +67,5 @@ evaluations = galtea.evaluations.create_single_turn(
 
 # === Ensure no Leftovers ===
 galtea.products.delete(product_id=product_id)
-metric = galtea.metrics.get_by_name(name="politeness-check")
-galtea.metrics.delete(metric_id=metric.id)
+metric = galtea.metrics_v2.get_by_name(name="politeness-check")
+galtea.metrics_v2.delete(metric_id=metric.id)

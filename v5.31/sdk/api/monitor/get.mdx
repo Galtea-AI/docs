@@ -1,0 +1,28 @@
+---
+title: 'Retrieving Monitor'
+sidebarTitle: "Get"
+description: "Retrieve a specific monitor by its ID."
+---
+
+import EntityNotFound from '/v5.31/snippets/entity-not-found.mdx';
+
+<Warning>
+  You are reading the docs of Galtea 5.31. [Read this page in the latest version](/sdk/api/monitor/get).
+</Warning>
+
+## Returns
+Returns a [Monitor](/v5.31/concepts/product/monitor) object for the given monitor ID.
+
+## Example
+```python
+monitor = galtea.monitors.get(monitor_id=monitor.id)
+```
+
+The returned monitor lists `metric_ids` (the ids of the metrics picked directly), `specification_ids` (the bound Specifications) and `scored_metric_ids` (the ids of the metrics the monitor scores today, from both sources). `specification_ids_by_metric_id` maps each metric a bound Specification brings to the Specifications behind it. The old attribute names `metric_group_ids`, `scored_metric_group_ids` and `specification_ids_by_metric_group_id` still read the same values with a deprecation warning until 2028-01-17.
+
+## Parameters
+<ResponseField name="monitor_id" type="string" required>
+  The ID of the monitor you want to retrieve.
+</ResponseField>
+
+<EntityNotFound />
