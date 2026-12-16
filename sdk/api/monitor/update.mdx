@@ -4,6 +4,8 @@ sidebarTitle: "Update"
 description: "Update an existing monitor."
 ---
 
+import { Deprecated } from '/snippets/version-tags.mdx';
+
 ## Returns
 Returns the updated [Monitor](/concepts/product/monitor) object.
 
@@ -26,6 +28,12 @@ To turn the message filter off, so a session is scored whatever its number of me
 galtea.monitors.update(monitor.id, message_conditions=[])
 ```
 
+To turn the metadata filter off, so a session is scored whatever its metadata or version facts:
+```python
+# Turn the metadata filter off, so a session is eligible whatever its metadata.
+galtea.monitors.update(premium_monitor.id, metadata_conditions=[])
+```
+
 To pause or resume a monitor, use [`monitors.pause()`](/sdk/api/monitor/pause) and [`monitors.resume()`](/sdk/api/monitor/resume). Setting `status` here still works. Users may set only `ACTIVE` (resume) or `PAUSED` (pause); `CAPPED`, `NO_CREDITS`, and `FAILING` are system-set and are rejected.
 
 ## Parameters
@@ -38,11 +46,16 @@ To pause or resume a monitor, use [`monitors.pause()`](/sdk/api/monitor/pause) a
 <ResponseField name="version_id" type="string" optional>
   New version to watch. Pass `None` to watch every version of the product.
 </ResponseField>
-<ResponseField name="metric_group_ids" type="list[string]" optional>
-  The new ids of the metrics (`metric.metric_group_id`) to score with. Adding a self-hosted metric
+<ResponseField name="metric_ids" type="list[string]" optional>
+  The new ids of the metrics (`metric.metric_id`) to score with. Adding a self-hosted metric
   raises an error, for the same reason as on create. So does a newly bound
   [decision](/concepts/metric/decision-model) metric when decision metrics are off on the
   deployment. A metric the monitor already binds can still be resent: only a newly bound metric is checked.
+</ResponseField>
+<ResponseField name="metric_group_ids" type="list[string]" optional>
+  <Deprecated name="metric_group_ids" removal="2028-01-17" replacement="metric_ids">
+  Pass `metric_ids`. The SDK sends the value as `metric_ids`. Passing both raises a `ValueError`.
+  </Deprecated>
 </ResponseField>
 <ResponseField name="sampling_percentage" type="number" optional>
   New sampling percentage, from just above `0` up to `100`.
@@ -62,9 +75,14 @@ To pause or resume a monitor, use [`monitors.pause()`](/sdk/api/monitor/pause) a
 <ResponseField name="message_conditions" type="list[MonitorMessageCondition]" optional>
   New conditions on a session's number of messages, joined by AND. The list replaces the stored conditions. Pass `[]` to turn the filter off.
   `None` is refused. At most `10` conditions. Each `MonitorMessageCondition` has a `count` (`messages` or `user_messages`), an `operator` (`lt`, `lte`, `eq`, `gte` or `gt`) and a `value` (an integer from `0` to `200`; `lt` with `0` is refused). A list that no session can meet is refused too, such as `messages` `gt` `5` with `messages` `lte` `3`, or more user messages than the messages allow.
-  The change applies to sessions that close after the update.
+  The change applies to sessions the monitor has not decided yet.
+</ResponseField>
+<ResponseField name="metadata_conditions" type="list[MetadataCondition]" optional>
+  New conditions on the values of a session, joined by AND. The list replaces the stored conditions. Pass `[]` to turn the filter off.
+  `None` is refused. At most `10` conditions. Each `MetadataCondition` has a `source` (`session_metadata`, the default, `version_facts` or `session_spans`), a `key` and a `pattern`, a regular expression (RE2 syntax). See [Metadata conditions](/concepts/product/monitor#metadata-conditions) for how a pattern matches.
+  The change applies to sessions the monitor has not decided yet.
 </ResponseField>
 
 <Note>
-  Only the fields you pass are updated. Any field you omit is left unchanged. Pass `None` to clear `version_id` or `monthly_credit_cap`. The other fields refuse `None`: leave them out to keep their value, or pass an empty list to clear `metric_group_ids`, `specification_ids` or `message_conditions`.
+  Only the fields you pass are updated. Any field you omit is left unchanged. Pass `None` to clear `version_id` or `monthly_credit_cap`. The other fields refuse `None`: leave them out to keep their value, or pass an empty list to clear `metric_ids`, `specification_ids`, `message_conditions` or `metadata_conditions`.
 </Note>

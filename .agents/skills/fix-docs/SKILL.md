@@ -169,7 +169,7 @@ For each code snippet file in scope, check:
 - `SpanType`: `SPAN`, `GENERATION`, `EVENT`, `AGENT`, `TOOL`, `CHAIN`, `RETRIEVER`, `EVALUATOR`, `EMBEDDING`, `GUARDRAIL`
 - `EvaluationStatus`: `PENDING`, `PENDING_HUMAN`, `SUCCESS`, `FAILED`, `SKIPPED`, `CANCELLED`, `OUTDATED`
 - `SpecificationType`: `CAPABILITY`, `INABILITY`, `POLICY`
-- Metric `source`: read `MetricSource` in `sdk/galtea/domain/models/metric.py` (uppercase values; `FULL_PROMPT` is deprecated for creation)
+- Metric `source`: read `MetricSource` in `sdk/galtea/domain/models/metric.py` (uppercase values; `FULL_PROMPT` metrics are disabled and read-only)
 
 **MetricInput Format:**
 The evaluations.create `metrics` parameter accepts:

@@ -5,7 +5,7 @@ Demonstrates how to create, list, get, update, pause, resume, and delete monitor
 
 from datetime import datetime
 
-from galtea import Galtea, MonitorMessageCondition
+from galtea import Galtea, MetadataCondition, MetadataConditionSource, MonitorMessageCondition
 
 from _test_helpers import create_test_product
 
@@ -22,7 +22,7 @@ product_id: str = create_test_product(
 )
 
 # A monitor scores production sessions with metrics, not specific metric revisions.
-# Pass the metric's id, `metric.metric_group_id`, not the revision id `metric.id`.
+# Pass the metric's id, `metric.metric_id`, not the revision id `metric.id`.
 # A monitor cannot bind a self-hosted metric: it evaluates production sessions with no caller
 # to supply a score, and a self-hosted metric's score always comes from the caller.
 metric = galtea.metrics.create(
@@ -35,15 +35,15 @@ metric = galtea.metrics.create(
 )
 if metric is None:
     raise ValueError("metric is None")
-if metric.metric_group_id is None:
-    raise ValueError("metric.metric_group_id is None")
-metric_group_id: str = metric.metric_group_id
+if metric.metric_id is None:
+    raise ValueError("metric.metric_id is None")
+metric_id: str = metric.metric_id
 
 # @start create
 monitor = galtea.monitors.create(
     name="Production quality monitor",
     product_id=product_id,
-    metric_group_ids=[metric_group_id],
+    metric_ids=[metric_id],
     # Optional: watch a single version. Omit to watch every version of the product.
     # version_id="your-version-id",
     sampling_percentage=10,  # score 10% of production sessions (default)
@@ -75,12 +75,35 @@ specification_monitor = galtea.monitors.create(
     product_id=product_id,
     specification_ids=[specification.id],
     # Optional: add metrics too. The monitor scores the union of both.
-    # metric_group_ids=[metric_group_id],
+    # metric_ids=[metric_id],
 )
 # @end create_with_specification
 
 if specification_monitor is None:
     raise ValueError("specification_monitor is None")
+
+# @start create_with_metadata_conditions
+premium_monitor = galtea.monitors.create(
+    name="Premium customers monitor",
+    product_id=product_id,
+    metric_ids=[metric_id],
+    # Score only sessions whose metadata says customer_type "premium" and a region that starts with "eu-",
+    # served by a version whose facts say model "gpt-4o".
+    metadata_conditions=[
+        MetadataCondition(key="customer_type", pattern="^premium$"),
+        MetadataCondition(key="region", pattern="^eu-"),
+        MetadataCondition(source=MetadataConditionSource.VERSION_FACTS, key="model", pattern="^gpt-4o$"),
+    ],
+)
+# @end create_with_metadata_conditions
+
+if premium_monitor is None:
+    raise ValueError("premium_monitor is None")
+assert [(condition.source, condition.key, condition.pattern) for condition in premium_monitor.metadata_conditions] == [
+    ("session_metadata", "customer_type", "^premium$"),
+    ("session_metadata", "region", "^eu-"),
+    ("version_facts", "model", "^gpt-4o$"),
+]
 
 # @start get
 monitor = galtea.monitors.get(monitor_id=monitor.id)
@@ -103,6 +126,11 @@ galtea.monitors.update(monitor.id, sampling_percentage=25)
 galtea.monitors.update(monitor.id, message_conditions=[])
 # @end update_message_conditions
 
+# @start update_metadata_conditions
+# Turn the metadata filter off, so a session is eligible whatever its metadata.
+galtea.monitors.update(premium_monitor.id, metadata_conditions=[])
+# @end update_metadata_conditions
+
 # @start update_specifications
 # Replace the bound Specifications. Pass an empty list to unbind them all.
 # The monitor must keep at least one metric or Specification.
@@ -124,3 +152,4 @@ galtea.monitors.delete(monitor_id=monitor.id)
 # @end delete
 
 galtea.monitors.delete(monitor_id=specification_monitor.id)
+galtea.monitors.delete(monitor_id=premium_monitor.id)

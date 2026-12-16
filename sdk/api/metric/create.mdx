@@ -152,6 +152,7 @@ human_transfer_metric = galtea.metrics.create(
 <ResponseField name="evaluation_params" type="list[string]" optional>
   Evaluation parameters to include in the judge prompt. These parameters are prepended to the judge prompt to construct the final evaluation prompt.
   To check the available evaluation parameters, see the [Evaluation Parameters](/concepts/metric#param-evaluation-parameters) section.
+  `traces` is the deprecated name of `spans`: the API accepts it until 2028-01-17, and the SDK warns when you send it.
 
   <Note>
     Only applicable for AI Evaluation and Human Evaluation metrics. For `decision`, leave it out: the API derives it from the `{{ param }}` placeholders in every text of the question. If you send it, it must list exactly those names. Only the [allowed placeholders](/concepts/metric/decision-model#allowed-placeholders) are accepted.
@@ -161,14 +162,14 @@ human_transfer_metric = galtea.metrics.create(
   The one question a [decision](/concepts/metric/decision-model) metric asks. Required when `source` is `decision`, and refused for every other source. Write it in English. A plain dict with snake_case or camelCase keys is also accepted; it needs a `type` of `"yes_no"` or `"scale"`.
 
   `DecisionYesNoQuestion`:
-  - `instructions`: 1 to 2000 characters, naming at least one evaluation parameter as a `{{ name }}` placeholder.
+  - `instructions`: 1 to 2000 characters, counting each `{{ spans }}` as `{{ traces }}`, naming at least one evaluation parameter as a `{{ name }}` placeholder.
   - `good_answer`: `"yes"` or `"no"`. Required, with no default.
-  - `criteria`: optional `DecisionYesNoCriteria(yes, no)`, each side at most 1000 characters, to refine what yes and no mean.
+  - `criteria`: optional `DecisionYesNoCriteria(yes, no)`, each side at most 1000 characters, counting each `{{ spans }}` as `{{ traces }}`, to refine what yes and no mean.
 
   `DecisionScaleQuestion`:
   - `instructions`: same rules as above.
-  - `levels`: a list of `DecisionScaleLevel(description, score)`, worst first. 2 to 10 levels, or 2 to 9 with `does_not_apply`. Each `description` is 1 to 1000 characters. Each `score` is from 0 to 1 and must not go down from the worst level to the best. Set a score on every level, or on none: with none, the API spaces the scores evenly. `evenly_spaced_levels(descriptions)` builds the levels with those scores.
-  - `does_not_apply`: optional text of an extra level, 1 to 1000 characters. When it is the most probable answer, the evaluation is skipped.
+  - `levels`: a list of `DecisionScaleLevel(description, score)`, worst first. 2 to 10 levels, or 2 to 9 with `does_not_apply`. Each `description` is 1 to 1000 characters, counting each `{{ spans }}` as `{{ traces }}`. Each `score` is from 0 to 1 and must not go down from the worst level to the best. Set a score on every level, or on none: with none, the API spaces the scores evenly. `evenly_spaced_levels(descriptions)` builds the levels with those scores.
+  - `does_not_apply`: optional text of an extra level, 1 to 1000 characters, counting each `{{ spans }}` as `{{ traces }}`. When it is the most probable answer, the evaluation is skipped.
 
   Placeholders may also appear in the yes/no criteria, the level descriptions and the `does_not_apply` text. The SDK sends the question as given, and the API checks these rules. When the API refuses it, `create` prints the API's message and returns `None`.
 </ResponseField>
@@ -186,10 +187,10 @@ human_transfer_metric = galtea.metrics.create(
   - `"all"`: every session.
   - `"none"`: no check. This is the default for a `self_hosted`, `human_evaluation` or G-Eval (deprecated) metric.
 
-  The API refuses any other value than `"none"` for a `self_hosted`, `human_evaluation` or G-Eval (deprecated) metric, and `create` returns `None`. A metric that scores only `traces` never gets the check: it defaults to `"none"` and refuses any other value. A metric that scores `traces` and another field is checked without traces: on each turn's `input` and `actual_output` and its other fields. For a decision metric, the fields it scores are the placeholders of its question, so a question whose only placeholder is `traces` turns the check off. The check runs only where your deployment enables it. The scope is fixed when you create the metric: to use another one, create a revision of the metric. Read it back as `metric.applicability_scope`.
+  The API refuses any other value than `"none"` for a `self_hosted`, `human_evaluation` or G-Eval (deprecated) metric, and `create` returns `None`. A metric that scores only `spans` never gets the check: it defaults to `"none"` and refuses any other value. A metric that scores `spans` and another field is checked without spans: on each turn's `input` and `actual_output` and its other fields. For a decision metric, the fields it scores are the placeholders of its question, so a question whose only placeholder is `spans` turns the check off. `traces` is the deprecated name of `spans`, accepted until 2028-01-17, and a metric you read back lists it as `traces` until that date. The check runs only where your deployment enables it. The scope is fixed when you create the metric: to use another one, create a revision of the metric. Read it back as `metric.applicability_scope`.
 </ResponseField>
 <ResponseField name="applicability_threshold" type="float" optional>
-  The lowest probability, from 0 to 1, that the metric applies to a session at which the metric is judged. A session below it is skipped. When omitted, the API uses `0.5`, and `metric.applicability_threshold` reads `None`. The API refuses it for a `self_hosted`, `human_evaluation` or G-Eval (deprecated) metric, and for a metric that scores only `traces`. It is fixed when you create the metric: to use another one, create a revision of the metric. See [Applicability check](/concepts/metric#applicability-check).
+  The lowest probability, from 0 to 1, that the metric applies to a session at which the metric is judged. A session below it is skipped. When omitted, the API uses `0.5`, and `metric.applicability_threshold` reads `None`. The API refuses it for a `self_hosted`, `human_evaluation` or G-Eval (deprecated) metric, and for a metric that scores only `spans`. It is fixed when you create the metric: to use another one, create a revision of the metric. See [Applicability check](/concepts/metric#applicability-check).
 </ResponseField>
 <ResponseField name="user_group_ids" type="list[string]" optional>
   A list of [user group](/concepts/user-group) IDs to associate with this metric. Only applicable when `source` is `human_evaluation`, and required then: the API refuses a Human Evaluation metric with no group. Each group must belong to your organization.

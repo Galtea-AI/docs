@@ -66,6 +66,14 @@ Evaluations follow a specific lifecycle:
   <Step title="Completion">Once processed, the status changes to "completed" and the [results](/concepts/product/version/session/evaluation#evaluation-properties) are available</Step>
 </Steps>
 
+## Credits
+
+Each evaluation that the evaluator scores holds 2 credits while it runs. The hold starts when the evaluation is created and ends when it ends. A result charges its real cost from the hold and returns the rest. A failure, a skip, a delete, or an evaluation still pending after 24 hours returns the whole hold. A self-hosted score and an evaluation waiting for a human review hold nothing, and an organization that allows overage holds nothing.
+
+Held credits stay in the balance, but new work cannot spend them. A request that asks for more evaluations than the free credits cover creates the ones that fit, and skips the rest. For example, with 100 free credits, a request for 300 evaluations runs 50 of them and skips 250. A skipped evaluation's error message starts with "Insufficient credits to create evaluations", and you can retry it when credits are free again. A retry follows the same rule: it retries the evaluations that fit and leaves the others as they were, with their own error. The credit message appears only in the `errors` of the retry call.
+
+The evaluations of a [Run](/concepts/product/run#credits) conversation use credits that the conversation reserved before it started, so other work cannot take those credits first.
+
 ## SDK Integration
 
 The Galtea SDK allows you to create, view, and manage evaluations programmatically. This is particularly useful for organizations that want to automate their evaluation process or integrate it into their CI/CD pipeline.
@@ -92,14 +100,14 @@ Once an evaluation completes, the following fields are available:
   - **Failed**: The evaluation encountered an error during processing. Check the `canRetry` field to determine if this evaluation can be retried. An evaluation that stays **Pending** for longer than 24 hours (configurable with `EVALUATION_PENDING_TIMEOUT_HOURS` on an on-premise deployment) is marked **Failed** with `canRetry` set, so you can retry it.
   - **Skipped**: The evaluation could not produce a score. The error message names the cause. Common causes are:
     - Metric validation failed, for example a required parameter is missing.
-    - The organization ran out of credits.
+    - The organization ran out of credits. Credits that running conversations of a [Run](/concepts/product/run#credits) or other pending evaluations hold do not count, so an evaluation is skipped when only held credits remain. [Credits](#credits) explains the hold.
     - The metric could not read the actual output, for example plain text where [JSON Field Match](/concepts/metric/json-field-match) expects a JSON object. `canRetry` is `true`, but a retry reads the same stored output.
     - A [JSON Field Match](/concepts/metric/json-field-match) metric could not use the test case's expected output: it is not valid JSON, it is nested too deeply or holds a number too long to read, it is not a JSON object, or a [field rule](/concepts/metric/json-field-match#field-rules) in it is invalid. The error message names the field and the problem. Fix the test case and retry: a retry reads the current test case.
     - The judge model was unavailable.
     - The traces of the session are too long for the judge. The error message gives the trace size and the budget. `canRetry` is `true`, but a retry reads the same traces and fails the same way. Evaluate a session with fewer spans. [How the judge reads traces](/concepts/metric/judge-traces) explains the two causes.
     - A file attached to the evaluated turns cannot reach the judge. On deployments that send files to the judge, this covers a file that the judge model does not read, a file that is missing, empty or over the size limit, and a judge model that refuses the file. The error message names the files, and for a refusal it adds the provider's own reason. No credits are charged, and `canRetry` is `false`, because a retry sends the same files. Pick a metric whose judge model reads that kind of file, or log the extracted text as the turn input or output. The [file rule on the Trace page](/concepts/product/version/session/trace#param-input-files) lists every cause.
-    - The evaluator model's content safety filter blocked the request. This covers a metric that an LLM judge scores with a full prompt or a partial prompt. A retry uses the same model, so evaluate the session with a metric that uses a different evaluator model. For G-Eval based built-in metrics, a blocked request also ends as Skipped, and a filtered reply can end as Failed. Neither shows this advice.
-    - The judge's answer was cut off by the metric's own `max_output_tokens`. This covers a metric that an LLM judge scores with a full prompt or a partial prompt. A retry uses the same metric and the same limit, so create a revision of the metric with a higher `max_output_tokens`, or none, and evaluate the session again with that revision.
+    - The evaluator model's content safety filter blocked the request. This covers a metric that an LLM judge scores with a partial prompt. A retry uses the same model, so evaluate the session with a metric that uses a different evaluator model. For G-Eval based built-in metrics, a blocked request also ends as Skipped, and a filtered reply can end as Failed. Neither shows this advice.
+    - The judge's answer was cut off by the metric's own `max_output_tokens`. This covers a metric that an LLM judge scores with a partial prompt. A retry uses the same metric and the same limit, so create a revision of the metric with a higher `max_output_tokens`, or none, and evaluate the session again with that revision.
     - A [decision](/concepts/metric/decision-model) question's **Does not apply** level was the most probable answer, the input was too long for the decision model, or the decision model's content safety filter blocked the request. After a block, a retry uses the same model, so evaluate the session with a metric that uses a different decision model.
     - The [applicability check](/concepts/metric#applicability-check) found that the metric does not apply to the session. The message gives the probability that it applies and the metric's threshold. No credits are charged, and `canRetry` is `false`, because a retry asks the same question about the same session.
     - The session is too large to send to the evaluator. This is rare and usually comes from large files sent inline in the traces. The message gives the size and the limit, and `canRetry` is `false`, because a retry sends the same session.
@@ -172,7 +180,7 @@ Once an evaluation completes, the following fields are available:
 </ResponseField>
 
 <ResponseField name="Judge Trace Chars" type="Number" optional>
-  The size of the traces the judge read, in characters as the judge reads them, before any shortening. Read-only and set by the API. Null when the metric does not score `traces`, for an evaluation scored before Galtea recorded it, and for a skipped evaluation, which stores no trace size. See [How the judge reads traces](/concepts/metric/judge-traces) for this field and the two below.
+  The size of the traces the judge read, in characters as the judge reads them, before any shortening. Read-only and set by the API. Null when the metric does not score `spans`, for an evaluation scored before Galtea recorded it, and for a skipped evaluation, which stores no trace size. See [How the judge reads traces](/concepts/metric/judge-traces) for this field and the two below.
 </ResponseField>
 
 <ResponseField name="Judge Trace Budget Chars" type="Number" optional>

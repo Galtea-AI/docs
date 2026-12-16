@@ -127,6 +127,10 @@ The SDK allows you to list existing products, retrieve specific products by thei
   Reads the output of each turn from a named non-LLM span, for a reply that no LLM call produced. It has the same four parts as the input source rule. Leave it `null` to follow the rule of the organization. A version rule overrides this one. Set it in **Advanced Options** of the product edit form, or with `POST /products` or `PATCH /products/{id}`. See [Recover Replies That Do Not Come from the LLM](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#recover-replies-that-do-not-come-from-the-llm).
 </ResponseField>
 
+<ResponseField name="OpenTelemetry Session Metadata Rules (otelSessionMetadataRules)" type="Object[]" optional>
+  Rules that copy a value from a span into the session's span values (`session_spans`), one rule per key. Each rule is a source rule plus `key`. Every distinct value is kept, up to the cap. A version rule for a key replaces the product rule for that key. Set it in **Advanced Options** of the product edit form, or with `POST /products` or `PATCH /products/{id}`. See [Set Session Metadata from a Span Value](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#set-session-metadata-from-a-span-value).
+</ResponseField>
+
 <ResponseField name="Closed Session Inference Creation Policy" type="Enum" optional>
   What happens when you try to add an inference to a session that is already closed.
   Possible values:
@@ -157,7 +161,7 @@ The SDK allows you to list existing products, retrieve specific products by thei
   - `Translation`: renders the input in another language.
   - `Correction`: fixes errors in the input, such as grammar or code.
   - `Agentic Workflow`: plans and runs several steps or tools to reach a goal.
-  - `Software Development`: an agent that writes, reviews, tests or fixes source code.
+  - `Software Development`: an agent that writes, reviews, tests or fixes source code. When the dashboard generates the specifications of a product with this task, the list ends with a critical "Passes the tests" specification, linked to the [Fail-to-pass](/concepts/metric/fail-to-pass) and [Pass-to-pass](/concepts/metric/pass-to-pass) metrics.
   - `Other`: none of the tasks above.
   <Info>The onboarding AI pre-fills a suggestion. Change it or clear it at any time in the dashboard or through the API; the SDK only reads it. An unset value means the product is unclassified.</Info>
 </ResponseField>

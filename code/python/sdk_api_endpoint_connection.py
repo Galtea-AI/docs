@@ -205,6 +205,7 @@ try:
 
     # @start test_no_id
     test_result = galtea.endpoint_connections.test(
+        product_id=product_id,
         url="https://api.example.com/v1/chat",
         http_method="POST",
         auth_type="BEARER",

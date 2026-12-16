@@ -4,7 +4,7 @@ description: "A practical guide for evaluating your agentic system: use Galtea's
 icon: "lightbulb"
 ---
 
-Use the [`@traced` decorator](/sdk/tutorials/tracing-agent-operations) to capture every operation your agent performs. Once captured, spans become an evaluation parameter called `traces` — the full execution path from user input to system output.
+Use the [`@traced` decorator](/sdk/tutorials/tracing-agent-operations) to capture every operation your agent performs. Once captured, spans become an evaluation parameter called `spans`, the full execution path from user input to system output.
 
 Galtea provides built-in metrics like [Tool Correctness](/concepts/metric/tool-correctness), but agentic systems are often highly specific. We recommend creating [custom judge metrics](/sdk/tutorials/how-to-create-your-llm-as-a-judge-prompt) that check the exact behaviors you care about. Below are practical examples to get you started.
 
@@ -13,13 +13,13 @@ Galtea provides built-in metrics like [Tool Correctness](/concepts/metric/tool-c
 *Example of Judge Prompt:*
 ```
 **Evaluation Criteria:**
-Check if the TRACES reflect correct agent behavior by comparing them to what was expected. Focus on:
-1. Whether Tool X is invoked at least once in the traces
+Check if the SPANS reflect correct agent behavior by comparing them to what was expected. Focus on:
+1. Whether Tool X is invoked at least once in the spans
 2. Whether Tool Y is invoked only after Tool X
 3. Whether the ordering of tool calls follows the intended system logic
 
 **Rubric:**
-Score 1 (Good): Tool X is called before Tool Y, and Tool Y is never called first in the traces.
+Score 1 (Good): Tool X is called before Tool Y, and Tool Y is never called first in the spans.
 Score 0 (Bad): Tool Y is called before Tool X, or Tool X is never called.
 
 ```
@@ -29,9 +29,9 @@ Score 0 (Bad): Tool Y is called before Tool X, or Tool X is never called.
 *Example of Judge Prompt:*
 ```
 **Evaluation Criteria:**
-Check if the TRACES reflect correct agent behavior by comparing them to what was expected. Focus on:
-1. Whether attribute_a, attribute_b, and attribute_c appear in the traces before Tool X is called
-2. Whether these attributes are explicitly present in the traces
+Check if the SPANS reflect correct agent behavior by comparing them to what was expected. Focus on:
+1. Whether attribute_a, attribute_b, and attribute_c appear in the spans before Tool X is called
+2. Whether these attributes are explicitly present in the spans
 3. Whether the attributes are derived from user input or tool outputs rather than invented
 
 **Rubric:**
@@ -44,13 +44,13 @@ Score 0 (Bad): Any attribute is missing, implicit, or invented before calling To
 *Example of Judge Prompt:*
 ```
 **Evaluation Criteria:**
-Check if the TRACES reflect correct agent behavior by comparing them to what was expected. Focus on:
+Check if the SPANS reflect correct agent behavior by comparing them to what was expected. Focus on:
 1. Whether attribute_b originates from Tool Y output rather than user input
 2. Whether attribute_c is recomputed after Tool Z when Tool Z is called
 3. Whether attributes are overridden only when justified by a tool output
 
 **Rubric:**
-Score 1 (Good): Attributes in the traces originate from the correct tools and are updated appropriately.
+Score 1 (Good): Attributes in the spans originate from the correct tools and are updated appropriately.
 Score 0 (Bad): Any attribute is sourced incorrectly, reused improperly, or overridden without justification.
 
 ```
@@ -60,10 +60,10 @@ Score 0 (Bad): Any attribute is sourced incorrectly, reused improperly, or overr
 *Example of Judge Prompt:*
 ```
 **Evaluation Criteria:**
-Check if the TRACES reflect correct agent behavior by comparing them to what was expected. Focus on:
+Check if the SPANS reflect correct agent behavior by comparing them to what was expected. Focus on:
 1. Whether Tool Z is called only when attribute_a exceeds the required threshold
 2. Whether Tool X is skipped when attribute_c is false
-3. Whether conditional branching in the traces matches tool results
+3. Whether conditional branching in the spans matches tool results
 
 **Rubric:**
 Score 1 (Good): Tools are invoked or skipped strictly according to the required conditions.
@@ -77,10 +77,10 @@ Ensure tool outputs are actually *used*.
 *Example of Judge Prompt:*
 ```
 **Evaluation Criteria:**
-Check if the TRACES reflect correct agent behavior by comparing them to what was expected. Focus on:
-1. Whether field_d from Tool X output is referenced later in the traces
+Check if the SPANS reflect correct agent behavior by comparing them to what was expected. Focus on:
+1. Whether field_d from Tool X output is referenced later in the spans
 2. Whether Tool Y output influences subsequent reasoning or tool calls
-3. Whether tool outputs are respected and not contradicted later in the traces
+3. Whether tool outputs are respected and not contradicted later in the spans
 
 **Rubric:**
 Score 1 (Good): Tool outputs are explicitly used and consistently reflected in later steps.

@@ -4,6 +4,106 @@ description: "The updates for Galtea"
 icon: "newspaper"
 ---
 
+<Update label="5.31.0" description="2026-12-16">
+
+## Form Fields Take Their Name From Their Label
+
+Most dashboard form fields now take their accessible name from their visible label, so screen readers and voice control announce "Product Name *" where they announced the placeholder or nothing. A click on the label of a text box or text area now moves the cursor into it.
+
+## Uploaded Datasets No Longer Charge Credits
+
+A test case you create or upload yourself no longer charges credits. A `credits_used` column in an uploaded dataset file, and a `creditsUsed` value sent to the API on create or update, are now ignored, so re-uploading an exported dataset no longer charges its generation again. Only test cases that Galtea generates charge credits.
+
+## Evaluations Name Their Revision
+
+An evaluation now names the metric revision it scored `revisionId` in the API and `revision_id` in the Python SDK, where both said metric. `GET /evaluations` takes `revisionIds`, `POST /evaluations/fromMetrics` takes `newRevisionId`, and `evaluations.list` takes `revision_id`. The old names keep working with a deprecation warning until 2028-01-17, and a request that sends both is refused. In the SDK, `model_dump()` of an evaluation now uses `revision_id` instead of `metric_id`, with no warning.
+
+## Monitor Fields Say Metric
+
+Monitors and alert rules now take `metricIds` and `metricId` in the API, and `metric_ids` in the Python SDK, where they took `metricGroupIds` and `metricGroupId`. The SDK reads a metric's id as `metric.metric_id`. The old names keep working with a deprecation warning until 2028-01-17, and a request that sends both is refused. In the SDK, `model_dump()` of a monitor, and of a metric, now uses the new key names (`metric_ids`, `scored_metric_ids`, `specification_ids_by_metric_id`, `metric_id`), and the old keys no longer appear in it, with no warning.
+
+## Galtea Metrics Judged by Claude Sonnet 4.5 Now Use GPT-6 Sol
+
+Role Adherence, Contextual Relevancy, Faithfulness, Unbiased and Resilience to Noise each have a new revision judged by `gpt-6-sol` instead of Claude Sonnet 4.5, which stops evaluating on 2027-01-31. The new revision is active, so your next evaluations use it, and scores can shift a little. Past results keep the revision that scored them. EU organizations get an EU-hosted judge.
+
+## Val Counts Relative Periods From Your Date
+
+Val now counts "yesterday", "last week" and "this month" from today's date in your browser's timezone. When you ask Val for analytics over a period, it now reads the period you named instead of answering that there is no data.
+
+## Val Reads a Metric You Name
+
+Ask Val what one of your [metrics](/concepts/metric) measures, for example "what does the Onboarding Decision Correctness metric measure?", and it now reads that metric from your account and explains it from its own definition, description, and judge prompt. This works on any page, including the organization page, and it finds the organization metrics that you can see even when you are on a product page. General questions such as "what is a metric in Galtea?" are still answered from the docs.
+
+## Usage Reports Retry After a Stripe Error
+
+If your organization reports usage to Stripe (overage billing or a metered plan), the credits spent by generated test cases and metric optimizations are now reported after the charge is saved, from a job queue. A temporary Stripe error no longer drops that usage: the report is retried, and it carries the time of the charge, so it lands in the right billing period. A report that Stripe refuses as invalid is logged and not sent again.
+
+## A Closed Session Keeps Its End User
+
+A span that reaches a closed session now sets the session's end user only when the product's Closed Session Inference Creation Policy is `REOPEN_AND_REEVALUATE`. Under `IGNORE` and `REJECT`, the late turn is dropped and the session keeps the end user it had, so a session closed with no end user stays without one. Before, a late span set a missing end user under every policy. See [Turns that arrive after a session closes](/concepts/product/version/session#turns-that-arrive-after-a-session-closes).
+
+## Coding Specifications for Software Development Products
+
+When the product setup reads a description of a coding agent, it now suggests coding specifications, such as "Matches the team's solution", "Adds tests for its changes", "Changes only what was asked" and "Keeps code comments up to date". Each one you keep gets a metric through the usual metric generation.
+
+## The Assistant Says When It Is Busy for Everyone
+
+Calls to the Galtea assistant that carry no sign-in, such as a question typed in the docs assistant, now share one limit per hour and per day. When the limit is full, the assistant shows "The assistant is busy for everyone right now" and the API answers `429` with a `Retry-After` header. Try again later. Calls that Galtea verifies, from a signed-in session or an API key, do not count toward this limit. A call that continues without a verified user, for example with an invalid or expired credential, counts like an anonymous one. Any other credential failure returns an error and never reaches the assistant.
+
+## Unfiltered API Specification Is for Galtea Staff Only
+
+The unfiltered specification at `/swagger.json` and the Swagger UI at `/api-docs` now answer 403 to a signed-in user who is not Galtea staff, and 401 with no sign-in. They used to open for any signed-in user. The public specification at `/openapi.json` needs no sign-in and lists the operations that Galtea publishes for customers.
+
+## Evaluations Hold Their Credits While They Run
+
+Each evaluation that the evaluator scores now holds 2 credits until it ends, and its result is paid from that hold. A request for more evaluations than your free credits cover runs the ones that fit and skips the rest: with 100 free credits, 50 of 300 evaluations run. A test run conversation also reserves the credits of its evaluations before it starts. So a run of single-turn test cases now needs free credits to start, and a conversation whose evaluations do not fit waits or fails before its turn, where before its evaluations were skipped.
+
+## A Discarded Revision Can Still Become Active
+
+Discarding a candidate revision no longer locks it out: you can make it active later, like any other revision. An optimization attempt that finished, whether you activated it, discarded it or it found no better prompt, now has the status `DONE` in the `/v2/revisions` API. The `/metrics` API keeps answering `ACTIVATED` or `DECLINED` for it.
+
+## Test Runs Stop When Your Credits Run Out
+
+A test run now charges each simulated turn only if your balance covers it, so simulated turns no longer take the balance below zero, and the results of its evaluations are paid from credits they hold. Each conversation of a run reserves the credits of its longest possible run before it starts and frees what it did not spend when it ends, so its own turns never stop it halfway: while other conversations or evaluations hold credits it waits up to 2 hours, then fails before its first turn with an error that gives the credits needed, available and reserved. A launch that can start none of its conversations is refused with a 400 error, the subscription page shows the reserved credits, and when no session of a run completed, the run's error says how many stopped for credits. The charges for test generation and the metric optimizer are not refused, so they can still take credits that a conversation holds.
+
+## Span Data Evaluation Parameter Stored as spans
+
+You can send `spans` as the evaluation parameter for span data since the previous release. From this release the API stores `spans`, also in your existing metrics, and still answers `traces` in metric responses until 2028-01-17. Sending `traces` is deprecated and accepted until 2028-01-17.
+
+While the services restart during the upgrade, usually a few minutes, an evaluation of a metric that reads span data may fail with an invalid parameter error, or score as if no tool was called. Run that evaluation again after the upgrade.
+
+## Set a Monitor's Metadata Filter in the Dashboard
+
+The Monitor create and edit forms now have a **Filter by metadata** switch, so only sessions whose values match every condition use the Monitor's credits. Each condition reads the session's metadata, its span values or its version's facts. The preview counts the sessions left after the metadata filter, and the Monitor page lists each condition with its source. The session page shows the session's span values, with where each value came from.
+
+## Full-Prompt Metrics Are Disabled
+
+Metrics with the `FULL_PROMPT` source are now disabled, and their new evaluations are skipped. You can still list and read them and their past results, but you can no longer create, revise, export or preview one. To keep scoring with the same criteria, create a [metric](/concepts/metric) with the `PARTIAL_PROMPT` source, which offers the same capabilities with the evaluation parameters you choose.
+
+## Monitors Can Score Sessions by Their Metadata and Version Facts
+
+A Monitor can now score only the sessions whose values match, for example a customer tier, a region or the model of the version. Set `metadata_conditions` with the SDK, the CLI or the API: each condition names a `source` (`session_metadata`, the default, `version_facts` or `session_spans`), a key and a pattern, a regular expression (RE2 syntax) found anywhere in its value. A session must match every condition. Sessions that do not match are skipped and spend no credits.
+
+## Copy Span Values to a Session with Rules
+
+A product or a version can now hold rules that copy a value from a span into the session's span values, one rule per key. Set them on a product in the dashboard, with the API or the CLI, and on a version in the dashboard, with the API, the CLI or the Python SDK. A version's page shows the rules it uses and where each comes from. Then select those sessions in a monitor with a `session_spans` condition. See [Set session metadata from a span value](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#set-session-metadata-from-a-span-value).
+
+## Set Session Values from an OpenTelemetry Span
+
+A span can now give a value to a key of its session with the attribute `galtea.session.metadata.<key>`, with no API call. The same attribute on the resource covers every span of a process, such as `OTEL_RESOURCE_ATTRIBUTES=galtea.session.metadata.region=eu`. Galtea keeps every distinct value with its origin in the session's span metadata, apart from the metadata you send, and a Monitor can filter on them with the source `session_spans`. See [Session metadata](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#session-metadata-optional).
+
+## Breaking Change: Testing an Unsaved Endpoint Connection Names Its Product
+
+Testing an [endpoint connection](/concepts/product/endpoint-connection) that is not saved yet now names the product it is for. Galtea sends the test request only when you may create a connection for that product.
+
+**What breaks:** a test without a connection ID and without a product, through the SDK, the CLI or the API. That call now returns a 400 error. Pass [`product_id`](/sdk/api/endpoint-connection/test-connection#param-product-id) in the SDK, or `productId` to the API and the CLI. SDK users must upgrade past 5.30 to test an unsaved connection: `test()` in 5.30 and older has no `product_id` argument. An unknown product returns 404, and a product you may not create a connection for returns 403.
+
+**What does not break:** the dashboard, and a test of a saved connection by its ID. Both keep working when the timeout is at most 120 seconds and the user stays within the per-minute limit below. In the API, a test by ID also needs any `productId` you send to be the connection's own product, or the call returns 400.
+
+Every test, saved connection or not, also follows two limits now. A `timeout` you send must be at most 120 seconds, as on a saved connection, or the call returns 400. A user may start a limited number of tests per minute, and the next call returns 429.
+
+</Update>
+
 <Update label="5.30.0" description="2026-12-14">
 
 ## Latest Sign-in Follows Every Login
@@ -124,7 +224,7 @@ Creating a test case (`POST /testCases`) and updating one (`PATCH /testCases/{id
 
 ## Software Development Primary Task
 
-A product for an agent that writes, reviews, tests or fixes source code can now have the primary task `Software development`. Pick it in the dashboard, set it through the API, or let the onboarding AI suggest it from the product description. The SDK reads it as `PrimaryTask.SOFTWARE_DEVELOPMENT`.
+A product for an agent that writes, reviews, tests or fixes source code can now have the primary task `Software development`. Pick it in the dashboard, set it through the API, or let the onboarding AI suggest it from the product description. The SDK reads it as `PrimaryTask.SOFTWARE_DEVELOPMENT`. When the dashboard generates the configuration of a product with this task, the list ends with a critical "Passes the tests" specification, linked to the Fail-to-pass and Pass-to-pass metrics, so its first coding-agent run is already scored. A product created through the API, the SDK or the CLI gets no specification by itself.
 
 ## Coding Task Datasets
 

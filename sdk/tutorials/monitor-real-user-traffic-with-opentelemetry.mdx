@@ -228,18 +228,20 @@ Galtea stores each conversation under a Product and one of its Versions. So afte
 - **Production sessions.** Sessions created this way are production sessions, so [Monitors](/concepts/product/monitor) evaluate them automatically. The one exception is a conversation that names a test case: it creates a non-production session, which no Monitor scores.
 - **Automatic input and output.** Each turn's input and output are read from the turn's own spans. A managed platform whose LLM text lives only in `gen_ai.*` attributes or vendor span events still produces turns with non-empty input and output. When one span is the root of the turn (for example, an agent span that wraps child LLM and tool spans, the usual shape from MLflow autolog or an agent framework), the turn takes the root span's input and output: the user message and the agent's final answer. This applies per field. The input comes from the root when the root carries a user message. An empty root input, such as `{}`, `""` or an empty message list `[]`, does not count, so the turn takes the user message from a child span instead. The output comes from the root only when the root's output is a plain answer (a text reply, or a chat-completion or `assistant_message` envelope, a chat message list or a raw OpenAI, Anthropic or Gemini response that reduces to text, which then wins over the reply of a child LLM span); when the root's output is a wrapper object that is not the answer (for example a status or tool-decision blob), the turn keeps the child span's real reply instead. A field the root does not carry, or a turn with no single root (for example, several sibling LLM calls), falls back to the first prompt as the turn input and the last completion as the turn output. A turn where no span carries a user message, such as a greeting the agent sends first, has an empty input. A configured input or output source rule replaces that fallback and the root span for its field, and leaves the field empty when it matches no span rather than falling back: see [Recover the turn input from a non-LLM span](#recover-the-turn-input-from-a-non-llm-span). When the chosen value is a list of chat messages or a raw model response, the turn shows the text. The input is the user's latest message. The user messages right before it, after the assistant's last message, join it with a space. A user message made only of tool results does not count. The output is the assistant's reply to that message. This covers OpenTelemetry GenAI and OpenLLMetry message lists. It also covers raw OpenAI (Chat Completions and Responses), Anthropic and Gemini objects, such as MLflow autolog stores. Reasoning, thinking and tool-call parts never enter that text. A reply made only of tool calls is no answer, so the turn keeps an earlier reply after the same user message. A message that holds an image or another file is kept as it is, so the turn keeps the file. The span record keeps the full value. See [How span content maps to Span records](/sdk/tutorials/send-opentelemetry-traces-to-galtea#how-span-content-maps-to-span-records) for the per-field precedence. For turns answered without any LLM call, see [Recover replies that do not come from the LLM](#recover-replies-that-do-not-come-from-the-llm).
 - **Idempotent ingestion.** Re-sent or late span batches do not create duplicate sessions, turns, or spans. Later turns append to the same session.
-- **Works together with the SDK.** If a session with the same custom ID already exists on the Version the spans route to (for example, created by the SDK), ingestion adds the turns to it instead of creating a new one.
+- **Works together with the SDK.** If a session with the same custom ID already exists on the Version the spans route to (for example, created by the SDK), ingestion adds the turns to it instead of creating a new one. [Set session metadata before the spans arrive](#set-session-metadata-before-the-spans-arrive) uses this.
 
 <Note>
   Two behaviors to plan for:
 
-  - **A closed session can reopen for a new turn.** A session is closed once it reaches `COMPLETED` or `FAILED`, either by an explicit finish or by the auto-close sweep (see [Session lifecycle](/concepts/product/version/session#session-lifecycle)). Late spans for turns it already has are still accepted. Spans for a new turn follow the product's [Closed Session Inference Creation Policy](/concepts/product#product-properties): by default (`REOPEN_AND_REEVALUATE`) the turn is stored, the session goes back to `PENDING`, and a [Monitor](/concepts/product/monitor) scores it again once it closes. With `IGNORE` the turn is dropped silently. With `REJECT`, its spans appear in the export response's rejected-span count and nothing is stored; start a new conversation with a fresh `galtea.session.custom_id` (or a new Temporal workflow) to keep those turns. A non-production session follows the same policy; it has no monitor evaluations, so a reopen only stores the turn.
+  - **A closed session can reopen for a new turn.** A session is closed once it reaches `COMPLETED` or `FAILED`, either by an explicit finish or by the auto-close sweep (see [Session lifecycle](/concepts/product/version/session#session-lifecycle)). Late spans for turns it already has are still accepted. Spans for a new turn follow the product's [Closed Session Inference Creation Policy](/concepts/product#product-properties): by default (`REOPEN_AND_REEVALUATE`) the turn is stored, the session goes back to `PENDING`, and a [Monitor](/concepts/product/monitor) scores it again once it closes. With `IGNORE` the turn is dropped silently. With `REJECT`, its spans appear in the export response's rejected-span count and no turn is stored; start a new conversation with a fresh `galtea.session.custom_id` (or a new Temporal workflow) to keep those turns. A non-production session follows the same policy; it has no monitor evaluations, so a reopen only stores the turn. Only `REOPEN_AND_REEVALUATE` lets a span set the end user or add a [session metadata](#session-metadata-optional) value to the closed session.
   - **One payload can open at most 100 new conversations.** New sessions beyond that in the same OTLP payload are rejected (they appear in the export response's rejected-span count). Continuations of conversations that already exist do not count toward the limit. If you send a large backfill or a high-volume export, split it across smaller export batches. Self-hosted deployments can raise the limit with the `OTEL_MAX_NEW_CONVERSATIONS_PER_PAYLOAD` setting.
 </Note>
 
 ## How Galtea Routes a Trace
 
 Galtea routes each resource once, when it ingests it. A later change of a setting moves no stored trace.
+
+The same spans can also name the end user and give values to keys of the session, with no setup in Galtea.
 
 <OtelRoutingAttributes />
 
@@ -263,6 +265,11 @@ Set these on your organization. A product can replace each one, and each product
   - Dashboard: the **OpenTelemetry** card of the **Update Organization** page, and **Advanced Options** of each product's edit form.
   - API: the same two endpoints, fields `otelInputSourceRule` and `otelOutputSourceRule`.
   - CLI: the same two commands.
+- **The [session metadata rules](#set-session-metadata-from-a-span-value)**, on a product or a version only:
+  - Dashboard: **Advanced Options** of each product's edit form, and of each version's create and edit forms. A version's page lists the rules it uses, each marked **From product** or **This version** next to its key.
+  - API: `POST /products`, `PATCH /products/{id}`, `POST /versions` and `PATCH /versions/{id}`, field `otelSessionMetadataRules`.
+  - CLI: `galtea products create`, `galtea products update`, `galtea versions create` and `galtea versions update`.
+  - Python SDK: `otel_session_metadata_rules` on `galtea.versions.create` and `galtea.versions.update`.
 
 Changing these settings needs the permission in [Roles and permissions](/security/roles-and-permissions).
 
@@ -325,6 +332,39 @@ Two things to know:
 - **You may still set the key on every span.** It is not required, and it costs nothing to keep if your instrumentation already does it.
 
 Parent and child links survive the same split. A span whose parent travels in a later request is still nested under that parent in the trace tree.
+
+## Set Session Metadata Before the Spans Arrive
+
+Spans never change the metadata you send. A value they carry goes to the session's span values, through the [Session metadata](#session-metadata-optional) attribute or a [session metadata rule](#set-session-metadata-from-a-span-value), and a Monitor reads it with the `session_spans` source.
+
+When the value lives in your application and not in a span, such as the channel or the customer plan, store it as session metadata. Create the session through the API before its spans arrive. A Monitor reads it with the default `session_metadata` source (see [Metadata conditions](/concepts/product/monitor#metadata-conditions)).
+
+1. Create the session on the Version your spans route to. Give it your conversation ID as its custom ID, and the metadata you want to store.
+2. Send the spans with the same conversation key, `galtea.session.custom_id`. Galtea adds their turns to that session and keeps its metadata.
+
+```python
+# 1. Create the session first, on the Version your spans route to,
+#    with your conversation ID as its custom ID and the metadata you want to store.
+session = galtea.sessions.create(
+    version_id=version_id,
+    custom_id=conversation_id,
+    is_production=True,
+    metadata={"channel": "web", "plan": "pro"},
+)
+
+# 2. Emit the spans of the conversation with the same conversation key.
+#    `provider` is your TracerProvider, whose exporter sends to Galtea.
+#    Galtea adds their turns to the session above and keeps its metadata.
+tracer = provider.get_tracer("my-agent")
+with tracer.start_as_current_span("chat-turn") as span:
+    span.set_attribute("galtea.session.custom_id", conversation_id)
+    span.set_attribute("galtea.span.input", "Which plan am I on?")
+    span.set_attribute("galtea.span.output", "You are on the Pro plan.")
+```
+
+Point the exporter at your Galtea OTel endpoint, as [Send OpenTelemetry Traces to Galtea](/sdk/tutorials/send-opentelemetry-traces-to-galtea) explains. The session must be on the same Version as the spans: a session with the same custom ID on another Version does not receive them.
+
+You can also set the metadata later with [Update Session](/sdk/api/session/update). An update replaces the whole metadata object, so read it and merge your key first. It leaves the span values as they are. A metadata change after a Monitor decided the session does not change that decision.
 
 ## Recover Replies That Do Not Come from the LLM
 
@@ -409,6 +449,37 @@ Each source rule behaves the same way, and each direction is resolved on its own
 - **A change never empties a field that holds a value.** If your new rule extracts nothing from a turn, Galtea leaves that turn's stored value alone rather than clearing it. Clearing stored values is a separate operation, so an edit to a rule cannot blank recorded traffic as a side effect. A rule change is never what clears a stored field. One platform action can: when a turn's boundary span arrives after its content, Galtea moves that content to the turn it belongs to, and the turn it came from is left empty rather than keeping the next turn's words. That clears only a field those same spans filled.
 - **A rule that matches nothing empties its field.** A configured rule decides its direction outright. When it matches no span of the turn, that field is empty, and the root-span and earliest/latest fallbacks do not apply. Each direction is independent, so an input rule that matches nothing does not stop the output rule. If a rule of yours needs the fallback instead, ask us: it becomes an explicit setting on the rule, never the default.
 - **A recovered field is marked on the span.** A span whose field a rule filled carries `galtea.span.input_from_source_rule` or `galtea.span.output_from_source_rule` in its metadata. Galtea writes and reads these keys itself, and strips them from any value you send. Use them to confirm which span a rule fired on.
+
+A [session metadata rule](#set-session-metadata-from-a-span-value) resolves differently. It has no organization level, it resolves key by key, and it only adds values to the session: it never changes or removes one.
+
+## Set Session Metadata from a Span Value
+
+Your spans can carry a value you want on the session, such as the customer type, in an attribute your code already writes. A session metadata rule copies a value from a span into the session's span values (`session_spans`), so you do not change your instrumentation. The span values are the `spanMetadata` field of the [Session](/concepts/product/version/session), apart from the metadata you send. A Monitor selects these sessions with a [metadata condition](/concepts/product/monitor#metadata-conditions) whose source is `session_spans`.
+
+The `otelSessionMetadataRules` field holds a list of rules. Set it on a [Product](/concepts/product) or a [Version](/concepts/product/version). Each rule has the four parts of a [source rule](#recover-the-turn-input-from-a-non-llm-span), plus `key`, the key of the span values it fills:
+
+```json
+[
+  {
+    "key": "customer_type",
+    "spanName": "ExecuteActivity:save_reply",
+    "attribute": "app.arguments",
+    "path": "$[0].payload.customer_type"
+  }
+]
+```
+
+For a product rule, a turn whose `ExecuteActivity:save_reply` span holds `"premium"` at that path gives the session the span values `{"customer_type": {"values": [{"value": "premium", "origin": "span_rule", "span": "ExecuteActivity:save_reply", "rule": "product"}]}}`.
+
+- **Key by key.** A version rule for a key replaces the product rule for that key. Every other key uses the product rule. A version with no rules uses all the product rules. Each value names whose rule read it in `rule`: `product` or `version`.
+- **Every value stays.** Every distinct value is kept, up to the cap. A rule reads every span it names, so one rule can add up to 8 values to a key from one batch. A `galtea.session.metadata.<key>` attribute and a rule that give different values for one key both stay. A later turn with `null` at the path adds nothing. The metadata you send never changes.
+- **Order in one batch.** Galtea adds the values span by span, in the order the spans start: each span's own `galtea.session.metadata.<key>` attributes, then its rule values. The resource values come last. This order decides which origin a repeated value keeps and which values the caps drop. A rule reads the attribute it names on the span or on its resource.
+- **Values.** A text of 1 to 255 characters, a number or a boolean, stored with its type. `null`, an empty text or no match sets nothing. Galtea skips an object, a list, a longer text or an integer above 9007199254740991 in size (JSON parsing rounds it), and logs a warning with the key, never the value.
+- **Limits.** At most 32 rules, one per key, and 16000 bytes for the list. A path cannot use a filter expression, a recursive descent (`..`), a union (`[0,1]`), a wildcard (`*`), a slice (`[0:2]`) or a parent step (`^`). The span values of a session hold at most 32 keys, 8 values per key and 8,000 bytes. A value with no room is dropped, and its key gets `"dropped": true`.
+- **New spans only.** A rule applies to spans ingested after you save it. Stored sessions are not filled.
+- **In the dashboard.** The session page lists the span values in its **Span values** card, read-only and apart from the metadata you send. Each value shows where it came from: a span attribute, a resource attribute or a product or version rule, with the span that carried it. A key that dropped values says so.
+
+Set the rules in the dashboard, with the API, the CLI or the Python SDK, as [Where to set each setting](#where-to-set-each-setting) lists. The SDK sets them on a version only. In the dashboard form, **Value path** is the rule's `path`. The optional predicate is behind the **Only when** switch of each rule: turned on, it opens two fields, **Filter path**, which is `predicate.path`, and **Value**, which is `predicate.equals`. A rule with the switch off is saved with no predicate. The form checks that each rule has a key, a span name, an attribute and a value path, and, with the switch on, both predicate fields. The API checks the rest, and the form shows its refusal on the field it names. For example, the path `$[0].items[*].type` is refused for its wildcard, and `$[0].items[0:2]` for its slice.
 
 ## Monitor a Mistral Workflows Agent
 
