@@ -120,7 +120,7 @@ except EntityNotFoundException:
 actual_output_2 = "This response is relevant and helpful."
 
 # Run evaluation with your custom metric class
-# Important: Do NOT provide 'id' or 'name' in the dict when using CustomScoreEvaluationMetric
+# Important: Do NOT provide an ID key or 'name' in the dict when using CustomScoreEvaluationMetric
 session_2 = galtea.sessions.create(version_id=version_id, test_case_id=test_case_id)
 galtea.traces.create_and_evaluate(
     session_id=session_2.id,

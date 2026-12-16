@@ -106,6 +106,8 @@ A conversation that cannot reserve its credits spends nothing:
 
 A launch that can start none of its conversations is refused with a 400 error, and nothing is created: no Run, no session. This happens when nothing in the organization holds credits and the balance is below the least that the cheapest conversation of the launch needs. That amount includes the conversation's evaluations. The launch is checked before Galtea knows whether the Run is chat or voice, so it counts the chat amount. A voice conversation whose test case gives its first message and has no seed needs 3 credits more, because it also pays that turn. A voice Run with a balance in that gap starts, and each of its conversations fails with the credit error in its session. The figure in the error includes the evaluations. It reads, for example, "Insufficient credits to start this run. Its cheapest conversation needs at least 27 credits and the organization has 12. Please purchase more credits or upgrade your plan." `POST /runs/{id}/relaunch` is refused the same way.
 
+A launch or relaunch that names a metric you cannot read is also refused with a 400 error, `Metric with id "..." not found`, and no Run is created. If your access is limited to some products and you cannot create or edit metrics, you read only Galtea's own metrics and the ones those products use.
+
 A conversation that holds no credits, such as one the SDK drives turn by turn, is checked before each turn instead. A turn that the free credits cannot pay is refused with "Insufficient credits to simulate conversation. Please purchase more credits or upgrade your plan." In a Run, such a session stops as `FAILED` with that `error`.
 
 ## The sessions of a Run

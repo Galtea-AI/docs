@@ -74,7 +74,7 @@ evaluations = galtea.evaluations.create(
     metrics=[
         {"name": "Role Adherence"},  # You can use galtea-hosted metrics simultaneously
         {"score": PolitenessCheck()},  # Self-hosted with dynamic scoring
-        # Note: No 'name' or 'id' in dict - it comes from PolitenessCheck(name="...")
+        # Note: No 'name' or ID key in dict - it comes from PolitenessCheck(name="...")
     ],
 )
 # @end tutorial
