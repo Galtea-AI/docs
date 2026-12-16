@@ -17075,6 +17075,57 @@
           "services"
         ]
       },
+      "AugmentationStatus": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the augmentation task",
+            "example": "task_123"
+          },
+          "status": {
+            "type": "string",
+            "description": "State of the task as the worker reports it: `PENDING` (also for an ID the worker does not know), `STARTED`, `SUCCESS`, `FAILURE`, `RETRY` or `REVOKED`.",
+            "example": "SUCCESS"
+          },
+          "result": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "description": "Not sent by the service. Read the output of a succeeded task from `metadata.metadata`."
+          },
+          "metadata": {
+            "type": "object",
+            "properties": {
+              "metadata": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                },
+                "description": "Output of a succeeded task: where the generated test cases are stored, the models used and the caller metadata."
+              },
+              "error": {
+                "type": "string",
+                "description": "Fixed message of a failed task. It never holds the text of the failure.",
+                "example": "No test cases could be generated. Try again later."
+              },
+              "error_code": {
+                "type": "string",
+                "description": "Code of a failed task. The known values are `GENERATION_FAILED`, `REGION_UNAVAILABLE` and `INTERNAL_ERROR`; a client treats any other value as an unknown failure.",
+                "example": "GENERATION_FAILED"
+              }
+            },
+            "description": "Output of the task, or the code and message of its failure. Empty while the task has none."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "metadata"
+        ]
+      },
       "ReplayCandidateCount": {
         "type": "object",
         "properties": {
@@ -28767,79 +28818,6 @@
         }
       }
     },
-    "/generateFromFewShot/status/{taskId}": {
-      "get": {
-        "tags": [
-          "test-cases"
-        ],
-        "summary": "Get augmentation task status",
-        "description": "Retrieve the status of an augmentation task. See [Datasets](https://docs.galtea.ai/concepts/product/dataset).",
-        "operationId": "getAugmentationStatus",
-        "x-cli-name": "augmentation-status",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "taskId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Task status retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "PENDING",
-                        "IN_PROGRESS",
-                        "COMPLETED",
-                        "FAILED"
-                      ]
-                    },
-                    "result": {
-                      "type": "object",
-                      "nullable": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Task not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/analytics": {
       "get": {
         "tags": [
@@ -37833,6 +37811,77 @@
           },
           "429": {
             "description": "The caller sent more tests than the per-user budget allows in the current minute. The endpoint was never contacted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/generateFromFewShot/status/{taskId}": {
+      "get": {
+        "operationId": "getAugmentationStatus",
+        "tags": [
+          "test-cases"
+        ],
+        "summary": "Get augmentation task status",
+        "description": "Retrieve the status of an augmentation task. A failed task answers a code and a fixed message, never the text of the failure. See [Datasets](https://docs.galtea.ai/concepts/product/dataset).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "augmentation-status",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "ID of the augmentation task",
+              "example": "task_123"
+            },
+            "required": true,
+            "description": "ID of the augmentation task",
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task status retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AugmentationStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {

@@ -66,6 +66,10 @@ Each evaluation that the evaluator scores now holds 2 credits until it ends, and
 
 Discarding a candidate revision no longer locks it out: you can make it active later, like any other revision. An optimization attempt that finished, whether you activated it, discarded it or it found no better prompt, now has the status `DONE` in the `/v2/revisions` API. The `/metrics` API keeps answering `ACTIVATED` or `DECLINED` for it.
 
+## A Failed Test Case Augmentation Answers a Code and a Short Message
+
+When a test case augmentation fails, the status of its task now holds an `error_code` (`GENERATION_FAILED`, `REGION_UNAVAILABLE` or `INTERNAL_ERROR`) and a short `error` message. Before, the answer could also include technical details of the failure, such as a stack trace. The API reference now lists the task states that the `status` field has always held: `PENDING`, `STARTED`, `SUCCESS`, `FAILURE`, `RETRY` and `REVOKED`. Before, it listed `IN_PROGRESS`, `COMPLETED` and `FAILED`, which the field never held.
+
 ## Test Runs Stop When Your Credits Run Out
 
 A test run now charges each simulated turn only if your balance covers it, so simulated turns no longer take the balance below zero, and the results of its evaluations are paid from credits they hold. Each conversation of a run reserves the credits of its longest possible run before it starts and frees what it did not spend when it ends, so its own turns never stop it halfway: while other conversations or evaluations hold credits it waits up to 2 hours, then fails before its first turn with an error that gives the credits needed, available and reserved. A launch that can start none of its conversations is refused with a 400 error, the subscription page shows the reserved credits, and when no session of a run completed, the run's error says how many stopped for credits. The charges for test generation and the metric optimizer are not refused, so they can still take credits that a conversation holds.
