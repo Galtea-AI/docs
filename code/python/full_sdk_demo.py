@@ -193,7 +193,7 @@ if test_case is None:
 metric_name = "metric-docs-" + run_identifier
 
 # @start metric_create
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name=metric_name,
     evaluator_model_name="GPT-4.1",
     source="partial_prompt",
@@ -202,26 +202,27 @@ metric = galtea.metrics.create(
     description="Checks politeness",
 )
 # @end metric_create
-if metric is None:
-    raise ValueError("metric from create is None")
+if metric.active_revision_id is None:
+    raise ValueError("metric from create has no active revision")
 
 metric_name = metric.name
 metric_id = metric.id
+metric_revision_id = metric.active_revision_id
 
 # @start metric_list
-metrics = galtea.metrics.list(limit=20)
+metrics = galtea.metrics_v2.list(limit=20)
 # @end metric_list
 if metrics is None or len(metrics) == 0:
     raise ValueError("metrics from list is None or empty")
 
 # @start metric_get
-metric = galtea.metrics.get(metric_id=metric_id)
+metric = galtea.metrics_v2.get(metric_id=metric_id)
 # @end metric_get
 if metric is None:
     raise ValueError("metric from get is None")
 
 # @start metric_get_by_name
-metric = galtea.metrics.get_by_name(name=metric_name)
+metric = galtea.metrics_v2.get_by_name(name=metric_name)
 # @end metric_get_by_name
 if metric is None:
     raise ValueError("metric from get_by_name is None")
@@ -414,7 +415,7 @@ specification = galtea.specifications.create(
 )
 galtea.specifications.link_metrics(
     specification_id=specification.id,
-    metric_ids=[metric_id],
+    metric_ids=[metric_revision_id],
 )
 
 # @start trace_create_and_evaluate_specification_ids
@@ -576,18 +577,16 @@ if evaluations is None or len(evaluations) == 0:
 
 self_hosted_metric_name = "self-hosted-metric-docs"
 try:
-    self_hosted_metric = galtea.metrics.get_by_name(name=self_hosted_metric_name)
+    self_hosted_metric = galtea.metrics_v2.get_by_name(name=self_hosted_metric_name)
 except Exception:
     self_hosted_metric = None
 if self_hosted_metric is not None:
-    galtea.metrics.delete(metric_id=self_hosted_metric.id)
-self_hosted_metric = galtea.metrics.create(
+    galtea.metrics_v2.delete(metric_id=self_hosted_metric.id)
+self_hosted_metric = galtea.metrics_v2.create(
     name=self_hosted_metric_name,
     source="self_hosted",
     description="A self-hosted metric for demonstration",
 )
-if self_hosted_metric is None:
-    raise ValueError("self_hosted_metric from create is None")
 
 # @start evaluation_create_single_turn_self_hosted
 evaluations = galtea.evaluations.create_single_turn(
@@ -758,8 +757,8 @@ else:
 
 print("Detailed Results:")
 for evaluation in evaluations:
-    metric = galtea.metrics.get(metric_id=evaluation.revision_id)
-    print(f"Metric: {metric}")
+    revision = galtea.revisions.get(revision_id=evaluation.revision_id)
+    print(f"Metric revision: {revision}")
     print(f"    Score: {evaluation.score}")
     print(f"    Reason: {evaluation.reason}")
 # @end evaluation_display_results
@@ -822,4 +821,4 @@ galtea.metrics.delete(metric_id=metric_id)
 # @end metric_delete
 
 # === Ensure no Leftovers ===
-galtea.metrics.delete(metric_id=self_hosted_metric.id)
+galtea.metrics_v2.delete(metric_id=self_hosted_metric.id)

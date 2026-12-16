@@ -70,11 +70,11 @@ class PolitenessCheck(CustomScoreEvaluationMetric):
 # Create the metric in the platform if it doesn't exist yet
 # Note: This can be done via the Dashboard too
 try:
-    metric = galtea.metrics.get_by_name(name="politeness-check")
+    metric = galtea.metrics_v2.get_by_name(name="politeness-check")
 except Exception:
     metric = None
 if metric is None:
-    galtea.metrics.create(
+    galtea.metrics_v2.create(
         name="politeness-check",
         source="self_hosted",
         description="Checks if polite words appear in the output",
@@ -109,7 +109,7 @@ evaluations = galtea.evaluations.create_single_turn(
   A list of metrics to use for the evaluation. 
   
   The `MetricInput` dictionary supports the following keys:
-  - `id` (string, optional): The ID of an existing metric
+  - `id` (string, optional): The ID of a metric revision, such as a metric's `active_revision_id`
   - `name` (string, optional): The name of the metric
   - `score` (float | CustomScoreEvaluationMetric, optional): For self-hosted metrics only
     - If `float`: Pre-computed score (0.0 to 1.0). Requires `id` or `name` in the dict.

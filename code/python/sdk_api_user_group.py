@@ -13,23 +13,23 @@ run_identifier = datetime.now().strftime("%Y%m%d%H%M%S%f")
 galtea = Galtea(api_key="YOUR_API_KEY")
 
 # Setup: create two self-hosted metrics for link/unlink demos
-metric_1 = galtea.metrics.create(
+metric_1 = galtea.metrics_v2.create(
     name="ug-demo-metric-1-" + run_identifier,
     source="self_hosted",
     description="Temporary metric for user group demo",
 )
-if metric_1 is None:
-    raise ValueError("Failed to create metric_1")
-metric_id_1 = metric_1.id
+if metric_1.active_revision_id is None:
+    raise ValueError("metric_1 has no active revision")
+metric_id_1 = metric_1.active_revision_id
 
-metric_2 = galtea.metrics.create(
+metric_2 = galtea.metrics_v2.create(
     name="ug-demo-metric-2-" + run_identifier,
     source="self_hosted",
     description="Temporary metric for user group demo",
 )
-if metric_2 is None:
-    raise ValueError("Failed to create metric_2")
-metric_id_2 = metric_2.id
+if metric_2.active_revision_id is None:
+    raise ValueError("metric_2 has no active revision")
+metric_id_2 = metric_2.active_revision_id
 
 # @start create
 user_group = galtea.user_groups.create(
@@ -125,7 +125,7 @@ galtea.user_groups.link_metrics(
 # @end link_metrics
 
 # @start create_human_evaluation_metric
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name="domain-expert-review-" + run_identifier,
     source="human_evaluation",
     judge_prompt="Review the assistant's response for accuracy and helpfulness. Score 1 if the response is correct and useful, 0 if it contains errors or is unhelpful.",
@@ -137,7 +137,7 @@ metric = galtea.metrics.create(
 # Link the metric to the user group
 galtea.user_groups.link_metrics(
     user_group_id=user_group_id,
-    metric_ids=[metric.id],
+    metric_ids=[metric.active_revision_id],
 )
 # @end create_human_evaluation_metric
 
@@ -176,12 +176,12 @@ galtea.user_groups.unlink_metrics(
 
 # Cleanup: delete human evaluation metric before deleting user group
 # (user group can't be deleted while it's the only group on a metric)
-galtea.metrics.delete(metric_id=metric.id)
+galtea.metrics_v2.delete(metric_id=metric.id)
 
 # @start delete
 galtea.user_groups.delete(user_group_id=user_group_id)
 # @end delete
 
 # Cleanup: delete the temporary metrics
-galtea.metrics.delete(metric_id=metric_id_1)
-galtea.metrics.delete(metric_id=metric_id_2)
+galtea.metrics_v2.delete(metric_id=metric_1.id)
+galtea.metrics_v2.delete(metric_id=metric_2.id)

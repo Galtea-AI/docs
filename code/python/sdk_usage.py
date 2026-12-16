@@ -49,7 +49,7 @@ dataset = galtea.datasets.create(
 
 # @start creating_a_metric
 # 3) Create a standard metric via API
-metric_from_api = galtea.metrics.create(
+metric_from_api = galtea.metrics_v2.create(
     name="accuracy-" + run_identifier,
     evaluator_model_name="GPT-4.1",
     source="partial_prompt",
@@ -59,7 +59,7 @@ metric_from_api = galtea.metrics.create(
 
 
 # 4) Create a custom metric entry in the platform, then define local evaluator
-metric_from_api_custom = galtea.metrics.create(
+metric_from_api_custom = galtea.metrics_v2.create(
     name="keyword-check-" + run_identifier,
     source="self_hosted",
     description="Checks if the 'actual output' contains the keyword 'expected'.",
@@ -157,6 +157,6 @@ if sessions:
     )
 
 # === Cleanup ===
-galtea.metrics.delete(metric_id=metric_from_api.id)
-galtea.metrics.delete(metric_id=metric_from_api_custom.id)
+galtea.metrics_v2.delete(metric_id=metric_from_api.id)
+galtea.metrics_v2.delete(metric_id=metric_from_api_custom.id)
 galtea.products.delete(product_id=product_id)

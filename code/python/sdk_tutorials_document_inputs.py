@@ -67,7 +67,7 @@ if len(test_cases) != 2:
     raise ValueError(f"expected the csv's two rows, got {len(test_cases)}")
 
 # Link the metric and the dataset to a specification so `evaluations.run()` can discover both.
-json_field_match = galtea.metrics.get_by_name(name="JSON Field Match")
+json_field_match = galtea.metrics_v2.get_by_name(name="JSON Field Match")
 specification = galtea.specifications.create(
     product_id=product_id,
     name="Extracts the lease terms",
@@ -75,7 +75,7 @@ specification = galtea.specifications.create(
     type="POLICY",
     dataset_type="ACCURACY",
     dataset_variant="entity_extraction",
-    metric_ids=[json_field_match.id],
+    metric_ids=[json_field_match.active_revision_id],
 )
 if specification is None:
     raise ValueError("Failed to create specification")

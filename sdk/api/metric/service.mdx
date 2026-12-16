@@ -7,7 +7,7 @@ description: "Metrics Service API methods in the Galtea SDK"
 import MetricCard from '/snippets/cards/metric-card.mdx';
 
 The Metrics Service in the Galtea SDK allows you to manage [metrics](/concepts/metric) for evaluating your products.
-This Service is exposed by the `galtea.metrics` object. To read a metric apart from its revisions, use [`galtea.metrics_v2`](/sdk/api/metric-v2/service) and [`galtea.revisions`](/sdk/api/revision/service).
+This Service is exposed by the `galtea.metrics` object. Every method but `delete` is deprecated and is removed on 2028-01-17: use [`galtea.metrics_v2`](/sdk/api/metric-v2/service) for metrics and [`galtea.revisions`](/sdk/api/revision/service) for their revisions. The [migration guide](/sdk/migration-guides/metrics-v2) maps each method.
 
 <Info>
   Remember that we will be using the `galtea` object. More information [here](/sdk/api/galtea).
@@ -22,7 +22,7 @@ galtea = Galtea(api_key="YOUR_API_KEY")
 
 Create a metric:
 ```python
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name=metric_name,
     evaluator_model_name="GPT-4.1",
     source="partial_prompt",
@@ -34,12 +34,12 @@ metric = galtea.metrics.create(
 
 List all metrics:
 ```python
-metrics = galtea.metrics.list(limit=20)
+metrics = galtea.metrics_v2.list(limit=20)
 ```
 
 Get a metric by name:
 ```python
-metric = galtea.metrics.get_by_name(name=metric_name)
+metric = galtea.metrics_v2.get_by_name(name=metric_name)
 ```
 
 ## Service Methods

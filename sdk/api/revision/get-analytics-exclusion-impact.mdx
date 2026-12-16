@@ -1,0 +1,30 @@
+---
+title: 'Revision Analytics Exclusion Impact'
+sidebarTitle: "Get Analytics Exclusion Impact"
+description: "Count the results and products that excluding a revision from analytics affects."
+icon: "code-branch"
+---
+
+import EntityNotFound from '/snippets/entity-not-found.mdx';
+import { Requires } from '/snippets/version-tags.mdx';
+
+<Requires sdk=">5.30">
+</Requires>
+
+## Returns
+Returns a `MetricAnalyticsExclusionImpact` with `result_count`, the results of the revision that analytics would stop counting, and `products`, each with its `id`, `name` and `result_count`. A caller limited to some products gets counts for those products only. The exclusion itself applies to every product of the organization.
+
+## Example
+```python
+    impact = galtea.revisions.get_analytics_exclusion_impact(revision_id=revision_id)
+    print(f"Results affected:  {impact.result_count}")
+    for product in impact.products:
+        print(f"  {product.name}: {product.result_count} results")
+```
+
+## Parameters
+<ResponseField name="revision_id" type="string" required>
+  The ID of the revision. The ID of a metric answers `404`.
+</ResponseField>
+
+<EntityNotFound />

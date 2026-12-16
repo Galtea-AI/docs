@@ -29,9 +29,9 @@ dataset = galtea_fixture.datasets.create(
 # `evaluations.run()` discovers work through specifications, so the specification needs both
 # its metrics and its datasets linked, or the run finds nothing to evaluate. A real product
 # does this once (from the dashboard or a setup script), never from the CI script.
-factual_accuracy = galtea_fixture.metrics.get_by_name(name="Factual Accuracy")
-if factual_accuracy is None:
-    raise ValueError("Could not find 'Factual Accuracy' metric")
+factual_accuracy = galtea_fixture.metrics_v2.get_by_name(name="Factual Accuracy")
+if factual_accuracy.active_revision_id is None:
+    raise ValueError("'Factual Accuracy' has no active revision")
 
 specification = galtea_fixture.specifications.create(
     product_id=PRODUCT_ID,
@@ -40,7 +40,7 @@ specification = galtea_fixture.specifications.create(
     type="POLICY",
     dataset_type="ACCURACY",
     test_variant="rag",
-    metric_ids=[factual_accuracy.id],
+    metric_ids=[factual_accuracy.active_revision_id],
 )
 if specification is None:
     raise ValueError("Failed to create specification")

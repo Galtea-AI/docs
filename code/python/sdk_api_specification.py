@@ -22,17 +22,15 @@ product_id: str = create_test_product(
 )
 
 # Create a metric for link/unlink demos
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name="spec-demo-metric-" + run_identifier,
     source="self_hosted",
     description="Metric for specification link/unlink documentation",
 )
-if metric is None:
-    raise ValueError("metric is None")
-metric_id: str = metric.id
-if metric.metric_id is None:
-    raise ValueError("metric.metric_id is None")
-metric_group_id: str = metric.metric_id
+if metric.active_revision_id is None:
+    raise ValueError("metric.active_revision_id is None")
+metric_id: str = metric.active_revision_id
+metric_group_id: str = metric.id
 
 # Create a test for link/unlink demos
 dataset = galtea.datasets.create(
@@ -161,6 +159,6 @@ galtea.specifications.delete(specification_id=specification.id)
 # Cleanup
 if capability_spec is not None:
     galtea.specifications.delete(specification_id=capability_spec.id)
-galtea.metrics.delete(metric_id=metric.id)
+galtea.metrics_v2.delete(metric_id=metric.id)
 galtea.datasets.delete(dataset_id=dataset_id)
 galtea.products.delete(product_id=product_id)

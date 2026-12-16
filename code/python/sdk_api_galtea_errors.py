@@ -16,9 +16,9 @@ metric_name = f"politeness-{run_identifier}"
 
 # @start entity_not_found
 try:
-    metric = galtea.metrics.get_by_name(name=metric_name)
+    metric = galtea.metrics_v2.get_by_name(name=metric_name)
 except EntityNotFoundException:
-    metric = galtea.metrics.create(
+    metric = galtea.metrics_v2.create(
         name=metric_name,
         evaluator_model_name="GPT-4.1",
         source="partial_prompt",
@@ -31,8 +31,8 @@ assert metric is not None, "the fallback did not produce a metric"
 assert metric.name == metric_name, f"expected metric {metric_name}, got {metric.name}"
 
 # The same call now finds it, so the fallback does not run twice.
-found = galtea.metrics.get_by_name(name=metric_name)
+found = galtea.metrics_v2.get_by_name(name=metric_name)
 assert found.id == metric.id, "get_by_name returned another metric"
 
 # === Cleanup ===
-galtea.metrics.delete(metric_id=metric.id)
+galtea.metrics_v2.delete(metric_id=metric.id)

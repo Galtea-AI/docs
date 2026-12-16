@@ -66,7 +66,7 @@ specification = galtea.specifications.create(
 if specification is None:
     raise ValueError("specification is None")
 
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name="accuracy_v1_" + run_identifier,
     evaluator_model_name="GPT-4.1",
     source="partial_prompt",
@@ -75,9 +75,9 @@ metric = galtea.metrics.create(
     tags=["custom", "accuracy"],
     description="A custom accuracy metric.",
 )
-if metric is None:
-    raise ValueError("metric is None")
-metric_id: str = metric.id
+if metric.active_revision_id is None:
+    raise ValueError("metric.active_revision_id is None")
+metric_id: str = metric.active_revision_id
 
 galtea.specifications.link_metrics(
     specification_id=specification.id,

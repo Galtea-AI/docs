@@ -1,0 +1,44 @@
+---
+title: "Versions and deprecation"
+description: "How the REST API versions a resource, marks a deprecated operation with its removal date and replacement, when that date falls, and what alpha means"
+icon: "clock-rotate-left"
+---
+
+The API never removes an operation without notice. A deprecated operation keeps working until its removal date.
+
+## Versioned paths
+
+An operation under `/v2` replaces one without a version prefix. For example, `GET /v2/metrics` replaces `GET /metrics`. Both work side by side until the old one's removal date, so you can move one call at a time.
+
+Every version of a resource follows the same business rules. An older version only translates its requests and responses to the same rules, so a fix reaches both versions at once. A route of an older version takes the kind of id its reference page names. The exceptions are `DELETE /metrics/{id}` and `DELETE /metrics/batch`, which take a metric id or a revision id, and `GET /metrics`, whose `metricGroupIds` filter takes metric ids.
+
+## How a deprecated operation tells you
+
+A deprecated operation answers with two headers, also on an error:
+
+| Header | Value | Example |
+| --- | --- | --- |
+| `Deprecation` | The date it was deprecated, as `@` and Unix seconds ([RFC 9745](https://www.rfc-editor.org/rfc/rfc9745)) | `Deprecation: @1797292800` |
+| `Sunset` | The date it is removed, as an HTTP date ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)) | `Sunset: Mon, 17 Jan 2028 00:00:00 GMT` |
+
+The OpenAPI spec at `/openapi.json` marks the same operation with three keys:
+
+- `deprecated: true`.
+- `x-sunset`: the removal date, as `YYYY-MM-DD`.
+- `x-replacement`: the `operationId` of the operation to call instead.
+
+The reference page marks the operation as deprecated. A field or a parameter can also be deprecated alone, with the same `x-sunset` and `x-replacement` keys on its schema.
+
+To find every deprecated call your client makes, log the `Sunset` header of each response.
+
+## When a deprecated operation is removed
+
+The API ships a release window on the third Monday of January and of July. Only a window ships a major, and only a major removes an operation. The removal date is the third window after the day the operation was deprecated. So an operation deprecated on 15 Dec 2026 is removed on 17 Jan 2028, and the `Sunset` header and `x-sunset` hold that date. A deprecated operation is never removed before its date.
+
+## The SDK and the CLI
+
+The Python SDK warns with `GalteaDeprecationWarning` when you call a deprecated method, and the warning ends with `Removal: YYYY-MM-DD.`. The CLI warns when you run a deprecated command or flag. In the release that deprecates an operation, the other SDK methods and CLI commands stop calling it. A deprecated method or command keeps calling its operation, with the warning, until the removal date. The [metrics and revisions guide](/sdk/migration-guides/metrics-v2) shows one such move.
+
+## Alpha operations
+
+An operation marked `x-stability-level: alpha` in the spec is still in development. It can change or go away in any release, with no deprecation first. The SDK warns once with `GalteaAlphaWarning` when you call an alpha method.

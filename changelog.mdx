@@ -6,6 +6,26 @@ icon: "newspaper"
 
 <Update label="Unreleased">
 
+## SDK Date Filters Take a datetime or a date
+
+Every date filter in the Python SDK, such as `from_created_at`, now also takes a Python `datetime` or `date`. A `date` means midnight UTC, and a `datetime` or ISO string without a timezone is read as UTC. A date-only string such as `'2024-01-01'` now works on the v2 routes too.
+
+## Metrics v2 Replaces the v1 Metric Calls
+
+The `/v2/metrics` and `/v2/revisions` API routes, and `galtea.metrics_v2` and `galtea.revisions` in the Python SDK, are no longer alpha, apart from the code-metric dry run and the evaluation on annotated cases. The v1 `/metrics` operations they replace, and every `galtea.metrics` method but `delete`, are deprecated until 2028-01-17: they keep working, and warn with the date and the call to use instead. `galtea.revisions` can now exclude a revision from analytics, include it again, and count what an exclusion affects. See the [migration guide](/sdk/migration-guides/metrics-v2).
+
+## Registration Looks the Same for Every Address
+
+The registration page now shows the same confirmation for every valid email address. If the address already has an account, we send an email that says so and points to sign-in or password reset. If you do not get an email within a few minutes, check your spam folder and try again later, because we send one email per address every three minutes.
+
+## A Failed Test Case Augmentation Answers a Code and a Short Message
+
+When a test case augmentation fails, the status of its task now holds an `error_code` (`GENERATION_FAILED`, `REGION_UNAVAILABLE` or `INTERNAL_ERROR`) and a short `error` message. Before, the answer could also include technical details of the failure, such as a stack trace. The API reference now lists the task states that the `status` field has always held: `PENDING`, `STARTED`, `SUCCESS`, `FAILURE`, `RETRY` and `REVOKED`. Before, it listed `IN_PROGRESS`, `COMPLETED` and `FAILED`, which the field never held.
+
+</Update>
+
+<Update label="5.31.0" description="2026-12-16">
+
 ## Form Fields Take Their Name From Their Label
 
 Most dashboard form fields now take their accessible name from their visible label, so screen readers and voice control announce "Product Name *" where they announced the placeholder or nothing. A click on the label of a text box or text area now moves the cursor into it.
@@ -46,10 +66,6 @@ A span that reaches a closed session now sets the session's end user only when t
 
 When the product setup reads a description of a coding agent, it now suggests coding specifications, such as "Matches the team's solution", "Adds tests for its changes", "Changes only what was asked" and "Keeps code comments up to date". Each one you keep gets a metric through the usual metric generation.
 
-## Registration Looks the Same for Every Address
-
-The registration page now shows the same confirmation for every valid email address. If the address already has an account, we send an email that says so and points to sign-in or password reset. If you do not get an email within a few minutes, check your spam folder and try again later, because we send one email per address every three minutes.
-
 ## The Assistant Says When It Is Busy for Everyone
 
 Calls to the Galtea assistant that carry no sign-in, such as a question typed in the docs assistant, now share one limit per hour and per day. When the limit is full, the assistant shows "The assistant is busy for everyone right now" and the API answers `429` with a `Retry-After` header. Try again later. Calls that Galtea verifies, from a signed-in session or an API key, do not count toward this limit. A call that continues without a verified user, for example with an invalid or expired credential, counts like an anonymous one. Any other credential failure returns an error and never reaches the assistant.
@@ -65,10 +81,6 @@ Each evaluation that the evaluator scores now holds 2 credits until it ends, and
 ## A Discarded Revision Can Still Become Active
 
 Discarding a candidate revision no longer locks it out: you can make it active later, like any other revision. An optimization attempt that finished, whether you activated it, discarded it or it found no better prompt, now has the status `DONE` in the `/v2/revisions` API. The `/metrics` API keeps answering `ACTIVATED` or `DECLINED` for it.
-
-## A Failed Test Case Augmentation Answers a Code and a Short Message
-
-When a test case augmentation fails, the status of its task now holds an `error_code` (`GENERATION_FAILED`, `REGION_UNAVAILABLE` or `INTERNAL_ERROR`) and a short `error` message. Before, the answer could also include technical details of the failure, such as a stack trace. The API reference now lists the task states that the `status` field has always held: `PENDING`, `STARTED`, `SUCCESS`, `FAILURE`, `RETRY` and `REVOKED`. Before, it listed `IN_PROGRESS`, `COMPLETED` and `FAILED`, which the field never held.
 
 ## Test Runs Stop When Your Credits Run Out
 

@@ -64,17 +64,17 @@ handle_user_query("What are your business hours?", "Business hours: 9am-5pm Mond
 
 
 # Create a specification with linked metrics so specification-based evaluation works
-answer_relevancy = galtea.metrics.get_by_name(name="Answer Relevancy")
-role_adherence = galtea.metrics.get_by_name(name="Role Adherence")
-if answer_relevancy is None or role_adherence is None:
-    raise ValueError("Could not find the metrics to link to the specification")
+answer_relevancy = galtea.metrics_v2.get_by_name(name="Answer Relevancy")
+role_adherence = galtea.metrics_v2.get_by_name(name="Role Adherence")
+if answer_relevancy.active_revision_id is None or role_adherence.active_revision_id is None:
+    raise ValueError("A metric to link to the specification has no active revision")
 
 production_spec = galtea.specifications.create(
     product_id=product_id,
     name="Stays relevant and in role",
     description="The assistant gives relevant answers and stays within its defined role.",
     type="CAPABILITY",
-    metric_ids=[answer_relevancy.id, role_adherence.id],
+    metric_ids=[answer_relevancy.active_revision_id, role_adherence.active_revision_id],
 )
 if production_spec is None:
     raise ValueError("Failed to create specification")

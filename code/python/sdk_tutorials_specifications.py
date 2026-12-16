@@ -67,7 +67,7 @@ policy_behavior = galtea.specifications.create(
 # The AI creates judge prompts and evaluation parameters tailored to each spec.
 #
 # Alternatively, create metrics manually and link them:
-metric = galtea.metrics.create(
+metric = galtea.metrics_v2.create(
     name=f"investment-refusal-{run_identifier}",
     evaluator_model_name="GPT-4.1",
     source="partial_prompt",
@@ -79,7 +79,7 @@ metric = galtea.metrics.create(
 # Link the metric to its specification
 galtea.specifications.link_metrics(
     specification_id=policy_security.id,
-    metric_ids=[metric.id],
+    metric_ids=[metric.active_revision_id],
 )
 
 print(f"Linked metric '{metric.name}' to specification '{policy_security.description[:50]}...'")
@@ -135,4 +135,4 @@ print(f"Evaluated {result['testCaseCount']} test cases across {len(result['speci
 
 # Cleanup
 galtea.products.delete(product_id=product_id)
-galtea.metrics.delete(metric_id=metric.id)
+galtea.metrics_v2.delete(metric_id=metric.id)

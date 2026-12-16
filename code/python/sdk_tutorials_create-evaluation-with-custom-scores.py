@@ -6,7 +6,7 @@ Demonstrates how to run evaluations with your own custom, self-hosted metrics.
 from datetime import datetime
 
 from _test_helpers import create_test_product
-from galtea import CustomScoreEvaluationMetric, Galtea
+from galtea import CustomScoreEvaluationMetric, EntityNotFoundException, Galtea
 
 run_identifier = datetime.now().strftime("%Y%m%d%H%M%S")
 
@@ -60,11 +60,14 @@ custom_score = contains_keyword(actual_output, "correct")
 
 # Create the metric if it doesn't exist yet
 CUSTOM_METRIC_NAME = "contains-correct"
-galtea.metrics.create(
-    name=CUSTOM_METRIC_NAME,
-    source="self_hosted",
-    description='Checks for the presence of the keyword "correct" in the output',
-)
+try:
+    galtea.metrics_v2.get_by_name(name=CUSTOM_METRIC_NAME)
+except EntityNotFoundException:
+    galtea.metrics_v2.create(
+        name=CUSTOM_METRIC_NAME,
+        source="self_hosted",
+        description='Checks for the presence of the keyword "correct" in the output',
+    )
 
 # Run evaluation with your pre-computed score
 session = galtea.sessions.create(version_id=version_id, test_case_id=test_case_id)
@@ -104,11 +107,14 @@ class ContainsKeyword(CustomScoreEvaluationMetric):
 accuracy_metric = ContainsKeyword(keyword="relevant")
 
 # Create the metric in the platform if it doesn't exist yet
-galtea.metrics.create(
-    name=accuracy_metric.name,
-    source="self_hosted",
-    description='Checks for the presence of the keyword "relevant" in the output',
-)
+try:
+    galtea.metrics_v2.get_by_name(name=accuracy_metric.name)
+except EntityNotFoundException:
+    galtea.metrics_v2.create(
+        name=accuracy_metric.name,
+        source="self_hosted",
+        description='Checks for the presence of the keyword "relevant" in the output',
+    )
 
 # Your product's response
 actual_output_2 = "This response is relevant and helpful."
@@ -165,9 +171,7 @@ class AllOutputsContainKeyword(CustomScoreEvaluationMetric):
 
 # === Cleanup ===
 galtea.products.delete(product_id=product_id)
-metric = galtea.metrics.get_by_name(name=CUSTOM_METRIC_NAME)
-if metric:
-    galtea.metrics.delete(metric_id=metric.id)
-accuracy_metric_to_delete = galtea.metrics.get_by_name(name=accuracy_metric.name)
-if accuracy_metric_to_delete:
-    galtea.metrics.delete(metric_id=accuracy_metric_to_delete.id)
+metric = galtea.metrics_v2.get_by_name(name=CUSTOM_METRIC_NAME)
+galtea.metrics_v2.delete(metric_id=metric.id)
+accuracy_metric_to_delete = galtea.metrics_v2.get_by_name(name=accuracy_metric.name)
+galtea.metrics_v2.delete(metric_id=accuracy_metric_to_delete.id)

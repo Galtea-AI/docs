@@ -6,7 +6,7 @@ Demonstrates how to create evaluations for all traces within a session.
 from datetime import datetime
 
 from _test_helpers import create_test_product
-from galtea import CustomScoreEvaluationMetric, Galtea
+from galtea import CustomScoreEvaluationMetric, EntityNotFoundException, Galtea
 
 run_identifier = datetime.now().strftime("%Y%m%d%H%M%S")
 
@@ -57,11 +57,16 @@ class PolitenessCheck(CustomScoreEvaluationMetric):
 
 
 # Create the metric in the platform if it doesn't exist yet
-galtea.metrics.create(
-    name="politeness-check",
-    source="self_hosted",
-    description="Checks if polite words appear in the output",
-)
+# @start metrics_v2_create_if_missing
+try:
+    galtea.metrics_v2.get_by_name(name="politeness-check")
+except EntityNotFoundException:
+    galtea.metrics_v2.create(
+        name="politeness-check",
+        source="self_hosted",
+        description="Checks if polite words appear in the output",
+    )
+# @end metrics_v2_create_if_missing
 
 # Now, evaluate the entire session
 evaluations = galtea.evaluations.create(
@@ -88,6 +93,5 @@ metrics = [
 
 # === Cleanup ===
 galtea.products.delete(product_id=product_id)
-metric = galtea.metrics.get_by_name(name="politeness-check")
-if metric:
-    galtea.metrics.delete(metric_id=metric.id)
+metric = galtea.metrics_v2.get_by_name(name="politeness-check")
+galtea.metrics_v2.delete(metric_id=metric.id)
