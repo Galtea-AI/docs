@@ -18,15 +18,16 @@ You upload the tasks or create the dataset empty and add cases later. The platfo
 </ResponseField>
 
 <ResponseField name="expectedOutput" type="string">
-  The team's code diff from the merged pull request.
+  The team's code diff from the merged pull request. A test case needs a diff that is not blank, `context.fail_to_pass`, or both. A dataset can hold cases of each kind.
 </ResponseField>
 
 <ResponseField name="context" type="object" required>
   The commit to start from and the tests that grade the agent's diff.
   - `base_commit` (string, required): The commit the agent starts from.
-  - `fail_to_pass` (list of strings, required, not empty): The tests that fail before the fix and pass after it.
+  - `fail_to_pass` (list of strings): The tests that fail before the fix and pass after it. Required and not empty unless the case has a diff. An empty list counts as left out.
   - `instance_id` (string, optional): The task's identifier, as SWE-bench names it, for example `acme__app-1234`. Not blank when sent, at most 512 characters.
   - `repo`, `merge_commit`, `test_patch` (strings, optional): The repository, the merge commit, and the patch that adds the tests.
+  - `test_profile` (string, optional): The `folder` of the [test profile](#dataset-metadata) that runs the tests of this task. Not blank when sent. A case with `fail_to_pass` uses the profile it names, or the only profile of the dataset. With several profiles and no `test_profile`, every profile must have a `test_command` and `test_file_patterns`. A name that matches no profile is refused.
   - `test_files`, `pass_to_pass` (lists of strings, optional): The test files and the tests that must keep passing.
   - `pull_request` (optional): The source pull request.
 
@@ -37,7 +38,7 @@ You upload the tasks or create the dataset empty and add cases later. The platfo
   - `interface_note` (string): The note on the interface that the AI check found. It is also at the end of `input`, under `## Interface`.
 </ResponseField>
 
-A test case without `context.base_commit` or `context.fail_to_pass` is refused with a 400 error such as `"context.fail_to_pass" is required for CODING_TASK test cases`. A key of the wrong type is refused too.
+A test case without `context.base_commit`, or with neither a diff nor `context.fail_to_pass`, is refused with a 400 error such as `"expectedOutput" or "context.fail_to_pass" is required for CODING_TASK test cases`. A case with `fail_to_pass` whose test profile has no `test_command` or `test_file_patterns` is refused too, and so is a key of the wrong type.
 
 ## Dataset Metadata
 
@@ -49,9 +50,12 @@ The `metadata` of the dataset must hold the following keys. Other keys are kept 
 
 <ResponseField name="test_profiles" type="list[object]" required>
   The profiles that run the tests. The list cannot be empty. Each profile has:
-  - `folder`, `image`, `test_command` (strings, required): Where the tests live, the image that runs them, and the command that runs them.
-  - `test_file_patterns` (list of strings, required, not empty): The patterns that mark a file as a test file.
+  - `folder`, `image` (strings, required): Where the tests live and the image that runs them.
+  - `test_command` (string, optional): The command that runs the tests.
+  - `test_file_patterns` (list of strings, optional): The patterns that mark a file as a test file.
   - `install` (string, optional): The install command. Leave it out when the image already holds the dependencies.
+
+  A profile needs `test_command` and `test_file_patterns` only for the test cases that run their tests through it. A dataset of pull requests without tests can leave both out.
 </ResponseField>
 
 <ResponseField name="task_set_version" type="object" required>
