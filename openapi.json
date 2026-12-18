@@ -1221,6 +1221,12 @@
             "example": false,
             "description": "Marks a specification whose failure is serious for the business. Defaults to false. Must not be true for INABILITY specifications."
           },
+          "defaultKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "passes_tests",
+            "description": "The stable key of a platform default specification (passes_tests, similar_changes). It survives a rename. Null for a specification a user wrote, except a user's copy that has the exact name and description of \"Passes the tests\", which the platform keyed too."
+          },
           "metricIds": {
             "type": "array",
             "items": {
@@ -1956,6 +1962,12 @@
             "type": "boolean",
             "example": false,
             "description": "Defaults to false. Must not be true for INABILITY specifications."
+          },
+          "defaultKey": {
+            "type": "string",
+            "example": "passes_tests",
+            "description": "The stable key of a platform default, as product configuration generation returns it. Unlike the other read-only fields of a read, it is not ignored: a body copied from a read must drop it, or the create answers 400 when the key is not a default of the product's primary task, or when the type and test type are not the default's. Omit it for a specification a user writes.",
+            "nullable": true
           },
           "metricIds": {
             "type": "array",
@@ -14545,10 +14557,17 @@
                         "type": "string"
                       },
                       "description": "Ids of the Galtea metrics to link when the specification is created. Empty for a specification the AI wrote."
+                    },
+                    "defaultKey": {
+                      "type": "string",
+                      "nullable": true,
+                      "example": "passes_tests",
+                      "description": "The stable key of a platform default specification, to send back as `defaultKey` when it is created. Null for a specification the AI wrote."
                     }
                   },
                   "required": [
-                    "metricIds"
+                    "metricIds",
+                    "defaultKey"
                   ]
                 }
               ]
@@ -16936,6 +16955,12 @@
             "example": false,
             "description": "Marks a specification whose failure is serious for the business. Defaults to false. Must not be true for INABILITY specifications."
           },
+          "defaultKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "passes_tests",
+            "description": "The stable key of a platform default specification (passes_tests, similar_changes). It survives a rename. Null for a specification a user wrote, except a user's copy that has the exact name and description of \"Passes the tests\", which the platform keyed too."
+          },
           "metricIds": {
             "type": "array",
             "items": {
@@ -16967,6 +16992,7 @@
           "testVariant",
           "useForTestAlignment",
           "isCritical",
+          "defaultKey",
           "metricIds",
           "createdAt",
           "deletedAt"
