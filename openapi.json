@@ -2131,6 +2131,177 @@
           "latestVersion"
         ]
       },
+      "ProductionFailureCoverage": {
+        "type": "object",
+        "properties": {
+          "evaluationId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "The metric the evaluation failed"
+          },
+          "outcome": {
+            "type": "string",
+            "description": "`COVERED`: a development test case already reproduces the conversation. `NOT_COVERED`: none does, and `proposedTestCase` holds a draft. `NO_SPECIFICATION`: no specification of the product links the metric. `NO_DATASET`: those specifications link no dataset. More values may be added.",
+            "example": "NOT_COVERED"
+          },
+          "specifications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "description": "The specifications of the product that link the failed metric"
+          },
+          "datasets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "type"
+              ]
+            },
+            "description": "The datasets linked to those specifications"
+          },
+          "checkedTestCaseCount": {
+            "type": "integer",
+            "description": "Test cases the decision model read"
+          },
+          "totalTestCaseCount": {
+            "type": "integer",
+            "description": "Active test cases of `datasets`"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the conversation is covered, or what is missing"
+          },
+          "matchingTestCase": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "testId": {
+                "type": "string"
+              },
+              "testName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "testId",
+              "testName"
+            ],
+            "description": "The test case that reproduces the conversation. Set only when `COVERED`."
+          },
+          "proposedTestCase": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "testId": {
+                "type": "string",
+                "description": "The dataset the draft belongs in"
+              },
+              "testName": {
+                "type": "string"
+              },
+              "testType": {
+                "type": "string"
+              },
+              "input": {
+                "type": "string"
+              },
+              "expectedOutput": {
+                "type": "string",
+                "nullable": true
+              },
+              "goal": {
+                "type": "string",
+                "nullable": true
+              },
+              "scenario": {
+                "type": "string",
+                "nullable": true
+              },
+              "userPersona": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "testId",
+              "testName",
+              "testType",
+              "input",
+              "expectedOutput",
+              "goal",
+              "scenario",
+              "userPersona"
+            ],
+            "description": "A draft test case, not saved. Set only when `NOT_COVERED`."
+          }
+        },
+        "required": [
+          "evaluationId",
+          "sessionId",
+          "productId",
+          "metric",
+          "outcome",
+          "specifications",
+          "datasets",
+          "checkedTestCaseCount",
+          "totalTestCaseCount",
+          "reason",
+          "matchingTestCase",
+          "proposedTestCase"
+        ]
+      },
       "AnalyticsSharedCoverageSummary": {
         "type": "object",
         "properties": {
@@ -3119,6 +3290,18 @@
           "costPerSession",
           "totalCost",
           "sessionsWithoutCostCount"
+        ]
+      },
+      "ProductionFailureCoverageBulkAccepted": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "Poll `GET /jobs/{jobId}/status` for progress. Its `result` is the report: the counts per outcome, and the draft test cases ordered by the failures each one represents. `POST /jobs/{jobId}/cancel` stops the run."
+          }
+        },
+        "required": [
+          "jobId"
         ]
       },
       "Annotation": {
@@ -17874,6 +18057,47 @@
         "description": "Send `return=minimal` to get no body back from a write and skip reading the resource: a create answers `201` with only `Location`, and an update answers `204`.",
         "example": "return=minimal"
       },
+      "CheckProductionFailureCoverageRequest": {
+        "type": "object",
+        "properties": {
+          "evaluationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A failed evaluation of a production session",
+            "example": "eval_abc123"
+          }
+        },
+        "required": [
+          "evaluationId"
+        ]
+      },
+      "StartProductionFailureCoverageBulkRequest": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "product_abc123"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the window, included. Sessions are matched by their creation time.",
+            "example": "2026-11-01T00:00:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the window, included.",
+            "example": "2026-11-08T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "productId",
+          "from",
+          "to"
+        ]
+      },
       "EvaluateFromMetricsBody": {
         "type": "object",
         "properties": {
@@ -29556,7 +29780,7 @@
           "jobs"
         ],
         "summary": "Get job status",
-        "description": "Retrieve the status of an async job (e.g., inference generation). Returns the job state, progress, result, and any error information.\n\nTenant isolation: a job is only visible to users in the same organization as the user who dispatched it.\nCross-tenant reads receive `404` (rather than `403`) to avoid leaking the existence of jobs in other organizations.\nSystem jobs (those without an owning user) are never exposed through this endpoint.\n",
+        "description": "Retrieve the status of an async job (e.g., inference generation). Returns the job state, progress, result, and any error information.\n\nTenant isolation: a job is only visible to users in the same organization as the user who dispatched it.\nCross-tenant reads receive `404` (rather than `403`) to avoid leaking the existence of jobs in other organizations.\nA bulk production failure coverage run is visible only to the user who started it, because its result\nholds data that `analytics.read` guards: any other member of the organization receives `404` too.\nSystem jobs (those without an owning user) are never exposed through this endpoint.\n",
         "operationId": "getJobStatus",
         "x-cli-name": "get",
         "security": [
@@ -29639,7 +29863,7 @@
             }
           },
           "404": {
-            "description": "Job not found, or the job is owned by a different organization (intentionally indistinguishable to avoid leaking existence).",
+            "description": "Job not found, the job is owned by a different organization, or it is a bulk production failure coverage run that another user started (intentionally indistinguishable to avoid leaking existence).",
             "content": {
               "application/json": {
                 "schema": {
@@ -29657,7 +29881,7 @@
           "jobs"
         ],
         "summary": "Cancel a job",
-        "description": "Cancel a queued or in-flight async job (e.g., inference generation). Use this to\nstop a doomed batch instead of waiting for every unit to fail individually.\n\nBehaviour:\n- A queued or delayed job is removed from the queue and will never run.\n- An in-flight job receives a cooperative-cancellation signal: the worker\n  observes it at its next checkpoint and stops dispatching further work\n  (for inference generation, this means no further sessions are created).\n  Work already in progress when the signal is observed is NOT rolled back \u2014\n  sessions that have already been created remain. Subsequent reads of\n  `GET /jobs/{jobId}/status` will surface the distinct `cancelled` state.\n- The in-flight guarantee applies only to handlers that implement the\n  cooperative-cancellation checkpoint. Today that is inference generation;\n  other job types (e.g. trace imports) do not yet observe the cancel signal\n  and will run to completion even though the cancel call returns 200 and the\n  status read flips to `cancelled`. Trace imports are short, so this is a\n  deliberate Phase-1 trade-off rather than a correctness issue.\n\nTenant isolation: only users in the dispatching user's organization may\ncancel a job. Cross-tenant cancels return `404` (not `403`) to avoid leaking\nthe existence of jobs in other organizations \u2014 matching `GET /jobs/{jobId}/status`.\n",
+        "description": "Cancel a queued or in-flight async job (e.g., inference generation). Use this to\nstop a doomed batch instead of waiting for every unit to fail individually.\n\nBehaviour:\n- A queued or delayed job is removed from the queue and will never run.\n- An in-flight job receives a cooperative-cancellation signal: the worker\n  observes it at its next checkpoint and stops dispatching further work\n  (for inference generation, this means no further sessions are created).\n  Work already in progress when the signal is observed is NOT rolled back \u2014\n  sessions that have already been created remain. Subsequent reads of\n  `GET /jobs/{jobId}/status` will surface the distinct `cancelled` state.\n- The in-flight guarantee applies only to handlers that implement the\n  cooperative-cancellation checkpoint. Today that is inference generation and the\n  bulk production failure coverage run, which stops before its next failure;\n  other job types (e.g. trace imports) do not yet observe the cancel signal\n  and will run to completion even though the cancel call returns 200 and the\n  status read flips to `cancelled`. Trace imports are short, so this is a\n  deliberate Phase-1 trade-off rather than a correctness issue.\n\nTenant isolation: only users in the dispatching user's organization may\ncancel a job. Cross-tenant cancels return `404` (not `403`) to avoid leaking\nthe existence of jobs in other organizations \u2014 matching `GET /jobs/{jobId}/status`.\nA bulk production failure coverage run is cancelled only by the user who started\nit: any other member of the organization receives `404` too.\n",
         "operationId": "cancelJob",
         "x-cli-name": "cancel",
         "security": [
@@ -29711,7 +29935,7 @@
             }
           },
           "404": {
-            "description": "Job not found, or the job is owned by a different organization (intentionally indistinguishable to avoid leaking existence).",
+            "description": "Job not found, the job is owned by a different organization, or it is a bulk production failure coverage run that another user started (intentionally indistinguishable to avoid leaking existence).",
             "content": {
               "application/json": {
                 "schema": {
@@ -30788,6 +31012,194 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analytics/production-failure-coverage": {
+      "post": {
+        "operationId": "checkProductionFailureCoverage",
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Check whether a development test case reproduces a failed production evaluation",
+        "description": "Takes one failed evaluation of a production session. Narrows the development datasets of the product to those linked to the specifications that link the failed metric, then asks an LLM whether one of their test cases already reproduces the conversation. When none does, it answers a draft test case. Saves nothing. Needs `product.read`, `analytics.read`, `testCase.read`, `test.read` and `specification.read` on the product, else 403. 404 when the evaluation does not exist, passed, or is not of a production session. 429 over the per-user request budget. 503 when the organization region has no model deployment.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "check-production-failure-coverage",
+        "x-stability-level": "alpha",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckProductionFailureCoverageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The verdict, the datasets it read and, when nothing covers the failure, a draft test case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionFailureCoverage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency the request needs is temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analytics/production-failure-coverage/bulk": {
+      "post": {
+        "operationId": "startProductionFailureCoverageBulk",
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Check the failed production evaluations of a time window against the development test cases",
+        "description": "Starts a background run over the failed evaluations of the production sessions of one product created in the window, newest first, up to a cap. For each failure it asks an LLM whether a development test case already exists for the situation. When none does, it drafts one, and later failures of the run that match the draft are counted on it. It runs in a job, not in the request, because it makes one or more LLM calls per failure. Saves nothing: the report is the result of the job, kept for 24 hours or until 100 newer runs complete, whichever comes first. Only the user who started the run reads its status and report, or cancels it: any other member of the organization gets 404 there. Needs `product.read`, `analytics.read`, `testCase.read`, `test.read` and `specification.read` on the product, else 403. 400 when the window ends before it starts or is too wide. 429 over the per-user request budget or the per-organization run budget.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "start-production-failure-coverage-bulk",
+        "x-stability-level": "alpha",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartProductionFailureCoverageBulkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The run was accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionFailureCoverageBulkAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
             "content": {
               "application/json": {
                 "schema": {
