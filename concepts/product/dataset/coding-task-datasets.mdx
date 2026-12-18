@@ -9,7 +9,7 @@ icon: "code-pull-request"
 
 A coding task dataset holds coding tasks built from merged pull requests. Each [test case](/concepts/product/dataset/test-case) is one task: the issue text, the commit to start from, and the team's own fix as the reference.
 
-You upload the tasks or create the dataset empty and add cases later. The platform does not generate them. The preview `galtea asdlc dataset create` command of the CLI builds them on your machine from your repository's merged pull requests and uploads them. The dataset type is `CODING_TASK` (`DatasetType.CODING_TASK` in the SDK), the same name in the REST API.
+You upload the tasks or create the dataset empty and add cases later. The platform does not generate them. The preview `galtea asdlc dataset create` command of the CLI builds them on your machine from your repository's merged pull requests and uploads them. The dataset type is `CODING_TASK` (`DatasetType.CODING_TASK` in the SDK), the same name in the REST API. The preview `galtea asdlc run` command then runs your coding agent on each test case and uploads each attempt as a session of a Galtea run, with its diff, its steps as spans, its test scores and the evaluations its data can feed.
 
 ## Test Case Shape
 
@@ -27,7 +27,7 @@ You upload the tasks or create the dataset empty and add cases later. The platfo
   - `fail_to_pass` (list of strings): The tests that fail before the fix and pass after it. Required and not empty unless the case has a diff. An empty list counts as left out.
   - `instance_id` (string, optional): The task's identifier, as SWE-bench names it, for example `acme__app-1234`. Not blank when sent, at most 512 characters.
   - `repo`, `merge_commit`, `test_patch` (strings, optional): The repository, the merge commit, and the patch that adds the tests.
-  - `test_profile` (string, optional): The `folder` of the [test profile](#dataset-metadata) that runs the tests of this task. Not blank when sent. A case with `fail_to_pass` uses the profile it names, or the only profile of the dataset. With several profiles and no `test_profile`, every profile must have a `test_command` and `test_file_patterns`. A name that matches no profile is refused.
+  - `test_profile` (string, optional): The `folder` of the [test profile](#dataset-metadata) that runs the tests of this task. Not blank when sent. A case with `fail_to_pass` uses the profile it names, else the one its test patch matches, else the only profile of the dataset; with several profiles and no test patch it must name one, or `galtea asdlc run` leaves the case out with a warning. A case with no tests takes the first profile. With several profiles and no `test_profile`, every profile must have a `test_command` and `test_file_patterns`. A name that matches no profile is refused.
   - `test_files`, `pass_to_pass` (lists of strings, optional): The test files and the tests that must keep passing.
   - `pull_request` (optional): The source pull request.
 
