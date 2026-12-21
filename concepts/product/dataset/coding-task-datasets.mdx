@@ -18,7 +18,7 @@ You upload the tasks or create the dataset empty and add cases later. The platfo
 </ResponseField>
 
 <ResponseField name="expectedOutput" type="string">
-  The team's code diff from the merged pull request. A test case needs a diff that is not blank, `context.fail_to_pass`, or both. A dataset can hold cases of each kind.
+  The team's diff from the merged pull request, code and test files. A test case needs a diff that is not blank, `context.fail_to_pass`, or both. A dataset can hold cases of each kind.
 </ResponseField>
 
 <ResponseField name="context" type="object" required>
@@ -27,12 +27,12 @@ You upload the tasks or create the dataset empty and add cases later. The platfo
   - `fail_to_pass` (list of strings): The tests that fail before the fix and pass after it. Required and not empty unless the case has a diff. An empty list counts as left out.
   - `instance_id` (string, optional): The task's identifier, as SWE-bench names it, for example `acme__app-1234`. Not blank when sent, at most 512 characters.
   - `repo`, `merge_commit`, `test_patch` (strings, optional): The repository, the merge commit, and the patch that adds the tests.
-  - `test_profile` (string, optional): The `folder` of the [test profile](#dataset-metadata) that runs the tests of this task. Not blank when sent. A case with `fail_to_pass` uses the profile it names, else the one its test patch matches, else the only profile of the dataset; with several profiles and no test patch it must name one, or `galtea asdlc run` leaves the case out with a warning. A case with no tests takes the first profile. With several profiles and no `test_profile`, every profile must have a `test_command` and `test_file_patterns`. A name that matches no profile is refused.
+  - `test_profile` (string, optional): The `folder` of the [test profile](#dataset-metadata) that runs the tests of this task, or, for a case without tests, the profile whose folder holds most of its changed files. Not blank when sent. A case with `fail_to_pass` uses the profile it names, else the one its test patch matches, else the only profile of the dataset; with several profiles and no test patch it must name one, or `galtea asdlc run` leaves the case out with a warning. A case with no tests and no `test_profile` takes the first profile. With several profiles and no `test_profile`, every profile must have a `test_command` and `test_file_patterns`. A name that matches no profile is refused.
   - `test_files`, `pass_to_pass` (lists of strings, optional): The test files and the tests that must keep passing.
   - `pull_request` (optional): The source pull request.
 
   The CLI also sends these keys, which Galtea keeps as sent:
-  - `task_digest` (string): A hash of the repository, the pull request, the two commits and the test patch. A second run skips a task whose digest the dataset already holds, and replaces a task whose test patch changed, unless the stored task has sessions. Deleting it would delete them, so it stays.
+  - `task_digest` (string): A hash of the repository, the pull request, the two commits, the diff and, for a case with tests, the test patch. A second run skips a task whose digest the dataset already holds, and replaces a task whose diff or test patch changed, unless the stored task has sessions. Deleting it would delete them, so it stays.
   - `changed_files`, `changed_lines` (numbers): The size of the team's fix.
   - `ai_check` (string): `keep`, `keep_with_interface_note` or `unreviewed`, the result of the optional AI check with your own model.
   - `interface_note` (string): The note on the interface that the AI check found. It is also at the end of `input`, under `## Interface`.
