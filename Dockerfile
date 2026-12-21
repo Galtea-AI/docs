@@ -31,10 +31,10 @@ RUN apk upgrade --no-cache musl musl-utils zlib && \
 WORKDIR /app
 
 # busybox, busybox-binsh and ssl_client (one busybox source package) carry a floor because no
-# node:24 alpine3.24 image ships 1.37.0-r33 yet. A layer of its own, so this floor and the apk
+# node:24 alpine3.24 image ships 1.37.0-r35 yet. A layer of its own, so this floor and the apk
 # layer above change independently: raise it to change this layer's text, drop it once the base
 # image ships the fix.
-RUN apk add --no-cache 'busybox>=1.37.0-r33' 'busybox-binsh>=1.37.0-r33' 'ssl_client>=1.37.0-r33'
+RUN apk add --no-cache 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35'
 
 # Install Mint CLI (the renamed Mintlify CLI). Even the newest mint pins
 # @modelcontextprotocol/sdk, adm-zip, axios, body-parser, esbuild, image-size,
