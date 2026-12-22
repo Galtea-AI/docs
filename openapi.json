@@ -16791,6 +16791,78 @@
           "turnCount"
         ]
       },
+      "SessionMetadataKeys": {
+        "type": "object",
+        "properties": {
+          "sessionsRead": {
+            "type": "integer",
+            "description": "How many recent closed production sessions were read. 0 when the window holds none.",
+            "example": 500
+          },
+          "sessionLimit": {
+            "type": "integer",
+            "description": "The most sessions one read examines, newest first.",
+            "example": 500
+          },
+          "keyLimit": {
+            "type": "integer",
+            "description": "The most keys listed per source.",
+            "example": 100
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "session_metadata",
+                    "version_facts",
+                    "session_spans"
+                  ],
+                  "description": "Where the keys come from, as a metadata condition names it. `session_metadata`: the metadata the user sends with the session. `version_facts`: the facts of the version that served the session. `session_spans`: the values OpenTelemetry spans and session metadata rules wrote for the session.",
+                  "example": "session_metadata"
+                },
+                "keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "description": "A metadata key.",
+                        "example": "customer_type"
+                      },
+                      "sessionCount": {
+                        "type": "integer",
+                        "description": "How many of the sessions read hold a string, number or boolean value for the key.",
+                        "example": 412
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "sessionCount"
+                    ]
+                  },
+                  "description": "The keys, most held first, then by key. A list of `keyLimit` entries may leave keys out."
+                }
+              },
+              "required": [
+                "source",
+                "keys"
+              ]
+            },
+            "description": "One entry per source, each with the keys the sessions read hold."
+          }
+        },
+        "required": [
+          "sessionsRead",
+          "sessionLimit",
+          "keyLimit",
+          "sources"
+        ]
+      },
       "SessionUpdate": {
         "type": "object",
         "properties": {
@@ -17630,7 +17702,7 @@
           },
           "metadata": {
             "type": "object",
-            "description": "Arbitrary key-value metadata, stored as sent. A `CODING_TASK` dataset requires `repository_url`, `test_profiles` (each with `folder` and `image`, and an optional `install`, `test_command` and `test_file_patterns`; a test case with `fail_to_pass` needs a profile that has both) and `task_set_version` (`generator_version`, `profiles_hash`, `instance_ids`).",
+            "description": "Arbitrary key-value metadata, stored as sent. A `CODING_TASK` dataset requires `repository_url`, `test_profiles` (each with `folder` and `image`, an optional `install`, and `test_command` with `test_file_patterns` or neither; a test case with `fail_to_pass` needs a profile that has both) and `task_set_version` (`generator_version`, `profiles_hash`, `instance_ids`).",
             "example": {
               "key": "value"
             },
@@ -36782,6 +36854,111 @@
         }
       }
     },
+    "/sessions/metadata-keys": {
+      "post": {
+        "operationId": "listSessionMetadataKeys",
+        "tags": [
+          "sessions"
+        ],
+        "summary": "List the metadata keys recent sessions hold",
+        "description": "Read-only. Per metadata condition source, the keys that the most recent closed production sessions of a product hold, with how many of those sessions hold each. It reads the same sessions as the monitor preview: newest first, inside a look-back window, at most `sessionLimit`. Use it to pick the key of a metadata condition.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "metadata-keys",
+        "x-stability-level": "alpha",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "productId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Product whose recent production sessions are read.",
+                    "example": "product_123"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "nullable": true,
+                    "minLength": 1,
+                    "description": "Optional version to narrow the read to. Omitted or null reads every version of the product.",
+                    "example": "version_123"
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90,
+                    "default": 90,
+                    "description": "Look-back window in days that bounds which sessions are read (default 90, max 90).",
+                    "example": 90
+                  }
+                },
+                "required": [
+                  "productId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Keys read successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionMetadataKeys"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller cannot read the sessions of this product, which is in their own organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No product exists with the given id, or it belongs to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/sessions/import": {
       "post": {
         "operationId": "importSessions",
@@ -45265,7 +45442,7 @@
             }
           },
           "403": {
-            "description": "The caller cannot create monitors for this product. A product in another organization also yields 403 (not 404), so the endpoint never leaks whether a foreign product exists.",
+            "description": "The caller cannot create monitors for this product. A product in another organization also yields 403 (not 404).",
             "content": {
               "application/json": {
                 "schema": {

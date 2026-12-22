@@ -6,6 +6,22 @@ icon: "newspaper"
 
 <Update label="Unreleased">
 
+## Stopping an asdlc command removes its test containers
+
+Stopping `galtea asdlc dataset create`, `galtea asdlc dataset candidates` or `galtea asdlc run` with Ctrl-C now removes the running `asdlc-test-*` containers from your Docker host. The command exits in seconds instead of waiting for the grace period, and no container is left running for up to 30 minutes.
+
+## Build coding-task datasets from squash-merged pull requests
+
+The preview `galtea asdlc dataset create` and `dataset candidates` commands now keep squash-merged pull requests as test case candidates, like normal merges. Repositories that squash by default now give many more test cases. A pull request rebase merged with several commits is still dropped, with a reason that says so.
+
+## See which metadata keys your sessions fill while writing a monitor filter
+
+When you filter a monitor by metadata, the key field now suggests the keys your recent production sessions hold, with how many sessions hold each. For session span values it also lists the keys your product and version rules fill, and links to the product settings to add a rule. A key that no recent session holds, and that no product or version rule fills, gets a note, and you can still save it.
+
+## Coding Agent Runs Store the Agent's Diff With Its Test Files
+
+`galtea asdlc run` now uploads the agent's diff as each attempt's output, the test files it wrote included, so metrics that compare it with the team's diff see the agent's tests too. The tests still run on the agent's code changes only, so an agent cannot weaken a test that grades it. A test case without tests runs no test and is scored on its diff alone.
+
 ## Code and deterministic metrics run without credits
 
 Code and deterministic metrics cost nothing, and they no longer hold credits while they run. An organization with no credits left can now score them, and a backlog of them no longer leaves judge or decision metrics short of credits.
@@ -14,9 +30,9 @@ Code and deterministic metrics cost nothing, and they no longer hold credits whi
 
 The preview `galtea asdlc run` command now runs your coding agent on each test case of a coding-task dataset and uploads each attempt to a Galtea run: the diff, the agent's steps as spans, the cost and tokens, and the test scores. It requests the evaluations of the dataset's specifications only when an attempt has the data they need, and running it again uploads only the attempts that are missing.
 
-## Choose What a Coding Task Test Case Expects
+## Choose What Galtea Evaluates in a Coding Task
 
-The `expected-output` choice of `galtea asdlc dataset create` now takes effect. With `diff-and-tests`, a test case expects the team's whole diff, code and tests, and only pull requests whose new tests fail before the change and pass after it are kept. With `diff`, it expects the whole diff, keeps pull requests with or without tests, and runs no test. A rerun replaces your stored test cases of the same pull requests once, except those that have sessions, and the AI check reviews the replacements again.
+`galtea asdlc dataset create` now asks what Galtea should evaluate, right after the product: `diff-and-tests`, `diff` (pull requests with or without tests, no test runs) or `tests` (the diff never reaches Galtea). With `diff-and-tests`, a test case now expects the team's whole diff, code and tests, so your next rerun replaces older stored test cases once, except those with sessions, and the AI check reviews them again. It suggests the default specifications the new test cases need, and `--yes` links only those. A rerun with another choice adds new pull requests and never takes away the tests of a stored test case, nor its diff unless it brings tests.
 
 ## Score a coding agent against the team's change
 
@@ -24,7 +40,7 @@ The new [Matches the team's change](/concepts/metric/matches-the-teams-change) m
 
 ## Coding Task Test Cases Without Tests
 
-A coding task dataset can now hold test cases that carry only the team's diff, only the tests, or both, in any mix. A test case needs a diff that is not blank, `fail_to_pass`, or both. The `test_command` and `test_file_patterns` of a test profile are now optional, but a test case with `fail_to_pass` needs a profile that has both. A test case context can name its profile with `test_profile`.
+A coding task dataset can now hold test cases that carry only the team's diff, only the tests, or both, in any mix. A test case needs a diff that is not blank, `fail_to_pass`, or both. A test profile can now leave out both `test_command` and `test_file_patterns`, but not only one, and a test case with `fail_to_pass` needs a profile that has both. A test case context can name its profile with `test_profile`.
 
 ## Tests About Language or Register No Longer Fail to Generate
 

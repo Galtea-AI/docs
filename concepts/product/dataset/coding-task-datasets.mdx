@@ -9,7 +9,7 @@ icon: "code-pull-request"
 
 A coding task dataset holds coding tasks built from merged pull requests. Each [test case](/concepts/product/dataset/test-case) is one task: the issue text, the commit to start from, and the team's own fix as the reference.
 
-You upload the tasks or create the dataset empty and add cases later. The platform does not generate them. The preview `galtea asdlc dataset create` command of the CLI builds them on your machine from your repository's merged pull requests and uploads them. The dataset type is `CODING_TASK` (`DatasetType.CODING_TASK` in the SDK), the same name in the REST API. The preview `galtea asdlc run` command then runs your coding agent on each test case and uploads each attempt as a session of a Galtea run, with its diff, its steps as spans, its test scores and the evaluations its data can feed.
+You upload the tasks or create the dataset empty and add cases later. The platform does not generate them. The preview `galtea asdlc dataset create` command of the CLI builds them on your machine from your repository's merged pull requests and uploads them. It asks what Galtea should evaluate: the team's diff and its tests, the diff only, or the tests only. With the tests only, the diff never reaches Galtea; with the optional AI check on, it goes to the model you chose. It suggests the default specifications that the new cases need, "Passes the tests" for cases with tests and "The changes are similar to the expected ones" for cases with a diff, and links the ones you leave checked. The dataset type is `CODING_TASK` (`DatasetType.CODING_TASK` in the SDK), the same name in the REST API. The preview `galtea asdlc run` command then runs your coding agent on each test case and uploads each attempt as a session of a Galtea run, with its diff, its steps as spans, its test scores and the evaluations its data can feed.
 
 ## Test Case Shape
 
@@ -18,7 +18,7 @@ You upload the tasks or create the dataset empty and add cases later. The platfo
 </ResponseField>
 
 <ResponseField name="expectedOutput" type="string">
-  The team's diff from the merged pull request, code and test files. A test case needs a diff that is not blank, `context.fail_to_pass`, or both. A dataset can hold cases of each kind.
+  The team's diff from the merged pull request, code and test files. A test case needs a diff that is not blank, `context.fail_to_pass`, or both. A dataset can hold cases of each kind. The CLI leaves it out when you choose to upload the tests only.
 </ResponseField>
 
 <ResponseField name="context" type="object" required>
@@ -32,7 +32,7 @@ You upload the tasks or create the dataset empty and add cases later. The platfo
   - `pull_request` (optional): The source pull request.
 
   The CLI also sends these keys, which Galtea keeps as sent:
-  - `task_digest` (string): A hash of the repository, the pull request, the two commits, the diff and, for a case with tests, the test patch. A second run skips a task whose digest the dataset already holds, and replaces a task whose diff or test patch changed, unless the stored task has sessions. Deleting it would delete them, so it stays.
+  - `task_digest` (string): A hash of the repository, the pull request, the two commits, the diff, for a case with tests the test patch, and whether the case was uploaded without its diff. A second run skips a task whose digest the dataset already holds, and replaces a task whose diff, test patch or kind changed, unless the stored task has sessions. Deleting it would delete them, so it stays. A stored task also stays when the new one would take away its tests, or its diff without bringing tests.
   - `changed_files`, `changed_lines` (numbers): The size of the team's fix.
   - `ai_check` (string): `keep`, `keep_with_interface_note` or `unreviewed`, the result of the optional AI check with your own model.
   - `interface_note` (string): The note on the interface that the AI check found. It is also at the end of `input`, under `## Interface`.
@@ -51,7 +51,7 @@ The `metadata` of the dataset must hold the following keys. Other keys are kept 
 <ResponseField name="test_profiles" type="list[object]" required>
   The profiles that run the tests. The list cannot be empty. Each profile has:
   - `folder`, `image` (strings, required): Where the tests live and the image that runs them.
-  - `test_command` (string, optional): The command that runs the tests.
+  - `test_command` (string, optional): The command that runs the tests. Give it with `test_file_patterns`, or leave both out: a profile with only one of the two is refused.
   - `test_file_patterns` (list of strings, optional): The patterns that mark a file as a test file.
   - `install` (string, optional): The install command. Leave it out when the image already holds the dependencies.
 
