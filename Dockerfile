@@ -38,7 +38,7 @@ RUN apk add --no-cache 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_cl
 
 # Install Mint CLI (the renamed Mintlify CLI). Even the newest mint pins
 # @modelcontextprotocol/sdk, adm-zip, axios, body-parser, esbuild, image-size,
-# js-yaml, re2js, sharp and zod 4 below the releases that fix their CVEs, so the
+# js-yaml, parse5, re2js, sharp and zod 4 below the releases that fix their CVEs, so the
 # overrides lift them; drop each one once mint ships it. The other overrides hold the version every other Galtea image
 # uses for that package, since this install has no lockfile.
 COPY <<'EOF' package.json
@@ -50,7 +50,7 @@ COPY <<'EOF' package.json
   "overrides": {
     "@modelcontextprotocol/sdk": "1.32.0",
     "adm-zip": "0.6.1",
-    "axios": "1.20.0",
+    "axios": "1.21.1",
     "body-parser@^1": "1.20.9",
     "body-parser@^2": "2.4.0",
     "brace-expansion@^1": "1.1.20",
@@ -65,6 +65,7 @@ COPY <<'EOF' package.json
     "js-yaml@^4": "4.3.2",
     "minimatch@^3": "3.1.4",
     "nanoid@^3": "3.3.18",
+    "parse5@^7": "8.1.1",
     "picomatch@^4": "4.0.4",
     "re2js": "2.8.7",
     "sharp": "0.35.5",
