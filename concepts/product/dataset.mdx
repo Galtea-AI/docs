@@ -156,7 +156,12 @@ The Galtea SDK allows you to create, view, and manage datasets programmatically.
 </ResponseField>
 
 <ResponseField name="Last Generation Run" type="Object">
-  How the dataset's last finished generator run went, when the status alone does not tell. A failed [extension](/concepts/product/dataset/extend-test-cases#when-an-extension-fails) returns the dataset to `SUCCESS` and reports the failure here: its `kind` (`EXTEND`), its `outcome` (`FAILED`), the `requested` case count and the `error`. `null` when there is nothing to report. Read it through the REST API or the CLI: the Python SDK `Dataset` model does not return it yet.
+  How the dataset's last finished generator run went, when the status alone does not tell. It holds the run's `kind` (`FIRST` or `EXTEND`) and its `outcome`. It also holds the `requested` and `produced` case counts, the `warnings` and, for a failed run, the `error`.
+  - `COMPLETE`: the run added every test case it asked for, with no warning.
+  - `PARTIAL`: it added fewer, for example 28 of 30, or a step fell short, such as the specification analysis. Each entry of `warnings` says why.
+  - `FAILED`: a failed [extension](/concepts/product/dataset/extend-test-cases#when-an-extension-fails) returns the dataset to `SUCCESS` and reports the failure here.
+
+  A generated Behavior dataset reports its creation and each extension. Other types report only a failed extension. `null` when there is nothing to report. Read it through the REST API or the CLI: the Python SDK `Dataset` model does not return it yet.
 </ResponseField>
 
 <ResponseField name="Type" type="Enum" required>

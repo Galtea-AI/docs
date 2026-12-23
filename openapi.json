@@ -17816,15 +17816,32 @@
                   "PARTIAL",
                   "FAILED"
                 ],
-                "description": "How the run ended. FAILED: no case was added, and `error` says why. COMPLETE and PARTIAL are reserved for runs that added cases.",
-                "example": "FAILED"
+                "description": "How the run ended. COMPLETE: it added every test case it was asked for, with no warning. PARTIAL: it added fewer, or a step fell short; `warnings` says why. FAILED: no case was added, and `error` says why.",
+                "example": "PARTIAL"
               },
               "requested": {
                 "type": "integer",
                 "nullable": true,
                 "minimum": 1,
                 "description": "How many test cases the run was asked for. Null when unknown.",
-                "example": 5
+                "example": 30
+              },
+              "produced": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 0,
+                "description": "How many test cases the run added. Null when unknown, and for a failed run.",
+                "example": 28
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Why the run fell short, one sentence each: fewer test cases than asked, or test cases not grounded in the specification or the data catalog. Empty when the run is COMPLETE.",
+                "example": [
+                  "Planning outlined only 28 of 30 test cases."
+                ]
               },
               "error": {
                 "type": "string",
@@ -17837,11 +17854,13 @@
               "kind",
               "outcome",
               "requested",
+              "produced",
+              "warnings",
               "error"
             ],
             "additionalProperties": false,
             "readOnly": true,
-            "description": "How the last finished generator run went, when the status alone does not tell. A failed extension returns the dataset to SUCCESS with its old test cases, and reports the failure here. Null when there is nothing to report."
+            "description": "How the last finished generator run went, when the status alone does not tell: how many test cases it added of those asked for, and why it fell short. A failed extension returns the dataset to SUCCESS with its old test cases, and reports the failure here. Null when no generator run reported, as for an uploaded dataset."
           },
           "status": {
             "type": "string",
