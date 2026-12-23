@@ -5093,6 +5093,12 @@
             "nullable": true,
             "format": "date-time"
           },
+          "metricName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The metric's name, not the revision's own name. Null when the metric is not loaded.",
+            "example": "Factual Accuracy"
+          },
           "metricRevisionNumber": {
             "type": "integer",
             "nullable": true,
@@ -10056,7 +10062,7 @@
             "type": "string",
             "nullable": true,
             "example": "Accuracy (strict judge)",
-            "description": "The name this revision was saved under, when it differs from its metric's name. Null otherwise: read the metric for its name."
+            "description": "The name this revision was saved under, when it differs from its metric's name. Null otherwise: `metricName` names it."
           },
           "isActive": {
             "type": "boolean",
@@ -10580,6 +10586,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "metricName": {
+            "type": "string",
+            "example": "Accuracy",
+            "description": "The name of the metric of this revision."
+          },
           "annotationCount": {
             "type": "integer",
             "minimum": 0,
@@ -10636,6 +10647,7 @@
           "activatedAt",
           "activatedByUserId",
           "createdAt",
+          "metricName",
           "annotationCount",
           "agreement",
           "averageJudgeTokens"
@@ -41262,10 +41274,10 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by metric IDs"
+              "description": "Filter by metric IDs. An ID that is not a live metric the caller can read is left out of the list."
             },
             "required": false,
-            "description": "Filter by metric IDs",
+            "description": "Filter by metric IDs. An ID that is not a live metric the caller can read is left out of the list.",
             "style": "form",
             "explode": true,
             "name": "ids",
@@ -41527,16 +41539,6 @@
           },
           "403": {
             "description": "No user group of the caller lists metric.read, or `organizationId` names another organization and the caller may not read it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "A metric in `ids` is not found or out of the caller scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -41949,8 +41951,8 @@
         "tags": [
           "revisions"
         ],
-        "summary": "List the revisions of a metric",
-        "description": "List the live revisions of one metric, legacy ones and in-flight optimizations included. A revision shows its own name only when it differs from the metric's name. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "summary": "List revisions",
+        "description": "List the live revisions of one metric, or of every metric that `ids`, `productIds`, `organizationIds` or `specificationIds` selects, legacy ones and in-flight optimizations included. Filters combine as AND. A revision shows its own name only when it differs from the metric's name. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -41962,11 +41964,75 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "The metric whose revisions to list."
+              "description": "The metric whose revisions to list. Required unless `ids`, `productIds`, `organizationIds` or `specificationIds` is given."
             },
-            "required": true,
-            "description": "The metric whose revisions to list.",
+            "required": false,
+            "description": "The metric whose revisions to list. Required unless `ids`, `productIds`, `organizationIds` or `specificationIds` is given.",
             "name": "metricId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Filter by revision IDs. An ID that is not a live revision the caller can read, a metric ID included, is left out of the list. At most 100 ids.",
+              "maxItems": 100
+            },
+            "required": false,
+            "description": "Filter by revision IDs. An ID that is not a live revision the caller can read, a metric ID included, is left out of the list. At most 100 ids.",
+            "style": "form",
+            "explode": true,
+            "name": "ids",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Filter by the products whose evaluations used the revision. A product that is deleted, of another organization or outside the products the caller's user groups grant matches nothing. At most 100 ids.",
+              "maxItems": 100
+            },
+            "required": false,
+            "description": "Filter by the products whose evaluations used the revision. A product that is deleted, of another organization or outside the products the caller's user groups grant matches nothing. At most 100 ids.",
+            "style": "form",
+            "explode": true,
+            "name": "productIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Filter by the organizations that own the revision's metric. The Galtea metrics stay. For a caller who cannot read other organizations, another organization's id matches nothing. At most 100 ids.",
+              "maxItems": 100
+            },
+            "required": false,
+            "description": "Filter by the organizations that own the revision's metric. The Galtea metrics stay. For a caller who cannot read other organizations, another organization's id matches nothing. At most 100 ids.",
+            "style": "form",
+            "explode": true,
+            "name": "organizationIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Filter by the specifications linked to the revision's metric. A specification that is deleted, of another organization or of a product outside the products the caller's user groups grant matches nothing. At most 100 ids.",
+              "maxItems": 100
+            },
+            "required": false,
+            "description": "Filter by the specifications linked to the revision's metric. A specification that is deleted, of another organization or of a product outside the products the caller's user groups grant matches nothing. At most 100 ids.",
+            "style": "form",
+            "explode": true,
+            "name": "specificationIds",
             "in": "query"
           },
           {
@@ -42045,7 +42111,7 @@
             }
           },
           "400": {
-            "description": "Invalid query parameter, a missing `metricId`, or a sort field other than `createdAt` or a sort direction other than `asc` or `desc`",
+            "description": "Invalid query parameter, neither `metricId` nor another filter, a filter of more than 100 ids, or a sort field other than `createdAt` or a sort direction other than `asc` or `desc`",
             "content": {
               "application/json": {
                 "schema": {

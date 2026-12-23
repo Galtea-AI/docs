@@ -42,6 +42,10 @@ The preview `galtea asdlc run` command now runs your coding agent on each test c
 
 The new [Matches the team's change](/concepts/metric/matches-the-teams-change) metric compares a coding agent's diff with the diff the team merged for the same issue, and scores the behaviour it reproduces, not its tests or style. A software development product now gets a second default specification, "The changes are similar to the expected ones", linked to it. Existing software development products get it too.
 
+## Metric list leaves out unknown ids
+
+`GET /v2/metrics` now leaves out an id in `ids` that names no live metric you can read, and answers 200 with an empty list when none matches. Before, it answered 404 for such an id.
+
 ## Coding Task Test Cases Without Tests
 
 A coding task dataset can now hold test cases that carry only the team's diff, only the tests, or both, in any mix. A test case needs a diff that is not blank, `fail_to_pass`, or both. A test profile can now leave out both `test_command` and `test_file_patterns`, but not only one, and a test case with `fail_to_pass` needs a profile that has both. A test case context can name its profile with `test_profile`.
@@ -81,6 +85,14 @@ When Galtea generates or extends a [Behavior dataset](/concepts/product/dataset/
 ## Evaluate With a Metric ID or a Revision ID
 
 An evaluation now names its metric by what you hold. In the SDK, pass `metric_id` to score with the metric's active revision, or `revision_id` to score with that revision. The API takes `metricId` and `revisionId`. The old `id` key keeps working as a revision ID until 2028-01-17. An evaluation or Run that names a metric you cannot read is now refused as not found. See [Create Evaluations](/sdk/api/evaluation/create).
+
+## Evaluations name their metric
+
+An evaluation now returns `metricName`, the name of its metric. With `metricRevisionNumber` and `metricRevisionName`, it labels the evaluated revision without a second read.
+
+## List revisions across metrics
+
+`GET /v2/revisions` now takes `ids`, `productIds`, `organizationIds` and `specificationIds`, so one request can list the revisions of many metrics. `metricId` is no longer required when another of these filters is given. Each filter takes at most 100 ids. An id, product, specification or organization that is deleted, of another organization or outside your product grants matches nothing: the list leaves it out and answers 200, never 404 or 403. Each revision in the list also carries `metricName`, the name of its metric.
 
 </Update>
 
