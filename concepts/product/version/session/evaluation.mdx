@@ -56,6 +56,10 @@ Every evaluation list has a **Judge Score** filter and a **Human Score** filter.
 
 The API takes the same bounds on `GET /evaluations` as `scoreGt`, `scoreGte`, `scoreLt`, `scoreLte` and `humanScoreGt`, `humanScoreGte`, `humanScoreLt`, `humanScoreLte`, on the stored 0 to 1 scale. It takes `agreementGt`, `agreementGte`, `agreementLt` and `agreementLte`, where agreement is 1 minus the distance between the judge score and the human score, so an evaluation with either score missing never matches. It also takes `confidenceGt`, `confidenceGte`, `confidenceLt` and `confidenceLte`, and can sort by `confidence`, with evaluations that have no confidence last in both directions. It can sort by `agreement` too, with evaluations that have no agreement last in both directions. These bounds compare the stored value exactly, and agreement to 6 decimals, and a bound outside 0 to 1 returns a 400 error. To match one exact score, send the same value as both inclusive bounds, for example `scoreGte=0.5&scoreLte=0.5`. It also takes `passed=true` or `passed=false`, which sends the same verdict filter as the Result filter. The SDK takes `passed` and the score bounds as keyword arguments of [`evaluations.list()`](/sdk/api/evaluation/list). It does not take the agreement or confidence bounds.
 
+## Filtering by Language
+
+In Development, the evaluations of a product have a **Languages** filter. Open **Filters**, then choose **Languages** to keep the evaluations whose test case is in one of the languages you pick. An evaluation with no test case never matches, so Production does not show the filter. The API takes the same filter on `GET /evaluations` as `languages`, with codes such as `es` or `es-MX`. A code matches exactly, so `es` does not match `es-MX`, and an unknown code returns a 400 error.
+
 ## Evaluation Lifecycle
 
 Evaluations follow a specific lifecycle:
