@@ -9,10 +9,14 @@ icon: "layer-group"
 
 Extend adds more test cases to a dataset that **Galtea generated**. It re-runs the same generator that created the dataset and appends the new cases to it. The test cases it already has are kept.
 
-This is the right way to grow a generated dataset — for example an onboarding dataset that started with only a few cases. The new cases are produced the same way the original ones were, so they stay consistent with the dataset's purpose.
+This is the right way to grow a generated dataset, for example an onboarding dataset that started with only a few cases. The new cases are produced the same way the original ones were, so they stay consistent with the dataset's purpose.
+
+<Warning>
+  The generator does not see the cases the dataset already has, so some new cases can be close copies of existing ones. Review the new cases and delete the ones you do not need.
+</Warning>
 
 <Info>
-  Extend keeps your existing cases and adds new ones. It never replaces them. While it runs, the [dataset](/concepts/product/dataset) is in the `EXTENDING` status; when it finishes, the dataset returns to `SUCCESS`.
+  Extend keeps your existing cases and adds new ones. It never replaces them. While it runs, the [dataset](/concepts/product/dataset) is in the `EXTENDING` status; when it finishes, the dataset returns to `SUCCESS`, even if the extension failed. A failed extension says so in the dataset's `lastGenerationRun`.
 </Info>
 
 ## Extend vs. Data Augmentation
@@ -22,7 +26,7 @@ Both add more cases to a dataset, but they work differently:
 - **Extend** re-runs the dataset's **original generator** (for [Behavior](/concepts/product/dataset/behavior-datasets), [Security & Safety](/concepts/product/dataset/security-datasets), or [Accuracy](/concepts/product/dataset/accuracy-datasets)). It is available only for datasets Galtea generated.
 - **[Data Augmentation](/concepts/product/dataset/data-augmentation)** creates new cases by learning from the dataset's **existing cases**. It works on any dataset that has text-only cases, including ones you uploaded, but not one whose cases carry audio or file inputs.
 
-In the dashboard you will see one button or the other, depending on the dataset: **Extend Test Cases** for a generated dataset, **Augment Test Cases** for a dataset that cannot be extended (for example one you uploaded from a file).
+In the dashboard, a dataset that cannot be extended (for example one you uploaded from a file) shows an **Augment Test Cases** button. A generated dataset shows none: extend it with the CLI or the REST API.
 
 ## When Extend is available
 
@@ -36,19 +40,32 @@ Uploaded datasets cannot be extended, because there is no generator behind them 
 
 ## How to Use Extend
 
-You can extend a generated dataset directly from the [Galtea dashboard](https://platform.galtea.ai/):
+The dashboard does not offer Extend for a generated dataset. Start it with the [Galtea CLI](/cli/usage) or the REST API:
 
 <Steps>
-  <Step title="Open a generated dataset">
-    Pick **Datasets** in the sidebar and open a dataset that Galtea generated. The sidebar keeps **Datasets** behind **More** unless you turn on **Show all tabs** in your settings.
+  <Step title="Pick a generated dataset">
+    Take the ID of a dataset that Galtea generated, from the **Datasets** page or from `galtea datasets list`.
   </Step>
-  <Step title="Click Extend Test Cases">
-    Use the **Extend Test Cases** button and choose how many cases to add.
+  <Step title="Start the extension">
+    Run `galtea datasets extend <dataset-id>`, or call `POST /tests/{id}/extend`. Pass `count` to choose how many cases to add. It defaults to 10 and the maximum is 200.
   </Step>
   <Step title="Wait for generation">
-    The dataset enters the `EXTENDING` status while the generator runs. When it finishes, the new cases are added alongside the existing ones and the dataset returns to `SUCCESS`. If the generator fails, or its cases cannot be imported, no cases are added and the dataset still returns to `SUCCESS` with the cases it already had.
+    The dataset enters the `EXTENDING` status while the generator runs. When it finishes, the new cases are added alongside the existing ones and the dataset returns to `SUCCESS`.
   </Step>
 </Steps>
+
+## When an extension fails
+
+If the generator fails, or its cases cannot be imported, no cases are added. The dataset still returns to `SUCCESS` with the cases it already had, so you can keep using it and extend it again.
+
+To tell a failed extension from a good one, read the dataset, for example with `galtea datasets get <dataset-id>` or `GET /tests/{id}`. Its `lastGenerationRun` field then holds:
+
+- `kind`: `EXTEND`.
+- `outcome`: `FAILED`.
+- `requested`: how many cases the extension asked for.
+- `error`: why it failed, in one sentence.
+
+A later extension that succeeds sets `lastGenerationRun` back to `null`.
 
 ## Related
 

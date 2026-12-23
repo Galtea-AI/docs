@@ -17796,6 +17796,53 @@
             "type": "string",
             "nullable": true
           },
+          "lastGenerationRun": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "FIRST",
+                  "EXTEND"
+                ],
+                "description": "Which run this reports: FIRST, the run that created the dataset, or EXTEND, an extension.",
+                "example": "EXTEND"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "COMPLETE",
+                  "PARTIAL",
+                  "FAILED"
+                ],
+                "description": "How the run ended. FAILED: no case was added, and `error` says why. COMPLETE and PARTIAL are reserved for runs that added cases.",
+                "example": "FAILED"
+              },
+              "requested": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 1,
+                "description": "How many test cases the run was asked for. Null when unknown.",
+                "example": 5
+              },
+              "error": {
+                "type": "string",
+                "nullable": true,
+                "description": "Why the run failed, in one sentence. Always set when the outcome is FAILED.",
+                "example": "Row 3 has an unsupported language"
+              }
+            },
+            "required": [
+              "kind",
+              "outcome",
+              "requested",
+              "error"
+            ],
+            "additionalProperties": false,
+            "readOnly": true,
+            "description": "How the last finished generator run went, when the status alone does not tell. A failed extension returns the dataset to SUCCESS with its old test cases, and reports the failure here. Null when there is nothing to report."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -17943,6 +17990,7 @@
           "groundTruthUri",
           "uri",
           "error",
+          "lastGenerationRun",
           "status",
           "fewShot",
           "languageCode",
