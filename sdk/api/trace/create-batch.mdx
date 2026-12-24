@@ -29,7 +29,7 @@ trace = galtea.traces.create_batch(
   If you already created the session via the [sessions API](/sdk/api/session/service) with your own `custom_id`, reference it here with `session_custom_id` plus a `version_id` or `product_id` to append traces to it. If no matching session exists, the call returns a `400` error — create it first via the sessions API.
 
   <ResponseField name="session_custom_id" type="string" optional>
-    Your own conversation id, as an alternative to `session_id`. Galtea finds an existing session with this id (per version); the session is not created here. Requires `version_id` or `product_id`.
+    Your own conversation id, as an alternative to `session_id`. Galtea finds an existing session with this id (per version); the session is not created here. Requires `version_id` or `product_id`. An id with a NUL character or half of a surrogate pair (an emoji cut in two) is refused with a `400`.
   </ResponseField>
   <ResponseField name="version_id" type="string" optional>
     The version the session is anchored to when using `session_custom_id`. If both anchors are given, `version_id` wins and `product_id` is ignored.

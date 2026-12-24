@@ -25,6 +25,8 @@ You can create, view, and manage sessions programmatically using the [Galtea SDK
   The custom ID associated with the session.
   This is usually a client-side generated ID that identifies the conversation session between a user and a LLM app.
   It is unique per version: logging a trace with a `session_custom_id` finds the existing session with that custom ID and appends to it (see [Create Trace](/sdk/api/trace/create)).
+
+  An id with a NUL character or half of a surrogate pair (an emoji cut in two) is refused with a `400`. Whole emoji are accepted.
 </ResponseField>
 
 <ResponseField name="Version" type="Version" required>
@@ -58,13 +60,13 @@ You can create, view, and manage sessions programmatically using the [Galtea SDK
 </ResponseField>
 
 <ResponseField name="Context" type="Text" optional>
-  The context provided to the AI product during the session or ground-truth related context. For production sessions, this value is taken from the request. For non-production sessions, it is derived from the linked test case.
+  The context provided to the AI product during the session or ground-truth related context. For production sessions, this value is taken from the request. For non-production sessions, it is derived from the linked test case. A NUL character or half of a surrogate pair (an emoji cut in two) is stored as `U+FFFD`.
 </ResponseField>
 
 <ResponseField name="Metadata" type="Object" optional>
   Additional custom metadata about the session. This can be used to store any relevant information that doesn't fit into the other fields.
 
-  Only what you send. Values from OpenTelemetry spans go to Span Metadata and never change it.
+  Only what you send. Values from OpenTelemetry spans go to Span Metadata and never change it. A NUL character or half of a surrogate pair (an emoji cut in two) is stored as `U+FFFD`.
 
   An update replaces the whole object. Once a [Monitor](/concepts/product/monitor#metadata-conditions) decided a session, a metadata change does not change that decision and does not reopen the session. Set the metadata before the session closes.
 </ResponseField>
@@ -83,11 +85,11 @@ You can create, view, and manage sessions programmatically using the [Galtea SDK
 </ResponseField>
 
 <ResponseField name="Stopping Reason" type="Text" optional>
-  Human-readable text describing why the conversation ended, for example "Automatically closed after 30 minutes of inactivity". It is a label for people to read: it does not lock the session or drive any behavior. The session `Status` alone decides whether the session is open or closed.
+  Human-readable text describing why the conversation ended, for example "Automatically closed after 30 minutes of inactivity". It is a label for people to read: it does not lock the session or drive any behavior. The session `Status` alone decides whether the session is open or closed. A NUL character or half of a surrogate pair (an emoji cut in two) is stored as `U+FFFD`.
 </ResponseField>
 
 <ResponseField name="Error" type="Text" optional>
-  Any error message associated with the session. This is useful for tracking failed sessions or sessions that encountered issues.
+  Any error message associated with the session. This is useful for tracking failed sessions or sessions that encountered issues. A NUL character or half of a surrogate pair (an emoji cut in two) is stored as `U+FFFD`.
 </ResponseField>
 
 <ResponseField name="Turn Count" type="Integer" optional>

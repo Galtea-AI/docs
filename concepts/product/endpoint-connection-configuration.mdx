@@ -143,7 +143,7 @@ The database cannot store a NUL character (`U+0000`) or half of a surrogate pair
 | `retrieval_context` | Stored as a `RETRIEVER` span for RAG evaluations (derived at read time, not a directly-readable field). |
 | `traces` | Extracts an array of [span](/concepts/product/version/session/span) objects and stores them linked to the trace. Each object should contain at least a `name` field and can include any of the [Span properties](/concepts/product/version/session/span#span-properties): `type`, `description`, `inputData`, `outputData`, `error`, `latencyMs`, `metadata`, `startTime`, `endTime`. A `type` Galtea does not recognize is normalized to a known span type, and your original label is kept in that span's `metadata` under `galtea.span.original_type`. Galtea stores every valid span and drops only the invalid ones, and shows the [dropped count](/concepts/product/version/session/trace) on the trace. |
 | `output_files` | Stores each file your endpoint answers with, such as a generated report, as a Galtea file on the turn's output. The path can match one file or a list of files. See [Files in the Response](#files-in-the-response). |
-| Any other key | Stored in session metadata and available as `{{ key }}` in templates. |
+| Any other key | Stored in session metadata and available as `{{ key }}` in templates. When a reply does not hold the field, the session keeps the value of an earlier turn. A `null` is stored. |
 
 ### JSONPath Syntax Reference
 

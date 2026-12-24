@@ -17,7 +17,7 @@ The `update()` method allows you to modify an existing session after it has been
 </ResponseField>
 
 <ResponseField name="custom_id" type="string" optional>
-  The custom ID associated with the session.
+  The custom ID associated with the session. An id with a NUL character or half of a surrogate pair (an emoji cut in two) is refused with a `400`.
 </ResponseField>
 
 <ResponseField name="status" type="string" optional>
@@ -33,15 +33,15 @@ The `update()` method allows you to modify an existing session after it has been
 </ResponseField>
 
 <ResponseField name="stopping_reason" type="string" optional>
-  The reason the session was stopped. Useful for recording why a conversation ended.
+  The reason the session was stopped. Useful for recording why a conversation ended. A NUL character or half of a surrogate pair (an emoji cut in two) is stored as `U+FFFD`.
 </ResponseField>
 
 <ResponseField name="metadata" type="object" optional>
-  Metadata to store on the session. It replaces the whole stored object: keys you leave out are removed. It leaves `span_metadata`, the values from OpenTelemetry spans, as it is. To change one key and keep the others, see [Change one metadata key](#change-one-metadata-key).
+  Metadata to store on the session. It replaces the whole stored object: keys you leave out are removed. It leaves `span_metadata`, the values from OpenTelemetry spans, as it is. To change one key and keep the others, see [Change one metadata key](#change-one-metadata-key). A NUL character or half of a surrogate pair (an emoji cut in two) is stored as `U+FFFD`.
 </ResponseField>
 
 <ResponseField name="error" type="string" optional>
-  Any error message associated with the session. Useful for tracking failed sessions or sessions that encountered issues.
+  Any error message associated with the session. Useful for tracking failed sessions or sessions that encountered issues. A NUL character or half of a surrogate pair (an emoji cut in two) is stored as `U+FFFD`.
 </ResponseField>
 
 ## Returns
@@ -93,7 +93,7 @@ galtea.sessions.update(
 
 ### Change One Metadata Key
 
-An update sends a new metadata object, and the API stores it as sent. To change one key and keep the others, read the stored metadata, change the key, and send the merged object:
+An update sends a new metadata object, and the API stores the whole object. To change one key and keep the others, read the stored metadata, change the key, and send the merged object:
 
 ```python
 # An update replaces the whole metadata object. To change one key and keep the

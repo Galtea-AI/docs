@@ -6,6 +6,12 @@ icon: "newspaper"
 
 <Update label="Unreleased">
 
+## Sessions With Missing Fields or Unusual Characters
+
+A mapped reply field that your agent leaves out no longer fails the [session](/concepts/product/version/session). The session keeps the value of an earlier turn, and a `null` is still stored.
+
+The database cannot store a NUL character or half of an emoji. In a session's metadata, context, stopping reason and error, Galtea now stores the replacement character `U+FFFD` instead of failing. A custom ID with one of them is refused with a `400` that names the field, so a turn can no longer land in another session.
+
 ## Answers With a NUL Character No Longer Fail the Turn
 
 An agent answer that holds a NUL character, or half of an emoji cut in two, is now stored, and the session continues. Galtea stores `U+FFFD` (�) instead, in the [input and output](/concepts/product/version/session/trace) of a trace, in a predefined conversation, in a span and in the session metadata that your agent returns. A `session_id` with such a character fails the session with a clear error.

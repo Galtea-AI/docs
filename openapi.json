@@ -16286,7 +16286,7 @@
           "customId": {
             "type": "string",
             "nullable": true,
-            "description": "Optional caller-defined identifier for the session",
+            "description": "Optional caller-defined identifier for the session. A NUL character or half of a surrogate pair is refused with a 400.",
             "example": "my-session-1"
           },
           "testCaseId": {
@@ -16315,11 +16315,11 @@
                 "nullable": true
               }
             ],
-            "description": "Additional context for the session. Accepts a plain string or a structured JSON object. Forbidden when testCaseId is set (the context is derived from the test case)."
+            "description": "Additional context for the session. Accepts a plain string or a structured JSON object. Forbidden when testCaseId is set (the context is derived from the test case). A NUL character or half of a surrogate pair is stored as U+FFFD."
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, stored as sent. Values from OpenTelemetry spans never change it: they go to `spanMetadata`.",
+            "description": "Arbitrary metadata, stored as sent, except that a NUL character or half of a surrogate pair is stored as U+FFFD. Values from OpenTelemetry spans never change it: they go to `spanMetadata`.",
             "example": {
               "key": "value"
             }
@@ -16893,21 +16893,25 @@
           "customId": {
             "type": "string",
             "nullable": true,
+            "description": "A NUL character or half of a surrogate pair is refused with a 400.",
             "example": "custom_session_123"
           },
           "stoppingReason": {
             "type": "string",
             "nullable": true,
+            "description": "A NUL character or half of a surrogate pair is stored as U+FFFD.",
             "example": "GOAL_ACHIEVED"
           },
           "error": {
             "type": "string",
             "nullable": true,
+            "description": "A NUL character or half of a surrogate pair is stored as U+FFFD.",
             "example": "External API responded with HTTP 422"
           },
           "recordingUri": {
             "type": "string",
             "nullable": true,
+            "description": "A NUL character or half of a surrogate pair is refused with a 400.",
             "example": "audio/org_123/session_abc-recording.mp3"
           },
           "status": {
@@ -16921,7 +16925,7 @@
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, stored as sent. It replaces the whole value. It leaves `spanMetadata`, the values from OpenTelemetry spans, as it is.",
+            "description": "Arbitrary metadata, stored as sent, except that a NUL character or half of a surrogate pair is stored as U+FFFD. It replaces the whole value. It leaves `spanMetadata`, the values from OpenTelemetry spans, as it is.",
             "example": {
               "key": "value"
             }
@@ -26603,12 +26607,12 @@
                 "properties": {
                   "stoppingReason": {
                     "type": "string",
-                    "description": "Reason the session stopped (sets status to COMPLETED)",
+                    "description": "Reason the session stopped (sets status to COMPLETED). A NUL character or half of a surrogate pair is stored as U+FFFD.",
                     "example": "GOAL_ACHIEVED"
                   },
                   "error": {
                     "type": "string",
-                    "description": "Error message (sets status to FAILED)"
+                    "description": "Error message (sets status to FAILED). A NUL character or half of a surrogate pair is stored as U+FFFD."
                   }
                 }
               }
@@ -26944,7 +26948,7 @@
             }
           },
           "400": {
-            "description": "Invalid request: a malformed field, or a status outside the session statuses",
+            "description": "Invalid request: a malformed field, a custom ID with a NUL character or half of a surrogate pair, or a status outside the session statuses",
             "content": {
               "application/json": {
                 "schema": {
@@ -27169,7 +27173,7 @@
                   },
                   "sessionCustomId": {
                     "type": "string",
-                    "description": "Your own conversation id. An existing session with this custom id is found and appended to; if none matches the call returns a 400, so create the session first through the sessions API. Requires `versionId` or `productId`. Provide this or `sessionId`.\n",
+                    "description": "Your own conversation id. An existing session with this custom id is found and appended to; if none matches the call returns a 400, so create the session first through the sessions API. A NUL character or half of a surrogate pair is refused with a 400. Requires `versionId` or `productId`. Provide this or `sessionId`.\n",
                     "example": "my-conversation-42"
                   },
                   "versionId": {
@@ -27803,7 +27807,7 @@
                   },
                   "sessionCustomId": {
                     "type": "string",
-                    "description": "Your own conversation id. An existing session with this custom id is found and appended to; if none matches the call returns a 400, so create the session first through the sessions API. Requires `versionId` or `productId`. Provide this or `sessionId`.\n",
+                    "description": "Your own conversation id. An existing session with this custom id is found and appended to; if none matches the call returns a 400, so create the session first through the sessions API. A NUL character or half of a surrogate pair is refused with a 400. Requires `versionId` or `productId`. Provide this or `sessionId`.\n",
                     "example": "my-conversation-42"
                   },
                   "versionId": {
@@ -36921,7 +36925,7 @@
             }
           },
           "400": {
-            "description": "Invalid request: a malformed field, a status outside the session statuses, or an internal field (\"id\", \"launchedRunId\")",
+            "description": "Invalid request: a malformed field, a custom ID with a NUL character or half of a surrogate pair, a status outside the session statuses, or an internal field (\"id\", \"launchedRunId\")",
             "content": {
               "application/json": {
                 "schema": {

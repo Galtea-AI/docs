@@ -27,19 +27,19 @@ session = galtea.sessions.create(version_id=version_id, test_case_id=test_case_i
   The ID of a test case. Forbidden when `is_production=True`. Sessions backed by a test case derive their `context` from the test case rather than the request.
 </ResponseField>
 <ResponseField name="custom_id" type="string" optional>
-  A client-provided custom ID for the session.
+  A client-provided custom ID for the session. An id with a NUL character or half of a surrogate pair (an emoji cut in two) is refused with a `400`.
   <Note>
     This is useful to associate sessions in the Galtea platform with those in your application.
   </Note>
 </ResponseField>
 <ResponseField name="context" type="string" optional>
-  The context provided to the AI product during the session. Forbidden when `test_case_id` is set (it would be derived from the test case).
+  The context provided to the AI product during the session. Forbidden when `test_case_id` is set (it would be derived from the test case). A NUL character or half of a surrogate pair (an emoji cut in two) is stored as `U+FFFD`.
 </ResponseField>
 <ResponseField name="is_production" type="boolean" optional>
   A flag to indicate if the session represents real production traffic. When omitted, the API derives it from `test_case_id` presence: no test case means production. A non-production session no longer requires a `test_case_id` — externally ingested sessions (e.g. imported traces) may be classified as development data without being linked to a test case.
 </ResponseField>
 <ResponseField name="metadata" type="object" optional>
-  Arbitrary key/value metadata to attach to the session at creation time. Omit it to send no `metadata`. This is the same metadata you can later set with [Update Session](/sdk/api/session/update).
+  Arbitrary key/value metadata to attach to the session at creation time. Omit it to send no `metadata`. This is the same metadata you can later set with [Update Session](/sdk/api/session/update). A NUL character or half of a surrogate pair (an emoji cut in two) is stored as `U+FFFD`.
 </ResponseField>
 <ResponseField name="run_id" type="string" optional>
   The [Run](/concepts/product/run) this session belongs to. Defaults to the run of the enclosing `galtea.runs.start()` block, when there is one. An explicit value wins over the block.
