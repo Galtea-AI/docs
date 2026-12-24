@@ -132,6 +132,8 @@ A JSON object defining how to extract values from the API response using [JSONPa
 
 A reply that is not streamed can hold at most 32 MiB, counted after decompression. A larger reply fails the turn and is not retried. An error reply (not 2xx) is cut at that size and keeps its status, so it is retried as usual. A self-hosted deployment can change the limit with `ENDPOINT_REPLY_MAX_BYTES`. A deployment that raises its file limit also raises this limit, to the base64 size of the file limit plus 1 MiB when that is more. A [streamed reply](#streamed-replies) has its own limit.
 
+The database cannot store a NUL character (`U+0000`) or half of a surrogate pair. An emoji cut in two leaves such a half. In the `output` value and the turn input, Galtea stores the replacement character `U+FFFD` (�) instead. This applies to text and to JSON values and keys. Whole emoji and every other character stay as sent.
+
 ### Special Keys
 
 | Key | Behavior |

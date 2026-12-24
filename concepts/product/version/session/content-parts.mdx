@@ -38,7 +38,7 @@ When you attach a Galtea `file` part of your organization, Galtea does these thi
 
 ## Your Own Parts
 
-Every element that is not a Galtea file is yours. Galtea stores it exactly as you sent it. This includes:
+Every element that is not a Galtea file is yours. Galtea stores it as you sent it, except for [characters it cannot store](#what-happens-to-each-element). This includes:
 
 - A `text` part.
 - An `image_url` part.
@@ -58,6 +58,8 @@ The SDK lists every `file` part that has a `uri` in `.input_files` and `.actual_
 | Galtea `file` part of another organization | Refused with a `400` | Refused with a `400` | Refused with a `400` |
 | Galtea `file` part that no longer exists in storage | Refused with a `400` | Stored without its signature or its `sizeBytes` | Stored without its signature or its `sizeBytes` |
 | Your own part | Stored as sent | Stored as sent, except inline media where the copy is on | Stored as sent, except inline media where the copy is on |
+
+In a trace input or output, a NUL character or half of a surrogate pair in any string is stored as `U+FFFD`, in your own parts too. [Create Trace Batch](/sdk/api/trace/create-batch) does not replace these characters yet, so the call fails.
 
 The trace columns also hold for the input and output of a span. In a batch of spans, a span with a Galtea file of another organization is refused on its own and the other spans are stored.
 
