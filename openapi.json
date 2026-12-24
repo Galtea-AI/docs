@@ -241,7 +241,7 @@
           "conversationHistory": {
             "type": "array",
             "writeOnly": true,
-            "description": "Predefined conversation for this SCENARIOS test case. The API stores it as a seed session and returns that session id in seedSessionId. Write-only: the array itself is never echoed back, read the predefined conversation through the seed session. Sending it again replaces the predefined conversation; an identical array changes nothing. Omit the field to leave the predefined conversation untouched; null is rejected. Cannot be sent together with seedSessionId, which is the other way to give this test case a conversation.",
+            "description": "Predefined conversation for this SCENARIOS test case. The API stores it as a seed session and returns that session id in seedSessionId. Write-only: the array itself is never echoed back, read the predefined conversation through the seed session. Sending it again replaces the predefined conversation; an identical array changes nothing. Omit the field to leave the predefined conversation untouched; null is rejected. Cannot be sent together with seedSessionId, which is the other way to give this test case a conversation. A NUL character or half of a surrogate pair in a message is stored as U+FFFD.",
             "items": {
               "type": "object",
               "required": [
@@ -1864,7 +1864,7 @@
           "conversationHistory": {
             "type": "array",
             "writeOnly": true,
-            "description": "Predefined conversation for this SCENARIOS test case. The API stores it as a seed session and returns that session id in seedSessionId. Write-only: the array itself is never echoed back, read the predefined conversation through the seed session. Sending it again replaces the predefined conversation; an identical array changes nothing. Omit the field to leave the predefined conversation untouched; null is rejected. Cannot be sent together with seedSessionId, which is the other way to give this test case a conversation.",
+            "description": "Predefined conversation for this SCENARIOS test case. The API stores it as a seed session and returns that session id in seedSessionId. Write-only: the array itself is never echoed back, read the predefined conversation through the seed session. Sending it again replaces the predefined conversation; an identical array changes nothing. Omit the field to leave the predefined conversation untouched; null is rejected. Cannot be sent together with seedSessionId, which is the other way to give this test case a conversation. A NUL character or half of a surrogate pair in a message is stored as U+FFFD.",
             "items": {
               "type": "object",
               "required": [
@@ -27818,6 +27818,7 @@
                   },
                   "conversationTurns": {
                     "type": "array",
+                    "description": "The messages of the conversation, in order. A NUL character or half of a surrogate pair in a text is stored as U+FFFD.",
                     "items": {
                       "type": "object"
                     }
@@ -28263,9 +28264,11 @@
                     "description": "Type of span. A value outside this list is not dropped, it is normalized to one of these types, and the original label is kept in the span's metadata under `galtea.span.original_type`."
                   },
                   "inputData": {
-                    "type": "object"
+                    "type": "object",
+                    "description": "A NUL character or half of a surrogate pair in any string is stored as U+FFFD. The name, the description, the error and the metadata follow the same rule."
                   },
                   "outputData": {
+                    "description": "A NUL character or half of a surrogate pair in any string is stored as U+FFFD.",
                     "oneOf": [
                       {
                         "type": "object"
@@ -28302,7 +28305,7 @@
             }
           },
           "400": {
-            "description": "A field is invalid, or a `file` part of `inputData` or `outputData` names a Galtea file the rules refuse: a file of another organization, more than the files or bytes the deployment allows (20 files and 20 MB by default), or a refused type.",
+            "description": "A field is invalid, an id holds a NUL character or half of a surrogate pair, or a `file` part of `inputData` or `outputData` names a Galtea file the rules refuse: a file of another organization, more than the files or bytes the deployment allows (20 files and 20 MB by default), or a refused type.",
             "content": {
               "application/json": {
                 "schema": {
