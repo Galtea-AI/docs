@@ -45,7 +45,7 @@
           "input": {
             "type": "object",
             "nullable": true,
-            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
+            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent, except text that the organization's personal data filter masks. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
             "example": {
               "user_message": "Summarize this contract",
               "content": [
@@ -1657,7 +1657,7 @@
             "example": "user_123"
           },
           "input": {
-            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
+            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent, except text that the organization's personal data filter masks. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
             "example": {
               "user_message": "Summarize this contract",
               "content": [
@@ -16319,7 +16319,7 @@
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, stored as sent, except that a NUL character or half of a surrogate pair is stored as U+FFFD. Values from OpenTelemetry spans never change it: they go to `spanMetadata`.",
+            "description": "Arbitrary metadata, stored as sent, except that a NUL character or half of a surrogate pair is stored as U+FFFD, and that the organization's personal data filter can mask text. Values from OpenTelemetry spans never change it: they go to `spanMetadata`.",
             "example": {
               "key": "value"
             }
@@ -16925,7 +16925,7 @@
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, stored as sent, except that a NUL character or half of a surrogate pair is stored as U+FFFD. It replaces the whole value. It leaves `spanMetadata`, the values from OpenTelemetry spans, as it is.",
+            "description": "Arbitrary metadata, stored as sent, except that a NUL character or half of a surrogate pair is stored as U+FFFD, and that the organization's personal data filter can mask text. It replaces the whole value. It leaves `spanMetadata`, the values from OpenTelemetry spans, as it is.",
             "example": {
               "key": "value"
             }
@@ -27227,7 +27227,7 @@
                       }
                     ],
                     "nullable": true,
-                    "description": "Agent output. Plain text by default (the scored scalar); an envelope { assistant_message, content: [{ type, uri, transcript }] } carries audio or file parts. A file part with a non-empty uri is a file, and an answer that is only files needs no scalar. A file element with no uri belongs to the customer: it is stored as sent beside a scalar, and refused without one. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD.",
+                    "description": "Agent output. Plain text by default (the scored scalar); an envelope { assistant_message, content: [{ type, uri, transcript }] } carries audio or file parts. A file part with a non-empty uri is a file, and an answer that is only files needs no scalar. A file element with no uri belongs to the customer: it is stored as sent beside a scalar, except text that the organization's personal data filter masks, and refused without one. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD.",
                     "example": "Model response text"
                   },
                   "retrievalContext": {
@@ -27602,7 +27602,7 @@
                       }
                     ],
                     "nullable": true,
-                    "description": "Agent output. Plain text by default (the scored scalar); an envelope { assistant_message, content: [{ type, uri, transcript }] } carries audio or file parts. A file part with a non-empty uri is a file, and an answer that is only files needs no scalar. A file element with no uri belongs to the customer: it is stored as sent beside a scalar, and refused without one. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD.",
+                    "description": "Agent output. Plain text by default (the scored scalar); an envelope { assistant_message, content: [{ type, uri, transcript }] } carries audio or file parts. A file part with a non-empty uri is a file, and an answer that is only files needs no scalar. A file element with no uri belongs to the customer: it is stored as sent beside a scalar, except text that the organization's personal data filter masks, and refused without one. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD.",
                     "example": "Model response text"
                   },
                   "retrievalContext": {
