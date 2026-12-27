@@ -6,11 +6,19 @@ icon: "newspaper"
 
 <Update label="Unreleased">
 
+## Dates Before Year 1 Are Refused
+
+An analytics request with a `from` or a `to` before year 1 now answers `400` and names the field, where it failed with a `500` before. The same holds for `fromCreatedAt` and `toCreatedAt` when you list metrics in API v2.
+
+## Trace Import Files Are Deleted After the Import
+
+A file that you upload to import traces is now deleted as soon as the import succeeds, because it can hold personal data. A file whose import fails now expires 30 days after the upload.
+
 ## Sessions With Missing Fields or Unusual Characters
 
 A mapped reply field that your agent leaves out no longer fails the [session](/concepts/product/version/session). The session keeps the value of an earlier turn, and a `null` is still stored.
 
-The database cannot store a NUL character or half of an emoji. In a session's metadata, context, stopping reason and error, Galtea now stores the replacement character `U+FFFD` instead of failing. A custom ID with one of them is refused with a `400` that names the field, so a turn can no longer land in another session.
+The database cannot store a NUL character or half of an emoji. In a session's metadata, context, stopping reason and error, Galtea now stores the replacement character `U+FFFD` instead of failing. A custom ID with one of them is refused with a `400` that names the field, so a turn can no longer land in another session. An OpenTelemetry span whose conversation key has one is refused too: the export response gives that reason, and the rest of the export is stored. A run whose error message holds a NUL now ends as `FAILED`, with that character removed from the message, instead of staying `RUNNING`.
 
 ## Answers With a NUL Character No Longer Fail the Turn
 
