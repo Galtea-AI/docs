@@ -10,6 +10,10 @@ icon: "newspaper"
 
 An analytics request with a `from` or a `to` before year 1 now answers `400` and names the field, where it failed with a `500` before. The same holds for `fromCreatedAt` and `toCreatedAt` when you list metrics in API v2.
 
+## Clear Errors for Invalid List Filters
+
+An API request that holds a NUL character (`%00`) in its path or query now gets a `400` that says where it is. Before, many of these requests got a `500`, and some got a `200` or a `404`. An invalid `fromStartTime` or `toStartTime` in `GET /traces`, and an invalid or empty `httpMethods` or `authTypes` in `GET /endpointConnections`, also get a `400` that names the filter.
+
 ## Agent Errors With a NUL Character Reach the Session
 
 When your agent answers with an error that holds a NUL character, the turn and the [session](/concepts/product/version/session) now end as failed with your agent's error, where `U+FFFD` (�) replaces the character. The job status of a single session no longer repeats your agent's reply: it names the kind of error and the HTTP status, if there is one, so read the full error on the session.
