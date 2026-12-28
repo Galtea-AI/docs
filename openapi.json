@@ -8823,7 +8823,7 @@
               "reason"
             ],
             "additionalProperties": false,
-            "description": "The split the next optimize would make. For a revision that optimize refuses (one with no organization, a source other than `PARTIAL_PROMPT`, a revision being optimized, a failed attempt, a retired judge model or a `maxOutputTokens` below the floor), `/v2/revisions` answers `INSUFFICIENT` with the refusal as `reason`, and `/metrics` answers null, as it does for any revision that is not active."
+            "description": "The split the next optimize would make. For a revision that optimize refuses (one with no organization, a source other than `PARTIAL_PROMPT`, a revision being optimized, a failed attempt, a judge model that is no longer selectable or a `maxOutputTokens` below the floor), `/v2/revisions` answers `INSUFFICIENT` with the refusal as `reason`, and `/metrics` answers null, as it does for any revision that is not active."
           }
         },
         "required": [
@@ -41273,7 +41273,7 @@
           "metrics"
         ],
         "summary": "Activate an optimized judge prompt (deprecated)",
-        "description": "Deprecated: call `POST /v2/revisions/{id}/activate`, which activates the same candidate. Makes this candidate waiting for review the active revision of its metric, whichever revision is active now: the active revision becomes legacy and its specifications are linked to the candidate, in one step. It calls the same activation as `POST /v2/revisions/{id}/activate`, so it also activates a legacy revision, a discarded candidate and an attempt that found no improvement. Repeating it on the active revision returns 200 with the metric and changes nothing. Rejected with 400 if the revision is a failed attempt, is being optimized, or if its judge model is no longer selectable.",
+        "description": "Deprecated: call `POST /v2/revisions/{id}/activate`, which activates the same candidate. Makes this candidate waiting for review the active revision of its metric, whichever revision is active now: the active revision becomes legacy and its specifications are linked to the candidate, in one step. It calls the same activation as `POST /v2/revisions/{id}/activate`, so it also activates a legacy revision, a discarded candidate and an attempt that found no improvement. Repeating it on the active revision returns 200 with the metric and changes nothing. Rejected with 400 if the revision is a failed attempt, is being optimized, if its judge model is retired, or if that model is no longer selectable and the revision was never active.",
         "security": [
           {
             "bearerAuth": []
@@ -43767,7 +43767,7 @@
           "revisions"
         ],
         "summary": "Mark a revision as active",
-        "description": "Make this legacy revision or candidate waiting for review the active one of its metric, and the current active revision legacy, in one step, whichever revision is active now. The specifications linked to the metric score with this revision from then on, as its monitors do. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is a failed optimization attempt. A discarded candidate and an attempt that found no improvement can be activated. The judge model of the revision is retired. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
+        "description": "Make this legacy revision or candidate waiting for review the active one of its metric, and the current active revision legacy, in one step, whichever revision is active now. The specifications linked to the metric score with this revision from then on, as its monitors do. Its evaluations, history and name stay. Activating the active revision changes nothing. It answers 400 for four refusals. The revision belongs to a Galtea metric. The revision is being optimized. The revision is a failed optimization attempt. A discarded candidate and an attempt that found no improvement can be activated. The judge model of the revision is retired, or it is closed to new metrics and no longer served to your organization. A judge model that only stopped being selectable for new metrics, and is still served to your organization, accepts an activation until it retires, except for a revision that was never active and was made as a candidate, by hand, or by an optimization. It also answers 400 when the metric or the revision changed during the call: reload it and retry. The id is a revision id. A metric id answers 404.",
         "security": [
           {
             "bearerAuth": []
@@ -44011,7 +44011,7 @@
           "revisions"
         ],
         "summary": "Optimize a judge from a revision",
-        "description": "Starts an optimization from this revision: the metrics-generator service rewrites its judge prompt from the gap between the AI scores and the human annotations of the revision's evaluations. Any revision of an organization's PARTIAL_PROMPT metric can be the starting point, the active one, a legacy one or a candidate, unless it is being optimized, is a failed attempt, has a retired judge model or has a maxOutputTokens below the floor. It answers 400 unless the revision has at least `minAnnotations` annotated evaluations and `minDisagreements` of them disagree with the AI score, both read from `GET /v2/revisions/{id}/human-annotation-count`, or when another optimization of the metric is running. From 30 annotated evaluations the run holds out a validation set that it only scores after its search. The caller needs `metric.create` and `metric.update`. It answers the placeholder revision, `isBeingOptimized` true, a child of this one. Once the run finishes it is a candidate to review with `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard`, and the active revision does not change until then. The id is a revision id. A metric id answers 404.",
+        "description": "Starts an optimization from this revision: the metrics-generator service rewrites its judge prompt from the gap between the AI scores and the human annotations of the revision's evaluations. Any revision of an organization's PARTIAL_PROMPT metric can be the starting point, the active one, a legacy one or a candidate, unless it is being optimized, is a failed attempt, has a judge model that is no longer selectable or has a maxOutputTokens below the floor. It answers 400 unless the revision has at least `minAnnotations` annotated evaluations and `minDisagreements` of them disagree with the AI score, both read from `GET /v2/revisions/{id}/human-annotation-count`, or when another optimization of the metric is running. From 30 annotated evaluations the run holds out a validation set that it only scores after its search. The caller needs `metric.create` and `metric.update`. It answers the placeholder revision, `isBeingOptimized` true, a child of this one. Once the run finishes it is a candidate to review with `POST /v2/revisions/{id}/activate` or `POST /v2/revisions/{id}/discard`, and the active revision does not change until then. The id is a revision id. A metric id answers 404.",
         "security": [
           {
             "bearerAuth": []
@@ -44086,7 +44086,7 @@
             }
           },
           "400": {
-            "description": "A revision that cannot be a starting point (a Galtea metric, a source other than PARTIAL_PROMPT, a revision being optimized, a failed attempt, a retired judge model), too few annotations or disagreements, another optimization of the metric running, or an invalid body",
+            "description": "A revision that cannot be a starting point (a Galtea metric, a source other than PARTIAL_PROMPT, a revision being optimized, a failed attempt, a judge model that is no longer selectable), too few annotations or disagreements, another optimization of the metric running, or an invalid body",
             "content": {
               "application/json": {
                 "schema": {
