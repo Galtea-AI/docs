@@ -49,6 +49,10 @@ When you generate a dataset from PDF files and none of them can be read, the err
 
 Reformatting a JSON object in a dataset's metadata, such as changing its indentation, no longer counts as a change: saving shows "No changes to save." and the form stays open. If you edit the dataset after that message and try to leave, you are still asked before your changes are discarded.
 
+## Launched runs no longer close their conversations early
+
+A conversation of a run you launch now stays open while it waits its turn, however long that takes: auto-close no longer marks it completed. Cancelling a run (`POST /runs/{id}/cancel` or `POST /jobs/{id}/cancel`) now fails its unfinished conversations, and a conversation that fails on our side shows as failed with "Internal error". Both change the statuses a run's sessions report, from this release on; sessions of a run you open yourself still auto-close as before.
+
 ## Open the evaluations behind an Analytics score
 
 Click a score in the **Scores** panel of Analytics to open the evaluations behind it, with the version, the period and the filters of the page. A filter too long for a link is left out. In Development, the Evaluations list of a product has a new **Languages** filter, and `GET /evaluations` takes the same filter as `languages`. Language filters, and `GET /testCases/languages`, no longer include a language that only deleted test cases or datasets have.
@@ -152,6 +156,14 @@ The Analytics page of a product, in Production view, now has a **Reproduce failu
 ## Reproduce a Production Failure in Development
 
 A failed evaluation of a production session now has a **Reproduce in development** action in its menu. It reads the datasets linked to the specifications of the failed metric and tells you whether one of their test cases already reproduces the conversation. When none does, it proposes a test case that opens in the creation form, so you can review it and add it to the dataset.
+
+## Val Can Pause Monitors and Exclude Revisions From Analytics
+
+Ask Val to pause a [monitor](/concepts/product/monitor) by name, or to exclude a metric revision from analytics. Val looks up the monitor or revision you have access to, then proposes the change for you to approve.
+
+## Val Points You to the Dashboard for What It Cannot Do
+
+When you ask Val for something only the dashboard does, such as filling in a product or version form, deleting a product, or exporting evaluations as CSV, Val now says so in one line and links the page where you do it. It also tells you plainly that there is no PDF or session export.
 
 ## Large Scenario Datasets and Source Datasets Now Generate
 

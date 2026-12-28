@@ -136,7 +136,7 @@ A Run whose evaluations name no session is refused, because there is nothing to 
 
 ## Cancelling a run
 
-`POST /runs/{id}/cancel` stops a Run that is still running, and the work behind it. The sessions and evaluations it already created are kept.
+`POST /runs/{id}/cancel` stops a Run that is still running, and the work behind it. The evaluations and the closed sessions it already created are kept. Each session still open closes as `FAILED`, with the `error` `Job <id> was cancelled by the user`, and is not evaluated.
 
 Only a Run the platform queued a job for can be cancelled. It is the one carrying a `jobId`. Every other Run finishes inside the request that started it, so by the time you read it there is nothing left to stop, and a Run you opened yourself carries no job at all.
 

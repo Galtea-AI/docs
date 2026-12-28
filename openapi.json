@@ -13900,7 +13900,7 @@
               "ALL"
             ],
             "default": "ALL",
-            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close.",
+            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close. No scope closes a session that a platform launch created in a run that is still running.",
             "example": "ALL"
           },
           "autoCloseInactivityMinutes": {
@@ -14285,7 +14285,7 @@
               "ALL"
             ],
             "default": "ALL",
-            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close.",
+            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close. No scope closes a session that a platform launch created in a run that is still running.",
             "example": "ALL"
           },
           "autoCloseInactivityMinutes": {
@@ -14859,7 +14859,7 @@
               "ALL"
             ],
             "default": "ALL",
-            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close.",
+            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close. No scope closes a session that a platform launch created in a run that is still running.",
             "example": "ALL"
           },
           "autoCloseInactivityMinutes": {
@@ -30095,7 +30095,7 @@
           "jobs"
         ],
         "summary": "Cancel a job",
-        "description": "Cancel a queued or in-flight async job (e.g., inference generation). Use this to\nstop a doomed batch instead of waiting for every unit to fail individually.\n\nBehaviour:\n- A queued or delayed job is removed from the queue and will never run.\n- An in-flight job receives a cooperative-cancellation signal: the worker\n  observes it at its next checkpoint and stops dispatching further work\n  (for inference generation, this means no further sessions are created).\n  Work already in progress when the signal is observed is NOT rolled back \u2014\n  sessions that have already been created remain. Subsequent reads of\n  `GET /jobs/{jobId}/status` will surface the distinct `cancelled` state.\n- The in-flight guarantee applies only to handlers that implement the\n  cooperative-cancellation checkpoint. Today that is inference generation and the\n  bulk production failure coverage run, which stops before its next failure;\n  other job types (e.g. trace imports) do not yet observe the cancel signal\n  and will run to completion even though the cancel call returns 200 and the\n  status read flips to `cancelled`. Trace imports are short, so this is a\n  deliberate Phase-1 trade-off rather than a correctness issue.\n\nTenant isolation: only users in the dispatching user's organization may\ncancel a job. Cross-tenant cancels return `404` (not `403`) to avoid leaking\nthe existence of jobs in other organizations \u2014 matching `GET /jobs/{jobId}/status`.\nA bulk production failure coverage run is cancelled only by the user who started\nit: any other member of the organization receives `404` too.\n",
+        "description": "Cancel a queued or in-flight async job (e.g., inference generation). Use this to\nstop a doomed batch instead of waiting for every unit to fail individually.\n\nBehaviour:\n- A queued or delayed job is removed from the queue and will never run.\n- An in-flight job receives a cooperative-cancellation signal: the worker\n  observes it at its next checkpoint and stops dispatching further work\n  (for inference generation, this means no further sessions are created).\n  Work already in progress when the signal is observed is NOT rolled back \u2014\n  closed sessions and evaluations that have already been created remain. When the\n  job carried a run, each of its still-open sessions closes as `FAILED` with the\n  error \"Job <id> was cancelled by the user\" and is not evaluated. Subsequent reads of\n  `GET /jobs/{jobId}/status` will surface the distinct `cancelled` state.\n- The in-flight guarantee applies only to handlers that implement the\n  cooperative-cancellation checkpoint. Today that is inference generation and the\n  bulk production failure coverage run, which stops before its next failure;\n  other job types (e.g. trace imports) do not yet observe the cancel signal\n  and will run to completion even though the cancel call returns 200 and the\n  status read flips to `cancelled`. Trace imports are short, so this is a\n  deliberate Phase-1 trade-off rather than a correctness issue.\n\nTenant isolation: only users in the dispatching user's organization may\ncancel a job. Cross-tenant cancels return `404` (not `403`) to avoid leaking\nthe existence of jobs in other organizations \u2014 matching `GET /jobs/{jobId}/status`.\nA bulk production failure coverage run is cancelled only by the user who started\nit: any other member of the organization receives `404` too.\n",
         "operationId": "cancelJob",
         "x-cli-name": "cancel",
         "security": [
@@ -46308,7 +46308,7 @@
           "runs"
         ],
         "summary": "Cancel run",
-        "description": "Stops a still-running run and the work behind it. Only a run the platform queued a job for can be cancelled; every other kind finishes inside the request that started it, so there is nothing left to stop. Sessions and evaluations already created are kept.",
+        "description": "Stops a still-running run and the work behind it. Only a run the platform queued a job for can be cancelled; every other kind finishes inside the request that started it, so there is nothing left to stop. Evaluations and closed sessions already created are kept; each still-open session closes as FAILED with the error \"Job <id> was cancelled by the user\" and is not evaluated.",
         "security": [
           {
             "bearerAuth": []
