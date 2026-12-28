@@ -4225,7 +4225,7 @@
           "grpcClientCertificate": {
             "type": "string",
             "nullable": true,
-            "description": "GRPC only. A PEM client certificate for mutual TLS, set together with grpcClientKey, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A `url` of another origin, or a format other than GRPC, drops it."
+            "description": "GRPC only. A PEM client certificate for mutual TLS, at most 16384 bytes. Never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A format other than GRPC drops it. On a direct connection, it is set together with grpcClientKey, encrypted at rest, and dropped by a `url` of another origin. On a connection of a connector pool, it is set together with the name of its key, stored unencrypted because it is public without that key, and kept by a `url` of another origin."
           },
           "grpcClientKey": {
             "type": "string",
@@ -4558,7 +4558,7 @@
           "grpcClientCertificate": {
             "type": "string",
             "nullable": true,
-            "description": "GRPC only. A PEM client certificate for mutual TLS, set together with grpcClientKey, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A `url` of another origin, or a format other than GRPC, drops it."
+            "description": "GRPC only. A PEM client certificate for mutual TLS, at most 16384 bytes. Never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A format other than GRPC drops it. On a direct connection, it is set together with grpcClientKey, encrypted at rest, and dropped by a `url` of another origin. On a connection of a connector pool, it is set together with the name of its key, stored unencrypted because it is public without that key, and kept by a `url` of another origin."
           },
           "grpcClientKey": {
             "type": "string",
@@ -24996,7 +24996,7 @@
           "endpoint-connections"
         ],
         "summary": "Update endpoint connection",
-        "description": "Update an existing endpoint connection. A `url` of another origin (scheme, host or port) clears the stored auth token, password, secret header values, and gRPC client certificate and key. A BEARER, API_KEY or BASIC connection must then send its new token or password in the same request, and a masked header value in that request is a 400. Non-secret headers stay. A `url` with a template tag in the host is a 400 while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
+        "description": "Update an existing endpoint connection. A `url` of another origin (scheme, host or port) clears the stored auth token, password, secret header values, and gRPC client certificate and key of a direct connection; a connection of a connector pool keeps its certificate. A direct BEARER, API_KEY or BASIC connection must then send its new token or password in the same request, and a masked header value in that request is a 400. Non-secret headers stay. A `url` with a template tag in the host is a 400 while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
         "security": [
           {
             "bearerAuth": []
