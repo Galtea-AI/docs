@@ -21,6 +21,9 @@ Returns a `TestConnectionResult` object containing:
 - `time_to_first_token` (float | None): On a [streamed](/concepts/product/endpoint-connection-configuration#streamed-replies) connection, the milliseconds from the request to the first chunk that carried text. None when the reply did not stream or carried no text.
   <Requires sdk=">5.20">
   </Requires>
+- `oauth_token` (OauthTokenResult | None): On a connection with [OAuth 2.0 client credentials](/concepts/product/endpoint-connection-configuration#oauth-client-credentials), whether your identity provider gave a token. `None` on any other connection. It holds `obtained` (bool), `error_code` (string | None), `provider_status` (int | None, the HTTP status of the provider), and `provider_error` (string | None, its standard error code, such as `invalid_client`). See [the error codes](/concepts/product/endpoint-connection-configuration#test-the-login).
+  <Requires sdk=">5.33">
+  </Requires>
 
 For example, a streamed reply that sent its text in two `reply.delta` chunks and ended with a `reply.done` chunk gives this `response`:
 
@@ -73,7 +76,7 @@ This method can be called in two ways:
 
 ## Parameters
 <ResponseField name="id" type="string" optional>
-  ID of an existing endpoint connection to test. When provided, stored connection data is used as the base and remaining fields act as overrides. With `id`, the call needs permission to edit that connection, because the test sends the stored credentials and secret header values and returns the answer. The API answers `403` without that permission. Without `id`, the call needs `product_id` and permission to create a connection for that product. Stored secrets are sent only to the origin (scheme, host, and port) they were saved for, so a `url` of another origin fails with `400` while the connection holds a secret.
+  ID of an existing endpoint connection to test. When provided, stored connection data is used as the base and remaining fields act as overrides. With `id`, the call needs permission to edit that connection, because the test sends the stored credentials and secret header values and returns the answer. The API answers `403` without that permission. Without `id`, the call needs `product_id` and permission to create a connection for that product. Stored secrets are sent only to the origin (scheme, host, and port) they were saved for, so a `url` of another origin fails with `400` while the connection holds a secret. The exception is an OAuth connection whose only saved secret is the client secret: send `oauth_client_secret` again in the same call.
 </ResponseField>
 <ResponseField name="product_id" type="string" optional>
   Required without `id`: the ID of the product the connection would be saved under. The API answers `400` without it, `404` for an unknown product, and `403` when you may not create a connection for the product. In each case, nothing is sent to the endpoint. With `id`, leave it out: another product than the stored one is a `400`.
@@ -95,7 +98,7 @@ This method can be called in two ways:
   </Note>
 </ResponseField>
 <ResponseField name="auth_type" type="string" optional>
-  Authentication type. Valid values: `NONE`, `BEARER`, `API_KEY`, `BASIC`. Other string values are
+  Authentication type. Valid values: `NONE`, `BEARER`, `API_KEY`, `BASIC`, `OAUTH2_CLIENT_CREDENTIALS`. Other string values are
   sent to the API unchanged, so values added in newer API versions can be used; the API rejects
   invalid ones.
 </ResponseField>
@@ -163,6 +166,42 @@ This method can be called in two ways:
   <Requires sdk=">5.26">
   </Requires>
 </ResponseField>
+<ResponseField name="oauth_token_url" type="string" optional>
+  The token URL of your identity provider. With an `id`, the stored value applies when omitted, here and in the next fields.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_client_id" type="string" optional>
+  The OAuth client ID.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_client_secret" type="string" optional>
+  The OAuth client secret. With an `id`, `None` or an empty string uses the stored one. A `url` or an `oauth_token_url` of another origin than the stored one needs the secret in the same call, or the API answers `400`. Any other saved secret, such as a secret header value or a gRPC client key, still refuses a `url` of another origin.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_client_auth_method" type="string" optional>
+  `CLIENT_SECRET_BASIC` or `CLIENT_SECRET_POST`.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_scope" type="string" optional>
+  The scopes to ask for.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_audience" type="string" optional>
+  The audience to ask for.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
 
 <Note>
   `id` and `product_id` default to `None`, and `None` sends nothing for them. All other fields default to `PydanticUndefined` (from `pydantic_core`).
@@ -170,5 +209,5 @@ This method can be called in two ways:
   For those fields, pass `None` to explicitly send null — useful to override a stored value when testing with an existing connection ID.
   Pass a value to include it.
 
-  `auth_token` and `password` are the exception: `None` or an empty string keeps the stored credential. Changing `auth_type` drops the credentials the new type does not use, so the test matches what saving would produce.
+  `auth_token`, `password` and `oauth_client_secret` are the exception: `None` or an empty string keeps the stored credential. Changing `auth_type` drops the credentials the new type does not use, so the test matches what saving would produce.
 </Note>

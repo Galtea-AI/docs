@@ -49,7 +49,7 @@ endpoint_connection = galtea.endpoint_connections.create(
   rejects invalid ones.
 </ResponseField>
 <ResponseField name="auth_type" type="string" default="BEARER">
-  Authentication type. Valid values: `NONE`, `BEARER`, `API_KEY`, `BASIC`. Defaults to `BEARER`. Other
+  Authentication type. Valid values: `NONE`, `BEARER`, `API_KEY`, `BASIC`, `OAUTH2_CLIENT_CREDENTIALS`. Defaults to `BEARER`. Other
   string values are sent to the API unchanged, so values added in newer API versions can be used;
   the API rejects invalid ones.
 </ResponseField>
@@ -150,6 +150,61 @@ endpoint_connection = galtea.endpoint_connections.create(
   <Requires sdk=">5.26">
   </Requires>
 </ResponseField>
+<ResponseField name="oauth_token_url" type="string" optional>
+  `OAUTH2_CLIENT_CREDENTIALS` only, and required there: the HTTPS URL where your identity provider gives the token. See [OAuth 2.0 Client Credentials](/concepts/product/endpoint-connection-configuration#oauth-client-credentials).
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_client_id" type="string" optional>
+  `OAUTH2_CLIENT_CREDENTIALS` only, and required there: the client ID.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_client_secret" type="string" optional>
+  `OAUTH2_CLIENT_CREDENTIALS` only, and required there: the client secret. Galtea stores it encrypted and never returns it: a read answers `has_oauth_client_secret`.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_client_auth_method" type="string" optional>
+  How Galtea sends the client ID and the secret to the token URL. `CLIENT_SECRET_BASIC` uses an HTTP Basic header, and `CLIENT_SECRET_POST` uses the form body. Defaults to `CLIENT_SECRET_BASIC`.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_scope" type="string" optional>
+  The scopes to ask for, with a space between two.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_audience" type="string" optional>
+  The audience to ask for, when your identity provider needs one.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+
+## OAuth Example
+Galtea asks your identity provider for a token, renews it, and sends it to your agent on every call. See [OAuth 2.0 Client Credentials](/concepts/product/endpoint-connection-configuration#oauth-client-credentials).
+```python
+oauth_connection = galtea.endpoint_connections.create(
+    name="oauth-chat-api-" + run_identifier,
+    product_id=product_id,
+    url="https://api.example.com/v1/chat",
+    type=EndpointConnectionType.CONVERSATION,
+    auth_type="OAUTH2_CLIENT_CREDENTIALS",
+    # Galtea asks this URL for a token and renews it.
+    oauth_token_url="https://idp.example.com/oauth2/token",
+    oauth_client_id="galtea",
+    oauth_client_secret="YOUR_CLIENT_SECRET",
+    oauth_scope="agent.call",
+    input_template='{"message": "{{ input.user_message }}"}',
+    output_mapping={"output": "$.response"},
+)
+```
 
 ## Streaming Example
 With a preset, for an agent stack that Galtea knows:

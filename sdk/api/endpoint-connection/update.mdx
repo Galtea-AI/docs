@@ -26,7 +26,7 @@ endpoint_connection = galtea.endpoint_connections.update(
   New name for the endpoint connection.
 </ResponseField>
 <ResponseField name="url" type="string" optional>
-  New endpoint URL. A URL of another origin (scheme, host, or port) clears the stored `auth_token`, `password`, secret header values, and gRPC client certificate and key. Send the new `auth_token` or `password` in the same request when the `auth_type` needs one, or the API answers `400`. For [multi-step session lifecycles](/concepts/product/endpoint-connection#multi-step-session-lifecycle-advanced), supports a `{{ session_id }}` placeholder (requires an `INITIALIZATION` endpoint). Its path and query also take `{{ galtea_session_id }}`, `{{ context.<field> }}` and `{{ input.<field> }}` (see [URL Placeholders](/concepts/product/endpoint-connection-configuration#url-placeholders)).
+  New endpoint URL. A URL of another origin (scheme, host, or port) clears the stored `auth_token`, `password`, `oauth_client_secret`, secret header values, and gRPC client certificate and key. Send the new `auth_token`, `password` or `oauth_client_secret` in the same request when the `auth_type` needs one, or the API answers `400`. For [multi-step session lifecycles](/concepts/product/endpoint-connection#multi-step-session-lifecycle-advanced), supports a `{{ session_id }}` placeholder (requires an `INITIALIZATION` endpoint). Its path and query also take `{{ galtea_session_id }}`, `{{ context.<field> }}` and `{{ input.<field> }}` (see [URL Placeholders](/concepts/product/endpoint-connection-configuration#url-placeholders)).
 </ResponseField>
 <ResponseField name="http_method" type="string" optional>
   New HTTP method. Valid values: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`. Other string values are
@@ -34,7 +34,7 @@ endpoint_connection = galtea.endpoint_connections.update(
   invalid ones.
 </ResponseField>
 <ResponseField name="auth_type" type="string" optional>
-  New authentication type. Valid values: `NONE`, `BEARER`, `API_KEY`, `BASIC`. Other string values
+  New authentication type. Valid values: `NONE`, `BEARER`, `API_KEY`, `BASIC`, `OAUTH2_CLIENT_CREDENTIALS`. Other string values
   are sent to the API unchanged, so values added in newer API versions can be used; the API rejects
   invalid ones.
 </ResponseField>
@@ -124,6 +124,42 @@ endpoint_connection = galtea.endpoint_connections.update(
   <Requires sdk=">5.26">
   </Requires>
 </ResponseField>
+<ResponseField name="oauth_token_url" type="string" optional>
+  New token URL of your identity provider. One of another origin clears the stored `oauth_client_secret`, so send the secret again in the same call. See [OAuth 2.0 Client Credentials](/concepts/product/endpoint-connection-configuration#oauth-client-credentials).
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_client_id" type="string" optional>
+  New OAuth client ID.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_client_secret" type="string" optional>
+  New OAuth client secret. `None` or an empty string keeps the stored one.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_client_auth_method" type="string" optional>
+  New way to send the client ID and the secret: `CLIENT_SECRET_BASIC` or `CLIENT_SECRET_POST`.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_scope" type="string" optional>
+  New scopes. Pass `None` to remove them.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="oauth_audience" type="string" optional>
+  New audience. Pass `None` to remove it.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
 
 ## Turn Off Streaming
 ```python
@@ -140,5 +176,5 @@ streaming_connection = galtea.endpoint_connections.update(
   Pass `None` to explicitly clear an optional field.
   Pass a value to update it.
 
-  `auth_token` and `password` are the exception: `None` or an empty string keeps the stored credential. To remove one, change `auth_type`, which clears the credentials the new type does not use. A `url` of another origin also clears them, so send the new value in the same request.
+  `auth_token`, `password` and `oauth_client_secret` are the exception: `None` or an empty string keeps the stored credential. To remove one, change `auth_type`, which clears the credentials the new type does not use. A `url` of another origin also clears them, so send the new value in the same request.
 </Note>

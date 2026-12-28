@@ -48,6 +48,29 @@ if endpoint_connection is None:
 
 endpoint_connection_id = endpoint_connection.id
 
+# @start create_oauth
+oauth_connection = galtea.endpoint_connections.create(
+    name="oauth-chat-api-" + run_identifier,
+    product_id=product_id,
+    url="https://api.example.com/v1/chat",
+    type=EndpointConnectionType.CONVERSATION,
+    auth_type="OAUTH2_CLIENT_CREDENTIALS",
+    # Galtea asks this URL for a token and renews it.
+    oauth_token_url="https://idp.example.com/oauth2/token",
+    oauth_client_id="galtea",
+    oauth_client_secret="YOUR_CLIENT_SECRET",
+    oauth_scope="agent.call",
+    input_template='{"message": "{{ input.user_message }}"}',
+    output_mapping={"output": "$.response"},
+)
+# @end create_oauth
+
+if oauth_connection is None:
+    raise ValueError("oauth_connection is None")
+assert oauth_connection.oauth_client_secret is None
+assert oauth_connection.has_oauth_client_secret is True
+galtea.endpoint_connections.delete(endpoint_connection_id=oauth_connection.id)
+
 # @start create_streaming
 streaming_connection = galtea.endpoint_connections.create(
     name="streaming-chat-api-" + run_identifier,

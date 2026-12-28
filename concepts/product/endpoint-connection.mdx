@@ -132,7 +132,7 @@ Before each run starts, Galtea runs a health check through the same steps, as on
 </ResponseField>
 
 <ResponseField name="Auth Type" type="Enum" required>
-  Authentication method: `NONE`, `BEARER`, `API_KEY`, or `BASIC`.
+  Authentication method: `NONE`, `BEARER`, `API_KEY`, `BASIC`, or `OAUTH2_CLIENT_CREDENTIALS`. With the last one, Galtea asks your identity provider for a token and renews it. See [OAuth 2.0 Client Credentials](/concepts/product/endpoint-connection-configuration#oauth-client-credentials).
 </ResponseField>
 
 <ResponseField name="Auth Token" type="Text">
@@ -176,7 +176,8 @@ The acceptance covers the connection, not one address. On an inference call the
 platform follows a redirect, so an acknowledged connection can reach any public
 `http://` host and sends its credentials there too. Only blocked addresses, such as
 private and internal ranges, are still refused. A connection test never follows a
-redirect, so it only ever reaches the address you configured.
+redirect, so it only ever reaches the address you configured. A connection with OAuth
+2.0 client credentials never follows one either, on a test or on an inference call.
 
 A connection that has not acknowledged the risk never leaves HTTPS. If its endpoint
 redirects to an `http://` URL, the platform refuses to follow it.
