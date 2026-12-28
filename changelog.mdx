@@ -4,6 +4,197 @@ description: "The updates for Galtea"
 icon: "newspaper"
 ---
 
+<Update label="5.33.0" description="2026-12-28">
+
+## Dates Before Year 1 Are Refused
+
+An analytics request with a `from` or a `to` before year 1 now answers `400` and names the field, where it failed with a `500` before. The same holds for `fromCreatedAt` and `toCreatedAt` when you list metrics in API v2.
+
+## Clear Errors for Invalid List Filters
+
+An API request that holds a NUL character (`%00`) in its path or query now gets a `400` that says where it is. Before, many of these requests got a `500`, and some got a `200` or a `404`. An invalid `fromStartTime` or `toStartTime` in `GET /traces`, and an invalid or empty `httpMethods` or `authTypes` in `GET /endpointConnections`, also get a `400` that names the filter.
+
+## Agent Errors With a NUL Character Reach the Session
+
+When your agent answers with an error that holds a NUL character, the turn and the [session](/concepts/product/version/session) now end as failed with your agent's error, where `U+FFFD` (�) replaces the character. The job status of a single session no longer repeats your agent's reply: it names the kind of error and the HTTP status, if there is one, so read the full error on the session.
+
+## Trace Import Files Are Deleted After the Import
+
+A file that you upload to import traces is now deleted as soon as the import succeeds, because it can hold personal data. A file whose import fails now expires 30 days after the upload.
+
+## Sessions With Missing Fields or Unusual Characters
+
+A mapped reply field that your agent leaves out no longer fails the [session](/concepts/product/version/session). The session keeps the value of an earlier turn, and a `null` is still stored.
+
+The database cannot store a NUL character or half of an emoji. In a session's metadata, context, stopping reason and error, Galtea now stores the replacement character `U+FFFD` instead of failing. A custom ID with one of them is refused with a `400` that names the field, so a turn can no longer land in another session. An OpenTelemetry span whose conversation key has one is refused too: the export response gives that reason, and the rest of the export is stored. A run whose error message holds a NUL now ends as `FAILED`, with that character removed from the message, instead of staying `RUNNING`.
+
+## Answers With a NUL Character No Longer Fail the Turn
+
+An agent answer that holds a NUL character, or half of an emoji cut in two, is now stored, and the session continues. Galtea stores `U+FFFD` (�) instead, in the [input and output](/concepts/product/version/session/trace) of a trace, in a predefined conversation, in a span and in the session metadata that your agent returns. A `session_id` with such a character fails the session with a clear error.
+
+## Judge Models Retire in February 2027
+
+Their providers retire these models, so you can no longer pick them as the judge of a new metric. Metrics that already use one keep evaluating until its date, and then their evaluations are skipped.
+
+- `microsoft-decision-1`: 4 February 2027
+- `gpt-5`: 9 February 2027
+
+To keep a metric running, create a revision of it with another [model](/concepts/model).
+
+## The sign-in background opens as the page loads
+
+The green background of the sign-in page now grows from the center to the sides when the page loads, instead of appearing all at once. The same opening plays on the other full-page screens, such as the password change page. You can type in the form right away, and if your system asks for reduced motion you see only a short fade.
+
+## See why a PDF could not be read
+
+When you generate a dataset from PDF files and none of them can be read, the error now gives the reason. For a scanned PDF, it says that no text was found and asks for a PDF whose text can be selected.
+
+## Saving an Unchanged Dataset Keeps the Edit Form Open
+
+Reformatting a JSON object in a dataset's metadata, such as changing its indentation, no longer counts as a change: saving shows "No changes to save." and the form stays open. If you edit the dataset after that message and try to leave, you are still asked before your changes are discarded.
+
+## Launched runs no longer close their conversations early
+
+A conversation of a run you launch now stays open while it waits its turn, however long that takes: auto-close no longer marks it completed. Cancelling a run (`POST /runs/{id}/cancel` or `POST /jobs/{id}/cancel`) now fails its unfinished conversations, and a conversation that fails on our side shows as failed with "Internal error". Both change the statuses a run's sessions report, from this release on; sessions of a run you open yourself still auto-close as before.
+
+## Open the evaluations behind an Analytics score
+
+Click a score in the **Scores** panel of Analytics to open the evaluations behind it, with the version, the period and the filters of the page. A filter too long for a link is left out. In Development, the Evaluations list of a product has a new **Languages** filter, and `GET /evaluations` takes the same filter as `languages`. Language filters, and `GET /testCases/languages`, no longer include a language that only deleted test cases or datasets have.
+
+## A completed run shows its failed conversations
+
+The details card of a completed run now shows how many of its conversations failed, so a partly failed run no longer looks fully successful. The run's Sessions tab still lists each failure with its reason. The API returns the count as `failedSessionCount` on every run.
+
+## Build Coding-Task Datasets With Your Existing GitHub Login
+
+The preview `galtea asdlc dataset create` and `galtea asdlc dataset candidates` commands now find your GitHub credential on their own. They use `GH_TOKEN` when it is set, then your `gh` login, then your git credential helper, so most users no longer create a token. An error from GitHub names the credential that it refused.
+
+## Stopping an asdlc command removes its test containers
+
+Stopping `galtea asdlc dataset create`, `galtea asdlc dataset candidates` or `galtea asdlc run` with Ctrl-C now removes the running `asdlc-test-*` containers from your Docker host. The command exits in seconds instead of waiting for the grace period, and no container is left running for up to 30 minutes.
+
+## Build coding-task datasets from squash-merged pull requests
+
+The preview `galtea asdlc dataset create` and `dataset candidates` commands now keep squash-merged pull requests as test case candidates, like normal merges. Repositories that squash by default now give many more test cases. A pull request rebase merged with several commits is still dropped, with a reason that says so.
+
+## See which metadata keys your sessions fill while writing a monitor filter
+
+When you filter a monitor by metadata, the key field now suggests the keys your recent production sessions hold, with how many sessions hold each. For session span values it also lists the keys your product and version rules fill, and links to the product settings to add a rule. A key that no recent session holds, and that no product or version rule fills, gets a note, and you can still save it.
+
+## Extending a Dataset Applies Its Result Once
+
+When you extend a generated dataset, the new test cases are now added once, even if the generator result reaches Galtea more than once. A late result of an earlier generation no longer ends an extension that is still running. Credits for an extension are never charged twice. If Galtea stops in the instant between saving the cases and charging them, the cases are kept and that charge is not made.
+
+## Coding Agent Runs Store the Agent's Diff With Its Test Files
+
+`galtea asdlc run` now uploads the agent's diff as each attempt's output, the test files it wrote included, so metrics that compare it with the team's diff see the agent's tests too. The tests still run on the agent's code changes only, so an agent cannot weaken a test that grades it. A test case without tests runs no test and is scored on its diff alone.
+
+## Coding Task Test Cases Read Like a Pull Request
+
+Opening a coding task test case now shows the issue as formatted text, with its interface note. It shows the team's diff one file at a time, with added and removed lines. It also lists the fail-to-pass and pass-to-pass tests that score the agent, with the team's changes to the test files under them. A test case without a diff says so in its place, and one without tests shows no test list.
+
+## Code and deterministic metrics run without credits
+
+Code and deterministic metrics cost nothing, and they no longer hold credits while they run. An organization with no credits left can now score them, and a backlog of them no longer leaves judge or decision metrics short of credits.
+
+## Run a coding agent on a coding-task dataset from the CLI
+
+The preview `galtea asdlc run` command now runs your coding agent on each test case of a coding-task dataset and uploads each attempt to a Galtea run: the diff, the agent's steps as spans, the cost and tokens, and the test scores. It requests the evaluations of the dataset's specifications only when an attempt has the data they need, and running it again uploads only the attempts that are missing.
+
+## Choose What Galtea Evaluates in a Coding Task
+
+`galtea asdlc dataset create` now asks what Galtea should evaluate, right after the product: `diff-and-tests`, `diff` (pull requests with or without tests, no test runs) or `tests` (the diff never reaches Galtea). With `diff-and-tests`, a test case now expects the team's whole diff, code and tests, so your next rerun replaces older stored test cases once, except those with sessions, and the AI check reviews them again. It suggests the default specifications the new test cases need, and `--yes` links only those. A rerun with another choice adds new pull requests and never takes away the tests of a stored test case, nor its diff unless it brings tests.
+
+## Score a coding agent against the team's change
+
+The new [Matches the team's change](/concepts/metric/matches-the-teams-change) metric compares a coding agent's diff with the diff the team merged for the same issue, and scores the behaviour it reproduces, not its tests or style. A software development product now gets a second default specification, "The changes are similar to the expected ones", linked to it. Existing software development products get it too.
+
+## Metric list leaves out unknown ids
+
+`GET /v2/metrics` now leaves out an id in `ids` that names no live metric you can read, and answers 200 with an empty list when none matches. Before, it answered 404 for such an id.
+
+## Coding Task Test Cases Without Tests
+
+A coding task dataset can now hold test cases that carry only the team's diff, only the tests, or both, in any mix. A test case needs a diff that is not blank, `fail_to_pass`, or both. A test profile can now leave out both `test_command` and `test_file_patterns`, but not only one, and a test case with `fail_to_pass` needs a profile that has both. A test case context can name its profile with `test_profile`.
+
+## Tests About Language or Register No Longer Fail to Generate
+
+A generated scenario test about the language, dialect or register of the conversation no longer ends Failed with "Language ... is not supported". Each scenario keeps the language of its test, or one other language when the specification needs it. The way the simulated user writes, such as a regional variety, is now part of the user persona.
+
+## A Generated Behavior Dataset Says When It Fell Short
+
+A generated Behavior dataset now says how many test cases its last run added, of those asked for. When a run falls short, its `lastGenerationRun` field shows `PARTIAL` with each cause, such as a failed generation batch or a failed specification analysis. Read it with `galtea datasets get` or the API.
+
+## A Failed Dataset Extension Says Why
+
+A dataset extension that fails now says so. The dataset still returns to `SUCCESS` with its old test cases, and its new `lastGenerationRun` field shows that the extension failed and why. Read it with `galtea datasets get` or the API.
+
+## A coding-task dataset links to "Passes the tests"
+
+The "Passes the tests" specification of a software development product is now a policy of test type Coding Task. A coding-task dataset, such as one that `galtea asdlc dataset create` uploads, can link to it with no specification made by hand. Existing products that have no dataset linked to it are converted.
+
+## Skips That Do Not Apply Read "Does Not Apply"
+
+An evaluation skipped because its metric does not apply to the session now shows a **Does not apply** label in the evaluation list and on the verdict card, instead of **Skipped**, with the reason. Through the API, the new `skipCause` field names why any skipped evaluation was skipped.
+
+## Claude Sonnet 4.5 Judge Retires on 31 January 2027
+
+Anthropic has retired Claude Sonnet 4.5, so you can no longer pick it as the judge of a new metric. Metrics that already use it keep evaluating until 31 January 2027, and then their evaluations are skipped. To keep a metric running, create a revision of it with another [model](/concepts/model), for example Claude Sonnet 5.5 or GPT-6 Sol.
+
+## Your Voice Agent Keeps Its Turn When It Pauses Mid-Reply
+
+On a [phone connection](/concepts/product/phone-connection) or a [WebRTC connection](/concepts/product/webrtc-connection), the simulated caller now waits when your agent pauses and then goes on with its reply. The whole reply shows as one agent turn, with its full audio. After the first pause, the caller answers the reply as a whole. If your agent goes on again, the caller plays the answer it has when your agent finishes. Before, the pause split the reply in two, and the second part cut in on the caller's line or became a turn of its own.
+
+## WebRTC Sessions Wait for Free Capacity
+
+A WebRTC voice session that starts while Galtea has no free WebRTC capacity now waits and starts on a later try once capacity frees up, instead of failing. It stays **Pending** for about 20 minutes of tries, longer when Galtea is busy with other calls, and costs no credits while it waits. A session that still finds no capacity fails with an error that says so.
+
+## Agent Audio on WebRTC Calls No Longer Falls Behind
+
+On a [WebRTC connection](/concepts/product/webrtc-connection), your agent's voice now reaches Galtea at real-time speed for the whole call. Before, the delay grew by a few milliseconds each second, so in a long call the simulated caller reacted late and the session's response times were too high. The delay now stays the same from the first reply to the last.
+
+## Reproduce Production Failures in Bulk
+
+The Analytics page of a product, in Production view, now has a **Reproduce failures** action. It checks the failed production conversations of the selected time range against your development datasets. The report says how many failures already have a test case, and proposes one test case for each new situation. The proposals that stand for the most failures come first, and each opens in the creation form for review.
+
+## Reproduce a Production Failure in Development
+
+A failed evaluation of a production session now has a **Reproduce in development** action in its menu. It reads the datasets linked to the specifications of the failed metric and tells you whether one of their test cases already reproduces the conversation. When none does, it proposes a test case that opens in the creation form, so you can review it and add it to the dataset.
+
+## Val Links Straight to a Product's Sections
+
+When you ask Val where to find a section of your product, such as the Datasets, Sessions or Evaluations, it now links to that section of the product. Before, it could send you to the organization overview instead.
+
+## Val Can Pause Monitors and Exclude Revisions From Analytics
+
+Ask Val to pause a [monitor](/concepts/product/monitor) by name, or to exclude a metric revision from analytics. Val looks up the monitor or revision you have access to, then proposes the change for you to approve.
+
+## Val Points You to the Dashboard for What It Cannot Do
+
+When you ask Val for something only the dashboard does, such as filling in a product or version form, deleting a product, or exporting evaluations as CSV, Val now says so in one line and links the page where you do it. It also tells you plainly that there is no PDF or session export.
+
+## Large Scenario Datasets and Source Datasets Now Generate
+
+You can now generate a [scenario dataset](/concepts/product/dataset/behavior-datasets) from a source dataset, or ask for 60 or more scenarios. Before, the planning model could spend its whole output budget on reasoning and return no goals or scenarios. A request can still return fewer scenarios than you asked for.
+
+## Behavior Datasets Follow Your Dataset Alignment Specifications
+
+When Galtea generates or extends a [Behavior dataset](/concepts/product/dataset/behavior-datasets), it now takes into account the description of every specification that has **Use for Dataset Alignment** on. Until now, Behavior datasets ignored that setting. Test cases that already exist do not change.
+
+## Evaluate With a Metric ID or a Revision ID
+
+An evaluation now names its metric by what you hold. In the SDK, pass `metric_id` to score with the metric's active revision, or `revision_id` to score with that revision. The API takes `metricId` and `revisionId`. The old `id` key keeps working as a revision ID until 2028-01-17. An evaluation or Run that names a metric you cannot read is now refused as not found. See [Create Evaluations](/sdk/api/evaluation/create).
+
+## Evaluations name their metric
+
+An evaluation now returns `metricName`, the name of its metric. With `metricRevisionNumber` and `metricRevisionName`, it labels the evaluated revision without a second read.
+
+## List revisions across metrics
+
+`GET /v2/revisions` now takes `ids`, `productIds`, `organizationIds` and `specificationIds`, so one request can list the revisions of many metrics. `metricId` is no longer required when another of these filters is given. Each filter takes at most 100 ids. An id, product, specification or organization that is deleted, of another organization or outside your product grants matches nothing: the list leaves it out and answers 200, never 404 or 403. Each revision in the list also carries `metricName`, the name of its metric.
+
+</Update>
+
 <Update label="5.32.0" description="2026-12-16">
 
 ## Inline Code Stays Readable in Grey Text

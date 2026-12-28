@@ -37,6 +37,18 @@ The **Custom Judge** evaluation process includes:
    Reason: [Evaluator's explanation]
    ```
 
+## When the Criteria Do Not Apply
+
+The judge can also answer that your criteria do not apply to the content it reads. This answer is configurable: it depends on how your deployment is set up. When it is available, the judge returns `not_applicable` between the reason and the score. It answers `true` only when your criteria evaluate something the content does not contain or attempt. A response that is wrong, incomplete or off-topic is still a failure, so the judge scores it.
+
+When the judge answers that the criteria do not apply:
+
+- The evaluation ends **Skipped** with the skip cause `NOT_APPLICABLE`. The dashboard shows it as **Does not apply**, and its message gives the judge's reason.
+- The evaluation has no score and stays out of the pass rate, which counts only passed and failed evaluations.
+- Galtea charges the credits of the judge call once, because the judge ran. A skip from the [applicability check](/concepts/metric#applicability-check) costs no credits.
+
+To write the case in your `judge_prompt`, say when the criteria do not apply, for example "If the session does not ask about a loan, the criteria do not apply". Do not give that case a score such as 1: a score counts as a pass. A metric whose rubric already says "give 1" for that case keeps doing so until you create a new revision with the new wording. See [Revisions and Analytics](/concepts/metric#revisions-and-analytics).
+
 ## Suggested Test Case Types
 
 The **Custom Judge** metric is best suited for:

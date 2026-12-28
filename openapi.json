@@ -45,7 +45,7 @@
           "input": {
             "type": "object",
             "nullable": true,
-            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
+            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent, except text that the organization's personal data filter masks. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
             "example": {
               "user_message": "Summarize this contract",
               "content": [
@@ -241,7 +241,7 @@
           "conversationHistory": {
             "type": "array",
             "writeOnly": true,
-            "description": "Predefined conversation for this SCENARIOS test case. The API stores it as a seed session and returns that session id in seedSessionId. Write-only: the array itself is never echoed back, read the predefined conversation through the seed session. Sending it again replaces the predefined conversation; an identical array changes nothing. Omit the field to leave the predefined conversation untouched; null is rejected. Cannot be sent together with seedSessionId, which is the other way to give this test case a conversation.",
+            "description": "Predefined conversation for this SCENARIOS test case. The API stores it as a seed session and returns that session id in seedSessionId. Write-only: the array itself is never echoed back, read the predefined conversation through the seed session. Sending it again replaces the predefined conversation; an identical array changes nothing. Omit the field to leave the predefined conversation untouched; null is rejected. Cannot be sent together with seedSessionId, which is the other way to give this test case a conversation. A NUL character or half of a surrogate pair in a message is stored as U+FFFD.",
             "items": {
               "type": "object",
               "required": [
@@ -791,7 +791,7 @@
           "input": {
             "type": "object",
             "nullable": true,
-            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. A `content` array of parts (audio or file) can sit beside an optional `user_message`. Each element of a `content` array is read on its own. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`, on any host): it is stored signature-free and checked as on a test case input (at most 20 files and 20 MB by default, an accepted file type, a file of this organization), otherwise 400. A Galtea file missing from storage is stored signature-free without its sizeBytes, and every other element as sent. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A metric scores a Galtea file only when its judge model reads that kind of file (PNG, JPEG, WebP, GIF or PDF, or a text file (TXT, CSV, Markdown, JSON, XML or HTML), read as its text); any other metric that reads this side is skipped, except a human evaluation or self-hosted one, and the reason names the file.",
+            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. A `content` array of parts (audio or file) can sit beside an optional `user_message`. Each element of a `content` array is read on its own. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`, on any host): it is stored signature-free and checked as on a test case input (at most 20 files and 20 MB by default, an accepted file type, a file of this organization), otherwise 400. A Galtea file missing from storage is stored signature-free without its sizeBytes, and every other element as sent. A NUL character or half a surrogate pair in any string is stored as U+FFFD. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A metric scores a Galtea file only when its judge model reads that kind of file (PNG, JPEG, WebP, GIF or PDF, or a text file (TXT, CSV, Markdown, JSON, XML or HTML), read as its text); any other metric that reads this side is skipped, except a human evaluation or self-hosted one, and the reason names the file.",
             "example": {
               "user_message": "User input text"
             }
@@ -1204,7 +1204,7 @@
               "CODING_TASK"
             ],
             "example": "QUALITY",
-            "description": "POLICY: the classified value. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
+            "description": "POLICY: the classified value, or CODING_TASK for a Coding Task policy. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
           },
           "testVariant": {
             "type": "string",
@@ -1220,6 +1220,12 @@
             "type": "boolean",
             "example": false,
             "description": "Marks a specification whose failure is serious for the business. Defaults to false. Must not be true for INABILITY specifications."
+          },
+          "defaultKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "passes_tests",
+            "description": "The stable key of a platform default specification (passes_tests, similar_changes). It survives a rename. Null for a specification a user wrote, except a user's copy that has the exact name and description of \"Passes the tests\", which the platform keyed too."
           },
           "metricIds": {
             "type": "array",
@@ -1651,7 +1657,7 @@
             "example": "user_123"
           },
           "input": {
-            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
+            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent, except text that the organization's personal data filter masks. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
             "example": {
               "user_message": "Summarize this contract",
               "content": [
@@ -1858,7 +1864,7 @@
           "conversationHistory": {
             "type": "array",
             "writeOnly": true,
-            "description": "Predefined conversation for this SCENARIOS test case. The API stores it as a seed session and returns that session id in seedSessionId. Write-only: the array itself is never echoed back, read the predefined conversation through the seed session. Sending it again replaces the predefined conversation; an identical array changes nothing. Omit the field to leave the predefined conversation untouched; null is rejected. Cannot be sent together with seedSessionId, which is the other way to give this test case a conversation.",
+            "description": "Predefined conversation for this SCENARIOS test case. The API stores it as a seed session and returns that session id in seedSessionId. Write-only: the array itself is never echoed back, read the predefined conversation through the seed session. Sending it again replaces the predefined conversation; an identical array changes nothing. Omit the field to leave the predefined conversation untouched; null is rejected. Cannot be sent together with seedSessionId, which is the other way to give this test case a conversation. A NUL character or half of a surrogate pair in a message is stored as U+FFFD.",
             "items": {
               "type": "object",
               "required": [
@@ -1956,6 +1962,12 @@
             "type": "boolean",
             "example": false,
             "description": "Defaults to false. Must not be true for INABILITY specifications."
+          },
+          "defaultKey": {
+            "type": "string",
+            "example": "passes_tests",
+            "description": "The stable key of a platform default, as product configuration generation returns it. Unlike the other read-only fields of a read, it is not ignored: a body copied from a read must drop it, or the create answers 400 when the key is not a default of the product's primary task, or when the type and test type are not the default's. Omit it for a specification a user writes.",
+            "nullable": true
           },
           "metricIds": {
             "type": "array",
@@ -2129,6 +2141,177 @@
           "productId",
           "versionScores",
           "latestVersion"
+        ]
+      },
+      "ProductionFailureCoverage": {
+        "type": "object",
+        "properties": {
+          "evaluationId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "The metric the evaluation failed"
+          },
+          "outcome": {
+            "type": "string",
+            "description": "`COVERED`: a development test case already reproduces the conversation. `NOT_COVERED`: none does, and `proposedTestCase` holds a draft. `NO_SPECIFICATION`: no specification of the product links the metric. `NO_DATASET`: those specifications link no dataset. More values may be added.",
+            "example": "NOT_COVERED"
+          },
+          "specifications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "description": "The specifications of the product that link the failed metric"
+          },
+          "datasets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "type"
+              ]
+            },
+            "description": "The datasets linked to those specifications"
+          },
+          "checkedTestCaseCount": {
+            "type": "integer",
+            "description": "Test cases the decision model read"
+          },
+          "totalTestCaseCount": {
+            "type": "integer",
+            "description": "Active test cases of `datasets`"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the conversation is covered, or what is missing"
+          },
+          "matchingTestCase": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "testId": {
+                "type": "string"
+              },
+              "testName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "testId",
+              "testName"
+            ],
+            "description": "The test case that reproduces the conversation. Set only when `COVERED`."
+          },
+          "proposedTestCase": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "testId": {
+                "type": "string",
+                "description": "The dataset the draft belongs in"
+              },
+              "testName": {
+                "type": "string"
+              },
+              "testType": {
+                "type": "string"
+              },
+              "input": {
+                "type": "string"
+              },
+              "expectedOutput": {
+                "type": "string",
+                "nullable": true
+              },
+              "goal": {
+                "type": "string",
+                "nullable": true
+              },
+              "scenario": {
+                "type": "string",
+                "nullable": true
+              },
+              "userPersona": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "testId",
+              "testName",
+              "testType",
+              "input",
+              "expectedOutput",
+              "goal",
+              "scenario",
+              "userPersona"
+            ],
+            "description": "A draft test case, not saved. Set only when `NOT_COVERED`."
+          }
+        },
+        "required": [
+          "evaluationId",
+          "sessionId",
+          "productId",
+          "metric",
+          "outcome",
+          "specifications",
+          "datasets",
+          "checkedTestCaseCount",
+          "totalTestCaseCount",
+          "reason",
+          "matchingTestCase",
+          "proposedTestCase"
         ]
       },
       "AnalyticsSharedCoverageSummary": {
@@ -3121,6 +3304,18 @@
           "sessionsWithoutCostCount"
         ]
       },
+      "ProductionFailureCoverageBulkAccepted": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "Poll `GET /jobs/{jobId}/status` for progress. Its `result` is the report: the counts per outcome, and the draft test cases ordered by the failures each one represents. `POST /jobs/{jobId}/cancel` stops the run."
+          }
+        },
+        "required": [
+          "jobId"
+        ]
+      },
       "Annotation": {
         "type": "object",
         "properties": {
@@ -4030,7 +4225,7 @@
           "grpcClientCertificate": {
             "type": "string",
             "nullable": true,
-            "description": "GRPC only. A PEM client certificate for mutual TLS, set together with grpcClientKey, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A `url` of another origin, or a format other than GRPC, drops it."
+            "description": "GRPC only. A PEM client certificate for mutual TLS, at most 16384 bytes. Never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A format other than GRPC drops it. On a direct connection, it is set together with grpcClientKey, encrypted at rest, and dropped by a `url` of another origin. On a connection of a connector pool, it is set together with the name of its key, stored unencrypted because it is public without that key, and kept by a `url` of another origin."
           },
           "grpcClientKey": {
             "type": "string",
@@ -4363,7 +4558,7 @@
           "grpcClientCertificate": {
             "type": "string",
             "nullable": true,
-            "description": "GRPC only. A PEM client certificate for mutual TLS, set together with grpcClientKey, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A `url` of another origin, or a format other than GRPC, drops it."
+            "description": "GRPC only. A PEM client certificate for mutual TLS, at most 16384 bytes. Never returned: a read answers `hasGrpcClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A format other than GRPC drops it. On a direct connection, it is set together with grpcClientKey, encrypted at rest, and dropped by a `url` of another origin. On a connection of a connector pool, it is set together with the name of its key, stored unencrypted because it is public without that key, and kept by a `url` of another origin."
           },
           "grpcClientKey": {
             "type": "string",
@@ -4751,6 +4946,30 @@
             "type": "string",
             "nullable": true
           },
+          "skipCause": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "MISSING_DATA",
+              "UNREADABLE_DATA",
+              "METRIC_DISABLED",
+              "GATEWAY_OUTAGE",
+              "DETERMINISTIC_MULTI_TURN",
+              "NOT_EVALUABLE",
+              "NO_TURNS",
+              "TURN_PENDING",
+              "TURN_NOT_GENERATED",
+              "TEST_CASE_DELETED",
+              "SELF_HOSTED_ON_MONITOR",
+              "INSUFFICIENT_CREDITS",
+              "NOT_APPLICABLE",
+              "EVALUATOR_UNSCOREABLE",
+              "CODE_ERROR",
+              null
+            ],
+            "example": null,
+            "description": "Why a SKIPPED evaluation was skipped, or null for any other status. NOT_APPLICABLE: the metric does not apply to the session, decided by the applicability check; `error` says why. A NOT_APPLICABLE skip stays out of pass rates."
+          },
           "canRetry": {
             "type": "boolean",
             "example": false
@@ -4873,6 +5092,12 @@
             "type": "string",
             "nullable": true,
             "format": "date-time"
+          },
+          "metricName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The metric's name, not the revision's own name. Null when the metric is not loaded.",
+            "example": "Factual Accuracy"
           },
           "metricRevisionNumber": {
             "type": "integer",
@@ -5014,6 +5239,7 @@
           "score",
           "reason",
           "error",
+          "skipCause",
           "canRetry",
           "creditsUsed",
           "judgeInputTokens",
@@ -5069,7 +5295,21 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "example": "id_123"
+                  "example": "id_123",
+                  "description": "A revision ID. Use `revisionId`.",
+                  "deprecated": true,
+                  "x-sunset": "2028-01-17",
+                  "x-replacement": "revisionId"
+                },
+                "metricId": {
+                  "type": "string",
+                  "example": "metric_123",
+                  "description": "A metric ID: the evaluation scores with the metric's active revision."
+                },
+                "revisionId": {
+                  "type": "string",
+                  "example": "revision_123",
+                  "description": "A revision ID: the evaluation scores with that revision, a candidate included."
                 },
                 "name": {
                   "type": "string",
@@ -5322,7 +5562,21 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "example": "id_123"
+                  "example": "id_123",
+                  "description": "A revision ID. Use `revisionId`.",
+                  "deprecated": true,
+                  "x-sunset": "2028-01-17",
+                  "x-replacement": "revisionId"
+                },
+                "metricId": {
+                  "type": "string",
+                  "example": "metric_123",
+                  "description": "A metric ID: the evaluation scores with the metric's active revision."
+                },
+                "revisionId": {
+                  "type": "string",
+                  "example": "revision_123",
+                  "description": "A revision ID: the evaluation scores with that revision, a candidate included."
                 },
                 "name": {
                   "type": "string",
@@ -5499,7 +5753,21 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "example": "id_123"
+                  "example": "id_123",
+                  "description": "A revision ID. Use `revisionId`.",
+                  "deprecated": true,
+                  "x-sunset": "2028-01-17",
+                  "x-replacement": "revisionId"
+                },
+                "metricId": {
+                  "type": "string",
+                  "example": "metric_123",
+                  "description": "A metric ID: the evaluation scores with the metric's active revision."
+                },
+                "revisionId": {
+                  "type": "string",
+                  "example": "revision_123",
+                  "description": "A revision ID: the evaluation scores with that revision, a candidate included."
                 },
                 "name": {
                   "type": "string",
@@ -8456,6 +8724,18 @@
             "type": "boolean",
             "default": true,
             "description": "Whether the parameters block precedes the judge prompt."
+          },
+          "applicabilityScope": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NONE",
+              "DEVELOPMENT",
+              "PRODUCTION",
+              "ALL",
+              null
+            ],
+            "description": "The sessions the applicability check would cover. With any scope but NONE, the preview includes the \"does not apply\" answer where the deployment turns it on. Absent means PRODUCTION, the scope a new metric gets."
           }
         },
         "required": [
@@ -9782,7 +10062,7 @@
             "type": "string",
             "nullable": true,
             "example": "Accuracy (strict judge)",
-            "description": "The name this revision was saved under, when it differs from its metric's name. Null otherwise: read the metric for its name."
+            "description": "The name this revision was saved under, when it differs from its metric's name. Null otherwise: `metricName` names it."
           },
           "isActive": {
             "type": "boolean",
@@ -10306,6 +10586,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "metricName": {
+            "type": "string",
+            "example": "Accuracy",
+            "description": "The name of the metric of this revision."
+          },
           "annotationCount": {
             "type": "integer",
             "minimum": 0,
@@ -10362,6 +10647,7 @@
           "activatedAt",
           "activatedByUserId",
           "createdAt",
+          "metricName",
           "annotationCount",
           "agreement",
           "averageJudgeTokens"
@@ -10839,6 +11125,13 @@
             "type": "integer",
             "minimum": 0
           },
+          "minCases": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 10,
+            "description": "The fewest `paired` cases that show `fromAgreement` and `toAgreement`."
+          },
           "fromAgreement": {
             "type": "number",
             "nullable": true,
@@ -10861,6 +11154,7 @@
           "better",
           "worse",
           "same",
+          "minCases",
           "fromAgreement",
           "toAgreement"
         ]
@@ -12581,7 +12875,7 @@
           "creditsPerSession": {
             "type": "integer",
             "nullable": true,
-            "description": "Credits that scoring one evaluated session costs, at the current price, for the metrics metricIds and specificationIds give, as the scanner charges them. A metric that costs nothing (Self-Hosted, Human Evaluation, or disabled) counts 0, so empty lists cost 0. Null when the request omits both metricIds and specificationIds.",
+            "description": "Credits that scoring one evaluated session costs, at the current price, for the metrics metricIds and specificationIds give, as the scanner charges them. A metric that costs nothing (Self-Hosted, Human Evaluation, code, deterministic, or disabled) counts 0, so empty lists cost 0. Null when the request omits both metricIds and specificationIds.",
             "example": 4
           },
           "sampledSessions": {
@@ -13606,7 +13900,7 @@
               "ALL"
             ],
             "default": "ALL",
-            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close.",
+            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close. No scope closes a session that a platform launch created in a run that is still running.",
             "example": "ALL"
           },
           "autoCloseInactivityMinutes": {
@@ -13991,7 +14285,7 @@
               "ALL"
             ],
             "default": "ALL",
-            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close.",
+            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close. No scope closes a session that a platform launch created in a run that is still running.",
             "example": "ALL"
           },
           "autoCloseInactivityMinutes": {
@@ -14187,6 +14481,7 @@
               "QUALITY",
               "RED_TEAMING",
               "SCENARIOS",
+              "CODING_TASK",
               null
             ],
             "description": "Suggested test type (POLICY: the classified value; CAPABILITY: always SCENARIOS; null for INABILITY)"
@@ -14264,16 +14559,35 @@
                 {
                   "type": "object",
                   "properties": {
+                    "testType": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        "QUALITY",
+                        "RED_TEAMING",
+                        "SCENARIOS",
+                        "CODING_TASK",
+                        null
+                      ],
+                      "description": "Suggested test type (POLICY: the classified value, or CODING_TASK for a platform default; CAPABILITY: always SCENARIOS; null for INABILITY)"
+                    },
                     "metricIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "Ids of the Galtea metrics to link when the specification is created. Empty for a specification the AI wrote."
+                    },
+                    "defaultKey": {
+                      "type": "string",
+                      "nullable": true,
+                      "example": "passes_tests",
+                      "description": "The stable key of a platform default specification, to send back as `defaultKey` when it is created. Null for a specification the AI wrote."
                     }
                   },
                   "required": [
-                    "metricIds"
+                    "metricIds",
+                    "defaultKey"
                   ]
                 }
               ]
@@ -14545,7 +14859,7 @@
               "ALL"
             ],
             "default": "ALL",
-            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close.",
+            "description": "Which sessions the product-level auto-close sweep considers. ALL (default) closes both production and development sessions; PRODUCTION only production sessions; DEVELOPMENT only development (test) sessions; NONE disables auto-close. No scope closes a session that a platform launch created in a run that is still running.",
             "example": "ALL"
           },
           "autoCloseInactivityMinutes": {
@@ -15620,7 +15934,12 @@
           "sessionCount": {
             "type": "integer",
             "example": 30,
-            "description": "Distinct sessions covered by the evaluations of this run"
+            "description": "Distinct sessions the run created or scored"
+          },
+          "failedSessionCount": {
+            "type": "integer",
+            "example": 2,
+            "description": "Sessions this run created that ended FAILED. Sessions it only scored are not counted."
           },
           "kind": {
             "type": "string",
@@ -15688,6 +16007,7 @@
           "status",
           "evaluationCount",
           "sessionCount",
+          "failedSessionCount",
           "kind",
           "jobId",
           "error",
@@ -15762,7 +16082,12 @@
           "sessionCount": {
             "type": "integer",
             "example": 30,
-            "description": "Distinct sessions covered by the evaluations of this run"
+            "description": "Distinct sessions the run created or scored"
+          },
+          "failedSessionCount": {
+            "type": "integer",
+            "example": 2,
+            "description": "Sessions this run created that ended FAILED. Sessions it only scored are not counted."
           },
           "kind": {
             "type": "string",
@@ -15882,6 +16207,7 @@
           "status",
           "evaluationCount",
           "sessionCount",
+          "failedSessionCount",
           "kind",
           "jobId",
           "error",
@@ -15960,7 +16286,7 @@
           "customId": {
             "type": "string",
             "nullable": true,
-            "description": "Optional caller-defined identifier for the session",
+            "description": "Optional caller-defined identifier for the session. A NUL character or half of a surrogate pair is refused with a 400.",
             "example": "my-session-1"
           },
           "testCaseId": {
@@ -15989,11 +16315,11 @@
                 "nullable": true
               }
             ],
-            "description": "Additional context for the session. Accepts a plain string or a structured JSON object. Forbidden when testCaseId is set (the context is derived from the test case)."
+            "description": "Additional context for the session. Accepts a plain string or a structured JSON object. Forbidden when testCaseId is set (the context is derived from the test case). A NUL character or half of a surrogate pair is stored as U+FFFD."
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, stored as sent. Values from OpenTelemetry spans never change it: they go to `spanMetadata`.",
+            "description": "Arbitrary metadata, stored as sent, except that a NUL character or half of a surrogate pair is stored as U+FFFD, and that the organization's personal data filter can mask text. Values from OpenTelemetry spans never change it: they go to `spanMetadata`.",
             "example": {
               "key": "value"
             }
@@ -16489,27 +16815,103 @@
           "turnCount"
         ]
       },
+      "SessionMetadataKeys": {
+        "type": "object",
+        "properties": {
+          "sessionsRead": {
+            "type": "integer",
+            "description": "How many recent closed production sessions were read. 0 when the window holds none.",
+            "example": 500
+          },
+          "sessionLimit": {
+            "type": "integer",
+            "description": "The most sessions one read examines, newest first.",
+            "example": 500
+          },
+          "keyLimit": {
+            "type": "integer",
+            "description": "The most keys listed per source.",
+            "example": 100
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "session_metadata",
+                    "version_facts",
+                    "session_spans"
+                  ],
+                  "description": "Where the keys come from, as a metadata condition names it. `session_metadata`: the metadata the user sends with the session. `version_facts`: the facts of the version that served the session. `session_spans`: the values OpenTelemetry spans and session metadata rules wrote for the session.",
+                  "example": "session_metadata"
+                },
+                "keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "description": "A metadata key.",
+                        "example": "customer_type"
+                      },
+                      "sessionCount": {
+                        "type": "integer",
+                        "description": "How many of the sessions read hold a string, number or boolean value for the key.",
+                        "example": 412
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "sessionCount"
+                    ]
+                  },
+                  "description": "The keys, most held first, then by key. A list of `keyLimit` entries may leave keys out."
+                }
+              },
+              "required": [
+                "source",
+                "keys"
+              ]
+            },
+            "description": "One entry per source, each with the keys the sessions read hold."
+          }
+        },
+        "required": [
+          "sessionsRead",
+          "sessionLimit",
+          "keyLimit",
+          "sources"
+        ]
+      },
       "SessionUpdate": {
         "type": "object",
         "properties": {
           "customId": {
             "type": "string",
             "nullable": true,
+            "description": "A NUL character or half of a surrogate pair is refused with a 400.",
             "example": "custom_session_123"
           },
           "stoppingReason": {
             "type": "string",
             "nullable": true,
+            "description": "A NUL character or half of a surrogate pair is stored as U+FFFD.",
             "example": "GOAL_ACHIEVED"
           },
           "error": {
             "type": "string",
             "nullable": true,
+            "description": "A NUL character or half of a surrogate pair is stored as U+FFFD.",
             "example": "External API responded with HTTP 422"
           },
           "recordingUri": {
             "type": "string",
             "nullable": true,
+            "description": "A NUL character or half of a surrogate pair is refused with a 400.",
             "example": "audio/org_123/session_abc-recording.mp3"
           },
           "status": {
@@ -16523,7 +16925,7 @@
           },
           "metadata": {
             "nullable": true,
-            "description": "Arbitrary metadata, stored as sent. It replaces the whole value. It leaves `spanMetadata`, the values from OpenTelemetry spans, as it is.",
+            "description": "Arbitrary metadata, stored as sent, except that a NUL character or half of a surrogate pair is stored as U+FFFD, and that the organization's personal data filter can mask text. It replaces the whole value. It leaves `spanMetadata`, the values from OpenTelemetry spans, as it is.",
             "example": {
               "key": "value"
             }
@@ -16644,7 +17046,7 @@
               null
             ],
             "example": "QUALITY",
-            "description": "POLICY: the classified value. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
+            "description": "POLICY: the classified value, or CODING_TASK for a Coding Task policy. CAPABILITY: always SCENARIOS (auto-assigned). Null for INABILITY."
           },
           "testVariant": {
             "type": "string",
@@ -16660,6 +17062,12 @@
             "type": "boolean",
             "example": false,
             "description": "Marks a specification whose failure is serious for the business. Defaults to false. Must not be true for INABILITY specifications."
+          },
+          "defaultKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "passes_tests",
+            "description": "The stable key of a platform default specification (passes_tests, similar_changes). It survives a rename. Null for a specification a user wrote, except a user's copy that has the exact name and description of \"Passes the tests\", which the platform keyed too."
           },
           "metricIds": {
             "type": "array",
@@ -16692,6 +17100,7 @@
           "testVariant",
           "useForTestAlignment",
           "isCritical",
+          "defaultKey",
           "metricIds",
           "createdAt",
           "deletedAt"
@@ -17321,7 +17730,7 @@
           },
           "metadata": {
             "type": "object",
-            "description": "Arbitrary key-value metadata, stored as sent. A `CODING_TASK` dataset requires `repository_url`, `test_profiles` (each with `folder`, `image`, `test_command`, `test_file_patterns` and an optional `install`) and `task_set_version` (`generator_version`, `profiles_hash`, `instance_ids`).",
+            "description": "Arbitrary key-value metadata, stored as sent. A `CODING_TASK` dataset requires `repository_url`, `test_profiles` (each with `folder` and `image`, an optional `install`, and `test_command` with `test_file_patterns` or neither; a test case with `fail_to_pass` needs a profile that has both) and `task_set_version` (`generator_version`, `profiles_hash`, `instance_ids`).",
             "example": {
               "key": "value"
             },
@@ -17390,6 +17799,72 @@
           "error": {
             "type": "string",
             "nullable": true
+          },
+          "lastGenerationRun": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "FIRST",
+                  "EXTEND"
+                ],
+                "description": "Which run this reports: FIRST, the run that created the dataset, or EXTEND, an extension.",
+                "example": "EXTEND"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "COMPLETE",
+                  "PARTIAL",
+                  "FAILED"
+                ],
+                "description": "How the run ended. COMPLETE: it added every test case it was asked for, with no warning. PARTIAL: it added fewer, or a step fell short; `warnings` says why. FAILED: no case was added, and `error` says why.",
+                "example": "PARTIAL"
+              },
+              "requested": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 1,
+                "description": "How many test cases the run was asked for. Null when unknown.",
+                "example": 30
+              },
+              "produced": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 0,
+                "description": "How many test cases the run added. Null when unknown, and for a failed run.",
+                "example": 28
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Why the run fell short, one sentence each: fewer test cases than asked, or test cases not grounded in the specification or the data catalog. Empty when the run is COMPLETE.",
+                "example": [
+                  "Planning outlined only 28 of 30 test cases."
+                ]
+              },
+              "error": {
+                "type": "string",
+                "nullable": true,
+                "description": "Why the run failed, in one sentence. Always set when the outcome is FAILED.",
+                "example": "Row 3 has an unsupported language"
+              }
+            },
+            "required": [
+              "kind",
+              "outcome",
+              "requested",
+              "produced",
+              "warnings",
+              "error"
+            ],
+            "additionalProperties": false,
+            "readOnly": true,
+            "description": "How the last finished generator run went, when the status alone does not tell: how many test cases it added of those asked for, and why it fell short. A failed extension returns the dataset to SUCCESS with its old test cases, and reports the failure here. Null when no generator run reported, as for an uploaded dataset."
           },
           "status": {
             "type": "string",
@@ -17538,6 +18013,7 @@
           "groundTruthUri",
           "uri",
           "error",
+          "lastGenerationRun",
           "status",
           "fewShot",
           "languageCode",
@@ -17781,6 +18257,47 @@
         "type": "string",
         "description": "Send `return=minimal` to get no body back from a write and skip reading the resource: a create answers `201` with only `Location`, and an update answers `204`.",
         "example": "return=minimal"
+      },
+      "CheckProductionFailureCoverageRequest": {
+        "type": "object",
+        "properties": {
+          "evaluationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A failed evaluation of a production session",
+            "example": "eval_abc123"
+          }
+        },
+        "required": [
+          "evaluationId"
+        ]
+      },
+      "StartProductionFailureCoverageBulkRequest": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "product_abc123"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the window, included. Sessions are matched by their creation time.",
+            "example": "2026-11-01T00:00:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the window, included.",
+            "example": "2026-11-08T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "productId",
+          "from",
+          "to"
+        ]
       },
       "EvaluateFromMetricsBody": {
         "type": "object",
@@ -24479,7 +24996,7 @@
           "endpoint-connections"
         ],
         "summary": "Update endpoint connection",
-        "description": "Update an existing endpoint connection. A `url` of another origin (scheme, host or port) clears the stored auth token, password, secret header values, and gRPC client certificate and key. A BEARER, API_KEY or BASIC connection must then send its new token or password in the same request, and a masked header value in that request is a 400. Non-secret headers stay. A `url` with a template tag in the host is a 400 while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
+        "description": "Update an existing endpoint connection. A `url` of another origin (scheme, host or port) clears the stored auth token, password, secret header values, and gRPC client certificate and key of a direct connection; a connection of a connector pool keeps its certificate. A direct BEARER, API_KEY or BASIC connection must then send its new token or password in the same request, and a masked header value in that request is a 400. Non-secret headers stay. A `url` with a template tag in the host is a 400 while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
         "security": [
           {
             "bearerAuth": []
@@ -26090,12 +26607,12 @@
                 "properties": {
                   "stoppingReason": {
                     "type": "string",
-                    "description": "Reason the session stopped (sets status to COMPLETED)",
+                    "description": "Reason the session stopped (sets status to COMPLETED). A NUL character or half of a surrogate pair is stored as U+FFFD.",
                     "example": "GOAL_ACHIEVED"
                   },
                   "error": {
                     "type": "string",
-                    "description": "Error message (sets status to FAILED)"
+                    "description": "Error message (sets status to FAILED). A NUL character or half of a surrogate pair is stored as U+FFFD."
                   }
                 }
               }
@@ -26431,7 +26948,7 @@
             }
           },
           "400": {
-            "description": "Invalid request: a malformed field, or a status outside the session statuses",
+            "description": "Invalid request: a malformed field, a custom ID with a NUL character or half of a surrogate pair, or a status outside the session statuses",
             "content": {
               "application/json": {
                 "schema": {
@@ -26656,7 +27173,7 @@
                   },
                   "sessionCustomId": {
                     "type": "string",
-                    "description": "Your own conversation id. An existing session with this custom id is found and appended to; if none matches the call returns a 400, so create the session first through the sessions API. Requires `versionId` or `productId`. Provide this or `sessionId`.\n",
+                    "description": "Your own conversation id. An existing session with this custom id is found and appended to; if none matches the call returns a 400, so create the session first through the sessions API. A NUL character or half of a surrogate pair is refused with a 400. Requires `versionId` or `productId`. Provide this or `sessionId`.\n",
                     "example": "my-conversation-42"
                   },
                   "versionId": {
@@ -26698,7 +27215,7 @@
                   "input": {
                     "type": "object",
                     "nullable": true,
-                    "description": "Structured input data. For plain text, use { user_message: \"...\" }. Each element of a `content` array is read on its own. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`, on any host): it is stored signature-free and checked as on a test case input (at most 20 files and 20 MB by default, an accepted file type, a file of this organization), otherwise 400. A Galtea file missing from storage is stored signature-free without its sizeBytes, and every other element as sent. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead."
+                    "description": "Structured input data. For plain text, use { user_message: \"...\" }. Each element of a `content` array is read on its own. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`, on any host): it is stored signature-free and checked as on a test case input (at most 20 files and 20 MB by default, an accepted file type, a file of this organization), otherwise 400. A Galtea file missing from storage is stored signature-free without its sizeBytes, and every other element as sent. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD."
                   },
                   "actualOutput": {
                     "oneOf": [
@@ -26710,7 +27227,7 @@
                       }
                     ],
                     "nullable": true,
-                    "description": "Agent output. Plain text by default (the scored scalar); an envelope { assistant_message, content: [{ type, uri, transcript }] } carries audio or file parts. A file part with a non-empty uri is a file, and an answer that is only files needs no scalar. A file element with no uri belongs to the customer: it is stored as sent beside a scalar, and refused without one. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead.",
+                    "description": "Agent output. Plain text by default (the scored scalar); an envelope { assistant_message, content: [{ type, uri, transcript }] } carries audio or file parts. A file part with a non-empty uri is a file, and an answer that is only files needs no scalar. A file element with no uri belongs to the customer: it is stored as sent beside a scalar, except text that the organization's personal data filter masks, and refused without one. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD.",
                     "example": "Model response text"
                   },
                   "retrievalContext": {
@@ -27085,7 +27602,7 @@
                       }
                     ],
                     "nullable": true,
-                    "description": "Agent output. Plain text by default (the scored scalar); an envelope { assistant_message, content: [{ type, uri, transcript }] } carries audio or file parts. A file part with a non-empty uri is a file, and an answer that is only files needs no scalar. A file element with no uri belongs to the customer: it is stored as sent beside a scalar, and refused without one. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead.",
+                    "description": "Agent output. Plain text by default (the scored scalar); an envelope { assistant_message, content: [{ type, uri, transcript }] } carries audio or file parts. A file part with a non-empty uri is a file, and an answer that is only files needs no scalar. A file element with no uri belongs to the customer: it is stored as sent beside a scalar, except text that the organization's personal data filter masks, and refused without one. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD.",
                     "example": "Model response text"
                   },
                   "retrievalContext": {
@@ -27111,7 +27628,7 @@
                       }
                     ],
                     "nullable": true,
-                    "description": "Agent input for this turn. Plain text by default; for voice, an envelope carrying audio content parts. Each element of a `content` array is read on its own. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`, on any host): it is stored signature-free and checked as on a test case input (at most 20 files and 20 MB by default, an accepted file type, a file of this organization), otherwise 400. A Galtea file missing from storage is stored signature-free without its sizeBytes, and every other element as sent. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead."
+                    "description": "Agent input for this turn. Plain text by default; for voice, an envelope carrying audio content parts. Each element of a `content` array is read on its own. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`, on any host): it is stored signature-free and checked as on a test case input (at most 20 files and 20 MB by default, an accepted file type, a file of this organization), otherwise 400. A Galtea file missing from storage is stored signature-free without its sizeBytes, and every other element as sent. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD."
                   },
                   "status": {
                     "type": "string",
@@ -27290,7 +27807,7 @@
                   },
                   "sessionCustomId": {
                     "type": "string",
-                    "description": "Your own conversation id. An existing session with this custom id is found and appended to; if none matches the call returns a 400, so create the session first through the sessions API. Requires `versionId` or `productId`. Provide this or `sessionId`.\n",
+                    "description": "Your own conversation id. An existing session with this custom id is found and appended to; if none matches the call returns a 400, so create the session first through the sessions API. A NUL character or half of a surrogate pair is refused with a 400. Requires `versionId` or `productId`. Provide this or `sessionId`.\n",
                     "example": "my-conversation-42"
                   },
                   "versionId": {
@@ -27305,6 +27822,7 @@
                   },
                   "conversationTurns": {
                     "type": "array",
+                    "description": "The messages of the conversation, in order. A NUL character or half of a surrogate pair in a text is stored as U+FFFD.",
                     "items": {
                       "type": "object"
                     }
@@ -27689,6 +28207,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -27750,9 +28278,11 @@
                     "description": "Type of span. A value outside this list is not dropped, it is normalized to one of these types, and the original label is kept in the span's metadata under `galtea.span.original_type`."
                   },
                   "inputData": {
-                    "type": "object"
+                    "type": "object",
+                    "description": "A NUL character or half of a surrogate pair in any string is stored as U+FFFD. The name, the description, the error and the metadata follow the same rule."
                   },
                   "outputData": {
+                    "description": "A NUL character or half of a surrogate pair in any string is stored as U+FFFD.",
                     "oneOf": [
                       {
                         "type": "object"
@@ -27789,7 +28319,7 @@
             }
           },
           "400": {
-            "description": "A field is invalid, or a `file` part of `inputData` or `outputData` names a Galtea file the rules refuse: a file of another organization, more than the files or bytes the deployment allows (20 files and 20 MB by default), or a refused type.",
+            "description": "A field is invalid, an id holds a NUL character or half of a surrogate pair, or a `file` part of `inputData` or `outputData` names a Galtea file the rules refuse: a file of another organization, more than the files or bytes the deployment allows (20 files and 20 MB by default), or a refused type.",
             "content": {
               "application/json": {
                 "schema": {
@@ -29464,7 +29994,7 @@
           "jobs"
         ],
         "summary": "Get job status",
-        "description": "Retrieve the status of an async job (e.g., inference generation). Returns the job state, progress, result, and any error information.\n\nTenant isolation: a job is only visible to users in the same organization as the user who dispatched it.\nCross-tenant reads receive `404` (rather than `403`) to avoid leaking the existence of jobs in other organizations.\nSystem jobs (those without an owning user) are never exposed through this endpoint.\n",
+        "description": "Retrieve the status of an async job (e.g., inference generation). Returns the job state, progress, result, and any error information.\n\nTenant isolation: a job is only visible to users in the same organization as the user who dispatched it.\nCross-tenant reads receive `404` (rather than `403`) to avoid leaking the existence of jobs in other organizations.\nA bulk production failure coverage run is visible only to the user who started it, because its result\nholds data that `analytics.read` guards: any other member of the organization receives `404` too.\nSystem jobs (those without an owning user) are never exposed through this endpoint.\n",
         "operationId": "getJobStatus",
         "x-cli-name": "get",
         "security": [
@@ -29547,7 +30077,7 @@
             }
           },
           "404": {
-            "description": "Job not found, or the job is owned by a different organization (intentionally indistinguishable to avoid leaking existence).",
+            "description": "Job not found, the job is owned by a different organization, or it is a bulk production failure coverage run that another user started (intentionally indistinguishable to avoid leaking existence).",
             "content": {
               "application/json": {
                 "schema": {
@@ -29565,7 +30095,7 @@
           "jobs"
         ],
         "summary": "Cancel a job",
-        "description": "Cancel a queued or in-flight async job (e.g., inference generation). Use this to\nstop a doomed batch instead of waiting for every unit to fail individually.\n\nBehaviour:\n- A queued or delayed job is removed from the queue and will never run.\n- An in-flight job receives a cooperative-cancellation signal: the worker\n  observes it at its next checkpoint and stops dispatching further work\n  (for inference generation, this means no further sessions are created).\n  Work already in progress when the signal is observed is NOT rolled back \u2014\n  sessions that have already been created remain. Subsequent reads of\n  `GET /jobs/{jobId}/status` will surface the distinct `cancelled` state.\n- The in-flight guarantee applies only to handlers that implement the\n  cooperative-cancellation checkpoint. Today that is inference generation;\n  other job types (e.g. trace imports) do not yet observe the cancel signal\n  and will run to completion even though the cancel call returns 200 and the\n  status read flips to `cancelled`. Trace imports are short, so this is a\n  deliberate Phase-1 trade-off rather than a correctness issue.\n\nTenant isolation: only users in the dispatching user's organization may\ncancel a job. Cross-tenant cancels return `404` (not `403`) to avoid leaking\nthe existence of jobs in other organizations \u2014 matching `GET /jobs/{jobId}/status`.\n",
+        "description": "Cancel a queued or in-flight async job (e.g., inference generation). Use this to\nstop a doomed batch instead of waiting for every unit to fail individually.\n\nBehaviour:\n- A queued or delayed job is removed from the queue and will never run.\n- An in-flight job receives a cooperative-cancellation signal: the worker\n  observes it at its next checkpoint and stops dispatching further work\n  (for inference generation, this means no further sessions are created).\n  Work already in progress when the signal is observed is NOT rolled back \u2014\n  closed sessions and evaluations that have already been created remain. When the\n  job carried a run, each of its still-open sessions closes as `FAILED` with the\n  error \"Job <id> was cancelled by the user\" and is not evaluated. Subsequent reads of\n  `GET /jobs/{jobId}/status` will surface the distinct `cancelled` state.\n- The in-flight guarantee applies only to handlers that implement the\n  cooperative-cancellation checkpoint. Today that is inference generation and the\n  bulk production failure coverage run, which stops before its next failure;\n  other job types (e.g. trace imports) do not yet observe the cancel signal\n  and will run to completion even though the cancel call returns 200 and the\n  status read flips to `cancelled`. Trace imports are short, so this is a\n  deliberate Phase-1 trade-off rather than a correctness issue.\n\nTenant isolation: only users in the dispatching user's organization may\ncancel a job. Cross-tenant cancels return `404` (not `403`) to avoid leaking\nthe existence of jobs in other organizations \u2014 matching `GET /jobs/{jobId}/status`.\nA bulk production failure coverage run is cancelled only by the user who started\nit: any other member of the organization receives `404` too.\n",
         "operationId": "cancelJob",
         "x-cli-name": "cancel",
         "security": [
@@ -29619,7 +30149,7 @@
             }
           },
           "404": {
-            "description": "Job not found, or the job is owned by a different organization (intentionally indistinguishable to avoid leaking existence).",
+            "description": "Job not found, the job is owned by a different organization, or it is a bulk production failure coverage run that another user started (intentionally indistinguishable to avoid leaking existence).",
             "content": {
               "application/json": {
                 "schema": {
@@ -30696,6 +31226,194 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analytics/production-failure-coverage": {
+      "post": {
+        "operationId": "checkProductionFailureCoverage",
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Check whether a development test case reproduces a failed production evaluation",
+        "description": "Takes one failed evaluation of a production session. Narrows the development datasets of the product to those linked to the specifications that link the failed metric, then asks an LLM whether one of their test cases already reproduces the conversation. When none does, it answers a draft test case. Saves nothing. Needs `product.read`, `analytics.read`, `testCase.read`, `test.read` and `specification.read` on the product, else 403. 404 when the evaluation does not exist, passed, or is not of a production session. 429 over the per-user request budget. 503 when the organization region has no model deployment.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "check-production-failure-coverage",
+        "x-stability-level": "alpha",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckProductionFailureCoverageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The verdict, the datasets it read and, when nothing covers the failure, a draft test case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionFailureCoverage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency the request needs is temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analytics/production-failure-coverage/bulk": {
+      "post": {
+        "operationId": "startProductionFailureCoverageBulk",
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Check the failed production evaluations of a time window against the development test cases",
+        "description": "Starts a background run over the failed evaluations of the production sessions of one product created in the window, newest first, up to a cap. For each failure it asks an LLM whether a development test case already exists for the situation. When none does, it drafts one, and later failures of the run that match the draft are counted on it. It runs in a job, not in the request, because it makes one or more LLM calls per failure. Saves nothing: the report is the result of the job, kept for 24 hours or until 100 newer runs complete, whichever comes first. Only the user who started the run reads its status and report, or cancels it: any other member of the organization gets 404 there. Needs `product.read`, `analytics.read`, `testCase.read`, `test.read` and `specification.read` on the product, else 403. 400 when the window ends before it starts or is too wide. 429 over the per-user request budget or the per-organization run budget.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "start-production-failure-coverage-bulk",
+        "x-stability-level": "alpha",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartProductionFailureCoverageBulkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The run was accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionFailureCoverageBulkAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
             "content": {
               "application/json": {
                 "schema": {
@@ -33400,6 +34118,21 @@
           },
           {
             "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Filter by the language of the test case, as a BCP-47 tag (`es`, `es-MX`) or a language name. The match is exact: `es` does not match `es-MX`. An evaluation with no test case never matches. An unknown language returns 400."
+            },
+            "required": false,
+            "description": "Filter by the language of the test case, as a BCP-47 tag (`es`, `es-MX`) or a language name. The match is exact: `es` does not match `es-MX`. An evaluation with no test case never matches. An unknown language returns 400.",
+            "style": "form",
+            "explode": true,
+            "name": "languages",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "boolean",
               "description": "Filter by verdict: true returns evaluations whose reported score reaches their metric pass threshold, false the ones below it. Evaluations with no verdict match neither. Any value other than true or false returns 400."
             },
@@ -35750,10 +36483,10 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by session custom IDs"
+              "description": "Filter by session custom IDs. A NUL character is refused with a 400."
             },
             "required": false,
-            "description": "Filter by session custom IDs",
+            "description": "Filter by session custom IDs. A NUL character is refused with a 400.",
             "style": "form",
             "explode": true,
             "name": "customIds",
@@ -36202,7 +36935,7 @@
             }
           },
           "400": {
-            "description": "Invalid request: a malformed field, a status outside the session statuses, or an internal field (\"id\", \"launchedRunId\")",
+            "description": "Invalid request: a malformed field, a custom ID with a NUL character or half of a surrogate pair, a status outside the session statuses, or an internal field (\"id\", \"launchedRunId\")",
             "content": {
               "application/json": {
                 "schema": {
@@ -36233,6 +36966,111 @@
           },
           "404": {
             "description": "Version, product, test case or run not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/metadata-keys": {
+      "post": {
+        "operationId": "listSessionMetadataKeys",
+        "tags": [
+          "sessions"
+        ],
+        "summary": "List the metadata keys recent sessions hold",
+        "description": "Read-only. Per metadata condition source, the keys that the most recent closed production sessions of a product hold, with how many of those sessions hold each. It reads the same sessions as the monitor preview: newest first, inside a look-back window, at most `sessionLimit`. Use it to pick the key of a metadata condition.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-cli-name": "metadata-keys",
+        "x-stability-level": "alpha",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "productId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Product whose recent production sessions are read.",
+                    "example": "product_123"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "nullable": true,
+                    "minLength": 1,
+                    "description": "Optional version to narrow the read to. Omitted or null reads every version of the product.",
+                    "example": "version_123"
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90,
+                    "default": 90,
+                    "description": "Look-back window in days that bounds which sessions are read (default 90, max 90).",
+                    "example": 90
+                  }
+                },
+                "required": [
+                  "productId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Keys read successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionMetadataKeys"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller cannot read the sessions of this product, which is in their own organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No product exists with the given id, or it belongs to another organization",
             "content": {
               "application/json": {
                 "schema": {
@@ -37060,7 +37898,7 @@
           "endpoint-connections"
         ],
         "summary": "Test endpoint connection",
-        "description": "Test an endpoint connection by making a sample request. Can be used in two modes: (1) Without an ID: `productId`, `url`, `httpMethod` and `authType` are required (creation flow), and the test needs permission to create a connection for that product. (2) With an ID \u2014 fetches the stored connection and applies any provided fields as overrides (update flow). The credential fields are the exception: a blank `authToken`, `password`, `grpcClientCertificate` or `grpcClientKey` keeps the stored one, and changing `authType` drops the credentials the new type does not use, exactly as saving would. With an ID, the test needs permission to update the connection, whatever the `url`. While the connection holds a stored secret, a `url` of another origin (scheme, host or port) is a 400 and nothing is sent, and so is a template tag in the host. The stored URL, or another path on its origin, still works. A stored URL with a template tag in its host has no known origin, so only the identical URL passes. A `productId` sent with an ID must be the product of the stored connection. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
+        "description": "Test an endpoint connection by making a sample request. Can be used in two modes: (1) Without an ID: `productId`, `url`, `httpMethod` and `authType` are required (creation flow), and the test needs permission to create a connection for that product. (2) With an ID \u2014 fetches the stored connection and applies any provided fields as overrides (update flow). The credential fields are the exception: a blank `authToken`, `password`, `grpcClientCertificate` or `grpcClientKey` keeps the stored one, and changing `authType` drops the credentials the new type does not use, exactly as saving would. With an ID, the test needs permission to update the connection, whatever the `url`. While the connection holds a stored secret, a `url` of another origin (scheme, host or port) is a 400 and nothing is sent, and so is a template tag in the host. The stored URL, or another path on its origin, still works. A stored URL with a template tag in its host has no known origin, so only the identical URL passes. A `productId` sent with an ID must be the product of the stored connection. A connection of a connector pool is tested by one of its connectors, which know only saved settings: it needs an ID, and any field but `outputMapping` that differs from the saved one is a 400. That test waits up to 30 seconds for a connector, then the timeout of the connection plus 15 seconds, and ends when the caller leaves. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
         "security": [
           {
             "bearerAuth": []
@@ -37142,9 +37980,10 @@
                                   "base64",
                                   "data_uri",
                                   "url",
-                                  "galtea_file"
+                                  "galtea_file",
+                                  "connector_file"
                                 ],
-                                "description": "How the endpoint sent the file. `galtea_file` is a file already in Galtea storage, which a run links rather than copies."
+                                "description": "How the endpoint sent the file. `galtea_file` is a file already in Galtea storage, which a run links rather than copies. `connector_file` is a file that an Edge Connector took out of the answer."
                               },
                               "filename": {
                                 "type": "string",
@@ -37154,12 +37993,17 @@
                               "mime_type": {
                                 "type": "string",
                                 "nullable": true,
-                                "description": "The type the file would be stored as, decided by its extension. Null when the type is not allowed, or for a URL with no extension until a run downloads it."
+                                "description": "The type the file would be stored as, decided by its extension. Null when the type is not allowed, or for a URL or a connector file with no extension until a run stores it."
                               },
                               "size_bytes": {
                                 "type": "integer",
                                 "nullable": true,
-                                "description": "The decoded size of an inline file. Null for a URL or a Galtea file."
+                                "description": "The size of an inline file once decoded, or of a file that a connector read. Null for a URL or a Galtea file."
+                              },
+                              "masked": {
+                                "type": "boolean",
+                                "nullable": true,
+                                "description": "Whether an Edge Connector replaced the personal data inside the file. Null for a file that no connector took out."
                               },
                               "host": {
                                 "type": "string",
@@ -37183,6 +38027,7 @@
                               "filename",
                               "mime_type",
                               "size_bytes",
+                              "masked",
                               "host",
                               "base64",
                               "uri"
@@ -40547,10 +41392,10 @@
               "items": {
                 "type": "string"
               },
-              "description": "Filter by metric IDs"
+              "description": "Filter by metric IDs. An ID that is not a live metric the caller can read is left out of the list."
             },
             "required": false,
-            "description": "Filter by metric IDs",
+            "description": "Filter by metric IDs. An ID that is not a live metric the caller can read is left out of the list.",
             "style": "form",
             "explode": true,
             "name": "ids",
@@ -40812,16 +41657,6 @@
           },
           "403": {
             "description": "No user group of the caller lists metric.read, or `organizationId` names another organization and the caller may not read it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "A metric in `ids` is not found or out of the caller scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -41234,8 +42069,8 @@
         "tags": [
           "revisions"
         ],
-        "summary": "List the revisions of a metric",
-        "description": "List the live revisions of one metric, legacy ones and in-flight optimizations included. A revision shows its own name only when it differs from the metric's name. See [Metrics](https://docs.galtea.ai/concepts/metric).",
+        "summary": "List revisions",
+        "description": "List the live revisions of one metric, or of every metric that `ids`, `productIds`, `organizationIds` or `specificationIds` selects, legacy ones and in-flight optimizations included. Filters combine as AND. A revision shows its own name only when it differs from the metric's name. See [Metrics](https://docs.galtea.ai/concepts/metric).",
         "security": [
           {
             "bearerAuth": []
@@ -41247,11 +42082,75 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "The metric whose revisions to list."
+              "description": "The metric whose revisions to list. Required unless `ids`, `productIds`, `organizationIds` or `specificationIds` is given."
             },
-            "required": true,
-            "description": "The metric whose revisions to list.",
+            "required": false,
+            "description": "The metric whose revisions to list. Required unless `ids`, `productIds`, `organizationIds` or `specificationIds` is given.",
             "name": "metricId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Filter by revision IDs. An ID that is not a live revision the caller can read, a metric ID included, is left out of the list. At most 100 ids.",
+              "maxItems": 100
+            },
+            "required": false,
+            "description": "Filter by revision IDs. An ID that is not a live revision the caller can read, a metric ID included, is left out of the list. At most 100 ids.",
+            "style": "form",
+            "explode": true,
+            "name": "ids",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Filter by the products whose evaluations used the revision. A product that is deleted, of another organization or outside the products the caller's user groups grant matches nothing. At most 100 ids.",
+              "maxItems": 100
+            },
+            "required": false,
+            "description": "Filter by the products whose evaluations used the revision. A product that is deleted, of another organization or outside the products the caller's user groups grant matches nothing. At most 100 ids.",
+            "style": "form",
+            "explode": true,
+            "name": "productIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Filter by the organizations that own the revision's metric. The Galtea metrics stay. For a caller who cannot read other organizations, another organization's id matches nothing. At most 100 ids.",
+              "maxItems": 100
+            },
+            "required": false,
+            "description": "Filter by the organizations that own the revision's metric. The Galtea metrics stay. For a caller who cannot read other organizations, another organization's id matches nothing. At most 100 ids.",
+            "style": "form",
+            "explode": true,
+            "name": "organizationIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Filter by the specifications linked to the revision's metric. A specification that is deleted, of another organization or of a product outside the products the caller's user groups grant matches nothing. At most 100 ids.",
+              "maxItems": 100
+            },
+            "required": false,
+            "description": "Filter by the specifications linked to the revision's metric. A specification that is deleted, of another organization or of a product outside the products the caller's user groups grant matches nothing. At most 100 ids.",
+            "style": "form",
+            "explode": true,
+            "name": "specificationIds",
             "in": "query"
           },
           {
@@ -41330,7 +42229,7 @@
             }
           },
           "400": {
-            "description": "Invalid query parameter, a missing `metricId`, or a sort field other than `createdAt` or a sort direction other than `asc` or `desc`",
+            "description": "Invalid query parameter, neither `metricId` nor another filter, a filter of more than 100 ids, or a sort field other than `createdAt` or a sort direction other than `asc` or `desc`",
             "content": {
               "application/json": {
                 "schema": {
@@ -44727,7 +45626,7 @@
             }
           },
           "403": {
-            "description": "The caller cannot create monitors for this product. A product in another organization also yields 403 (not 404), so the endpoint never leaks whether a foreign product exists.",
+            "description": "The caller cannot create monitors for this product. A product in another organization also yields 403 (not 404).",
             "content": {
               "application/json": {
                 "schema": {
@@ -45366,7 +46265,7 @@
             }
           },
           "400": {
-            "description": "Bad request, or a re-launch the organization's credits cannot start: no conversation of it fits the balance while nothing in the organization holds credits. No run is created then.",
+            "description": "Bad request, a re-launch that names a metric you cannot read (`Metric with id ... not found`), or one the organization's credits cannot start: no conversation of it fits the balance while nothing in the organization holds credits. No run is created then.",
             "content": {
               "application/json": {
                 "schema": {
@@ -45415,7 +46314,7 @@
           "runs"
         ],
         "summary": "Cancel run",
-        "description": "Stops a still-running run and the work behind it. Only a run the platform queued a job for can be cancelled; every other kind finishes inside the request that started it, so there is nothing left to stop. Sessions and evaluations already created are kept.",
+        "description": "Stops a still-running run and the work behind it. Only a run the platform queued a job for can be cancelled; every other kind finishes inside the request that started it, so there is nothing left to stop. Evaluations and closed sessions already created are kept; each still-open session closes as FAILED with the error \"Job <id> was cancelled by the user\" and is not evaluated.",
         "security": [
           {
             "bearerAuth": []

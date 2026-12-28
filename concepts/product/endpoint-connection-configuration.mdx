@@ -132,6 +132,8 @@ A JSON object defining how to extract values from the API response using [JSONPa
 
 A reply that is not streamed can hold at most 32 MiB, counted after decompression. A larger reply fails the turn and is not retried. An error reply (not 2xx) is cut at that size and keeps its status, so it is retried as usual. A self-hosted deployment can change the limit with `ENDPOINT_REPLY_MAX_BYTES`. A deployment that raises its file limit also raises this limit, to the base64 size of the file limit plus 1 MiB when that is more. A [streamed reply](#streamed-replies) has its own limit.
 
+The database cannot store a NUL character (`U+0000`) or half of a surrogate pair. An emoji cut in two leaves such a half. In the `output` value, the turn input and the session metadata, Galtea stores the replacement character `U+FFFD` (�) instead. This applies to text and to JSON values and keys. A `session_id` is never changed: one with such a character fails the session, with no retry. This replacement leaves whole emoji and every other character as they are.
+
 ### Special Keys
 
 | Key | Behavior |
@@ -141,7 +143,7 @@ A reply that is not streamed can hold at most 32 MiB, counted after decompressio
 | `retrieval_context` | Stored as a `RETRIEVER` span for RAG evaluations (derived at read time, not a directly-readable field). |
 | `traces` | Extracts an array of [span](/concepts/product/version/session/span) objects and stores them linked to the trace. Each object should contain at least a `name` field and can include any of the [Span properties](/concepts/product/version/session/span#span-properties): `type`, `description`, `inputData`, `outputData`, `error`, `latencyMs`, `metadata`, `startTime`, `endTime`. A `type` Galtea does not recognize is normalized to a known span type, and your original label is kept in that span's `metadata` under `galtea.span.original_type`. Galtea stores every valid span and drops only the invalid ones, and shows the [dropped count](/concepts/product/version/session/trace) on the trace. |
 | `output_files` | Stores each file your endpoint answers with, such as a generated report, as a Galtea file on the turn's output. The path can match one file or a list of files. See [Files in the Response](#files-in-the-response). |
-| Any other key | Stored in session metadata and available as `{{ key }}` in templates. |
+| Any other key | Stored in session metadata and available as `{{ key }}` in templates. When a reply does not hold the field, the session keeps the value of an earlier turn. A `null` is stored. |
 
 ### JSONPath Syntax Reference
 

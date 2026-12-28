@@ -56,6 +56,10 @@ Every evaluation list has a **Judge Score** filter and a **Human Score** filter.
 
 The API takes the same bounds on `GET /evaluations` as `scoreGt`, `scoreGte`, `scoreLt`, `scoreLte` and `humanScoreGt`, `humanScoreGte`, `humanScoreLt`, `humanScoreLte`, on the stored 0 to 1 scale. It takes `agreementGt`, `agreementGte`, `agreementLt` and `agreementLte`, where agreement is 1 minus the distance between the judge score and the human score, so an evaluation with either score missing never matches. It also takes `confidenceGt`, `confidenceGte`, `confidenceLt` and `confidenceLte`, and can sort by `confidence`, with evaluations that have no confidence last in both directions. It can sort by `agreement` too, with evaluations that have no agreement last in both directions. These bounds compare the stored value exactly, and agreement to 6 decimals, and a bound outside 0 to 1 returns a 400 error. To match one exact score, send the same value as both inclusive bounds, for example `scoreGte=0.5&scoreLte=0.5`. It also takes `passed=true` or `passed=false`, which sends the same verdict filter as the Result filter. The SDK takes `passed` and the score bounds as keyword arguments of [`evaluations.list()`](/sdk/api/evaluation/list). It does not take the agreement or confidence bounds.
 
+## Filtering by Language
+
+In Development, the evaluations of a product have a **Languages** filter. Open **Filters**, then choose **Languages** to keep the evaluations whose test case is in one of the languages you pick. An evaluation with no test case never matches, so Production does not show the filter. The API takes the same filter on `GET /evaluations` as `languages`, with codes such as `es` or `es-MX`. A code matches exactly, so `es` does not match `es-MX`, and an unknown code returns a 400 error.
+
 ## Evaluation Lifecycle
 
 Evaluations follow a specific lifecycle:
@@ -68,9 +72,9 @@ Evaluations follow a specific lifecycle:
 
 ## Credits
 
-Each evaluation that the evaluator scores holds 2 credits while it runs. The hold starts when the evaluation is created and ends when it ends. A result charges its real cost from the hold and returns the rest. A failure, a skip, a delete, or an evaluation still pending after 24 hours returns the whole hold. A self-hosted score and an evaluation waiting for a human review hold nothing, and an organization that allows overage holds nothing.
+Each evaluation of a judge or decision metric holds 2 credits while it runs. The hold starts when the evaluation is created and ends when it ends. A result charges its real cost from the hold and returns the rest. A failure, a skip, a delete, or an evaluation still pending after 24 hours returns the whole hold. Code and deterministic metrics cost nothing and hold nothing, so they run even with no credits left. A self-hosted score and an evaluation waiting for a human review hold nothing, and an organization that allows overage holds nothing.
 
-Held credits stay in the balance, but new work cannot spend them. A request that asks for more evaluations than the free credits cover creates the ones that fit, and skips the rest. For example, with 100 free credits, a request for 300 evaluations runs 50 of them and skips 250. A skipped evaluation's error message starts with "Insufficient credits to create evaluations", and you can retry it when credits are free again. A retry follows the same rule: it retries the evaluations that fit and leaves the others as they were, with their own error. The credit message appears only in the `errors` of the retry call.
+Held credits stay in the balance, but new work cannot spend them. A request that asks for more judge or decision evaluations than the free credits cover creates the ones that fit, and skips the rest. For example, with 100 free credits, a request for 300 judge evaluations runs 50 of them and skips 250. A skipped evaluation's error message starts with "Insufficient credits to create evaluations", and you can retry it when credits are free again. A retry follows the same rule: it retries the evaluations that fit and leaves the others as they were, with their own error. The credit message appears only in the `errors` of the retry call.
 
 The evaluations of a [Run](/concepts/product/run#credits) conversation use credits that the conversation reserved before it started, so other work cannot take those credits first.
 
@@ -100,7 +104,7 @@ Once an evaluation completes, the following fields are available:
   - **Failed**: The evaluation encountered an error during processing. Check the `canRetry` field to determine if this evaluation can be retried. An evaluation that stays **Pending** for longer than 24 hours (configurable with `EVALUATION_PENDING_TIMEOUT_HOURS` on an on-premise deployment) is marked **Failed** with `canRetry` set, so you can retry it.
   - **Skipped**: The evaluation could not produce a score. The error message names the cause. Common causes are:
     - Metric validation failed, for example a required parameter is missing.
-    - The organization ran out of credits. Credits that running conversations of a [Run](/concepts/product/run#credits) or other pending evaluations hold do not count, so an evaluation is skipped when only held credits remain. [Credits](#credits) explains the hold.
+    - The organization ran out of credits. Credits that running conversations of a [Run](/concepts/product/run#credits) or other pending evaluations hold do not count, so a judge or decision evaluation is skipped when only held credits remain. [Credits](#credits) explains the hold.
     - The metric could not read the actual output, for example plain text where [JSON Field Match](/concepts/metric/json-field-match) expects a JSON object. `canRetry` is `true`, but a retry reads the same stored output.
     - A [JSON Field Match](/concepts/metric/json-field-match) metric could not use the test case's expected output: it is not valid JSON, it is nested too deeply or holds a number too long to read, it is not a JSON object, or a [field rule](/concepts/metric/json-field-match#field-rules) in it is invalid. The error message names the field and the problem. Fix the test case and retry: a retry reads the current test case.
     - The judge model was unavailable.
@@ -109,12 +113,12 @@ Once an evaluation completes, the following fields are available:
     - The evaluator model's content safety filter blocked the request. This covers a metric that an LLM judge scores with a partial prompt. A retry uses the same model, so evaluate the session with a metric that uses a different evaluator model. For G-Eval based built-in metrics, a blocked request also ends as Skipped, and a filtered reply can end as Failed. Neither shows this advice.
     - The judge's answer was cut off by the metric's own `max_output_tokens`. This covers a metric that an LLM judge scores with a partial prompt. A retry uses the same metric and the same limit, so create a revision of the metric with a higher `max_output_tokens`, or none, and evaluate the session again with that revision.
     - A [decision](/concepts/metric/decision-model) question's **Does not apply** level was the most probable answer, the input was too long for the decision model, or the decision model's content safety filter blocked the request. After a block, a retry uses the same model, so evaluate the session with a metric that uses a different decision model.
-    - The [applicability check](/concepts/metric#applicability-check) found that the metric does not apply to the session. The message gives the probability that it applies and the metric's threshold. No credits are charged, and `canRetry` is `false`, because a retry asks the same question about the same session.
+    - The [applicability check](/concepts/metric#applicability-check) found that the metric does not apply to the session. The message gives the probability that it applies and the metric's threshold. The evaluation shows the credits it used, usually none, and `canRetry` is `false`, because a retry asks the same question about the same session. The dashboard labels this skip **Does not apply**, and its `skipCause` is `NOT_APPLICABLE`.
     - The session is too large to send to the evaluator. This is rare and usually comes from large files sent inline in the traces. The message gives the size and the limit, and `canRetry` is `false`, because a retry sends the same session.
 
     Check the `canRetry` field to see whether the evaluation is eligible for a retry. A retry re-scores the output already stored on the session. When the cause is that output, send a new inference result instead.
 
-    A credit shortage skips only the metrics the judge scores, and you can retry them. A self-hosted score you send in the same request is still stored. A mistake in the request itself, such as a metric of another organization or a malformed body, is not a skipped evaluation. A request for one session, and a batch request that names its metrics, answer with a 4xx error and create nothing. A batch request that takes its metrics from each session's specification lists the mistake for that session in its answer instead.
+    A credit shortage skips only judge and decision metrics, and you can retry them. A self-hosted score you send in the same request is still stored. A mistake in the request itself, such as a metric of another organization or a malformed body, is not a skipped evaluation. A request for one session, and a batch request that names its metrics, answer with a 4xx error and create nothing. A batch request that takes its metrics from each session's specification lists the mistake for that session in its answer instead.
   - **Cancelled**: The evaluation was deleted while it was still waiting to be scored, so the platform stopped it before it produced a score. Deleting the evaluation, or something it belongs to such as its session, its run or its metric, cancels every pending evaluation the delete removes. The same step deletes the evaluation, so it no longer appears in lists. Cancelling a run does not cancel its evaluations.
   - **Outdated**: The evaluation was produced by a [Monitor](/concepts/product/monitor), and the session then reopened and gained a new turn. The score describes an older version of the conversation, so it no longer counts as current: charts and averages leave it out, and the monitor scores the session again once it closes. The row keeps its score and its reason, so you can still read what it found.
 </ResponseField>
@@ -139,6 +143,10 @@ Once an evaluation completes, the following fields are available:
 
 <ResponseField name="Error" type="Text">
   The error message if the evaluation failed during processing.
+</ResponseField>
+
+<ResponseField name="Skip Cause" type="Enum" optional>
+  Why a **Skipped** evaluation was skipped, as `skipCause` in the API. It is `null` for any other status. `NOT_APPLICABLE` means the metric does not apply to the session: such a skip stays out of pass rates, and the dashboard labels it **Does not apply**. The error message gives the details of every cause.
 </ResponseField>
 
 <ResponseField name="Retries Attempted" type="Number">

@@ -175,7 +175,7 @@ For each code snippet file in scope, check:
 The evaluations.create `metrics` parameter accepts:
 - `str` - metric name (legacy)
 - `CustomScoreEvaluationMetric` - self-hosted metric instance (legacy)
-- `dict` (`MetricInput`) - preferred format: `{"name": "..."}`, `{"id": "..."}`, `{"name": "...", "score": 0.85}`, `{"score": MyCustomMetric()}`
+- `dict` (`MetricInput`) - preferred format: `{"name": "..."}`, `{"metric_id": "..."}`, `{"revision_id": "..."}`, `{"name": "...", "score": 0.85}`, `{"score": MyCustomMetric()}`. The `id` key is deprecated (removal 2028-01-17): write `revision_id`, or `metric_id` for the metric's active revision.
 
 **Agent Function Signatures:**
 ```python

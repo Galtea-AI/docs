@@ -9,6 +9,7 @@ Cancel an async job that is still queued or currently being processed. This is u
 ## Cancellation semantics
 
 - A **queued or delayed** job is removed from the queue and will never run.
+- When a conversation of the job already started, all its unfinished conversations stay queued. The next try of each one ends its session as `FAILED` without another call to your endpoints. A conversation that waits for credits can stay `PENDING`.
 - An **in-flight** job receives a cooperative cancellation signal. The worker stops dispatching further work at its next checkpoint. Work already dispatched when the signal is observed is **not** rolled back.
 - The [Run](/concepts/product/run) that carried the job moves to `CANCELLED`. Only a Run the platform opened carries a job, so a Run you opened with `POST /runs` is never reached this way; it still ends only when you close it.
 - Repeated cancels are **idempotent**: calling `cancel()` on an already-cancelled job still returns `state='cancelled'` rather than raising an error.

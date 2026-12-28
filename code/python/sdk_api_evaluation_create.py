@@ -75,7 +75,7 @@ evaluations = galtea.evaluations.create(
         {"name": "Role Adherence"},  # Galtea-hosted metric
         {"name": "Conversation Relevancy"},  # Galtea-hosted metric
         {"score": PolitenessCheck()},  # Self-hosted with dynamic scoring
-        # Note: No 'name' or 'id' in dict - it comes from PolitenessCheck(name="...")
+        # Note: No 'name' or ID key in dict - it comes from PolitenessCheck(name="...")
     ],
 )
 # @end usage_example_using_the_metricinput_1
@@ -83,8 +83,9 @@ evaluations = galtea.evaluations.create(
 
 # @start parameters
 metrics = [
-    {"name": "Role Adherence"},  # By name (Galtea-hosted)
-    {"id": "metric_abc123"},  # By ID
+    {"name": "Role Adherence"},  # By name: the metric's active revision
+    {"metric_id": "metric_abc123"},  # By metric ID: its active revision
+    {"revision_id": "revision_abc123"},  # By revision ID: that revision
     {"name": "my-custom-metric", "score": 0.85},  # Pre-computed score (self-hosted)
     {"score": PolitenessCheck()},  # Dynamic scoring (self-hosted)
 ]

@@ -11,9 +11,10 @@ Returns a dictionary containing retry results:
 - `errors` (list[str]): One message per evaluation that was not retried, naming why.
 
 <Note>
-A single call can mix retryable and non-retryable IDs. Each row is judged on its own. Each evaluator
-row holds 2 credits of the organization that owns its product while it runs, so the call retries as many
-evaluator rows as that organization's free credits cover. The others are counted in `skipped` with a credit message
+A single call can mix retryable and non-retryable IDs. Each row is judged on its own. Each row of a
+judge or decision metric holds 2 credits of the organization that owns its product while it runs, so the call
+retries as many of those rows as that organization's free credits cover. Rows of code and deterministic metrics
+hold nothing, so the credit check never skips them. The others are counted in `skipped` with a credit message
 in `errors`, and they stay as they were, with their own error, so you can retry them when credits are free. A row
 that cannot be retried is counted in `skipped` with its reason in `errors`, and every other row still retries normally.
 </Note>

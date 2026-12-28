@@ -1,0 +1,46 @@
+---
+title: "Matches the team's change"
+description: "Scores how closely a coding agent's change does what the team's change did for the same issue. An LLM-as-a-judge metric that Galtea provides to every organization."
+icon: "code-compare"
+---
+
+The **Matches the team's change** metric is a [non-deterministic Metric](/concepts/metric) that Galtea provides to every organization. It compares the change a coding agent made with the change the team merged for the same issue, and scores how much of the team's behaviour the agent reproduced.
+
+It judges behaviour, not form. Two changes that make the code do the same thing match, even when names, structure or style differ. The tests in the team's change are only hints: an agent that writes no tests, or different ones, is not scored down for it. Use it with [Fail-to-pass](/concepts/metric/fail-to-pass) and [Pass-to-pass](/concepts/metric/pass-to-pass), which score the tests.
+
+## Evaluation Parameters
+
+To compute the metric, the following parameters are required:
+
+- **`input`**: the issue that asked for the change.
+- **`actual_output`**: the agent's change, as a unified diff.
+- **`expected_output`**: the team's change, as a unified diff. A [coding-task dataset](/concepts/product/dataset/coding-task-datasets) holds it in `expectedOutput`.
+
+## How Is It Calculated?
+
+An LLM judge reads the issue and both diffs and follows these rules:
+
+1. It compares what each change makes the code do: the cases it handles, the values it returns, the errors it raises, the data it writes.
+2. It never lowers the score for missing, fewer or different tests.
+3. It compares a binary file by its path only.
+4. It ignores lockfiles and generated dependency files, such as `package-lock.json`, `poetry.lock` or `go.sum`.
+5. It uses the issue to tell which edits matter: a missing edit the issue needs counts more than an incidental one.
+
+The judge gives a score from 0 to 1 and a reason that names what matches and what is missing or different:
+
+- **1**: the agent's change does everything the issue needs that the team's change does, and breaks nothing else.
+- **Between 0 and 1**: it does part of it, lowered for behaviour the agent adds that would break something.
+- **0**: it does none of it, does something unrelated, or is empty.
+
+The metric passes at a score of 0.5 or above.
+
+## Default specification
+
+When you create a product with the primary task `Software Development` in the dashboard, its generated specifications end with two defaults: "Passes the tests" and "The changes are similar to the expected ones". The second is a policy of test type Coding Task that is not critical, and it links this metric. Products created before it existed got it too.
+
+## Suggested Test Case Types
+
+Use this metric when evaluating:
+
+- **Coding agents** that implement an issue or fix a bug, scored against the pull request that solved it.
+- **Agent comparisons** across teams or versions, when the tests alone do not tell two changes apart.

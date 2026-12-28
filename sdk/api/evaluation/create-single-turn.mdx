@@ -89,7 +89,7 @@ evaluations = galtea.evaluations.create_single_turn(
     metrics=[
         {"name": "Role Adherence"},  # You can use galtea-hosted metrics simultaneously
         {"score": PolitenessCheck()},  # Self-hosted with dynamic scoring
-        # Note: No 'name' or 'id' in dict - it comes from PolitenessCheck(name="...")
+        # Note: No 'name' or ID key in dict - it comes from PolitenessCheck(name="...")
     ],
 )
 ```
@@ -108,14 +108,26 @@ evaluations = galtea.evaluations.create_single_turn(
 <ResponseField name="metrics" type="list[str | CustomScoreEvaluationMetric | dict]" required>
   A list of metrics to use for the evaluation. 
   
-  The `MetricInput` dictionary supports the following keys:
-  - `id` (string, optional): The ID of a metric revision, such as a metric's `active_revision_id`
-  - `name` (string, optional): The name of the metric
+  The `MetricInput` dictionary names the metric with one of these keys:
+  - `name` (string, optional): The name of the metric. The evaluation scores with its active revision.
+  - `metric_id` (string, optional): A metric ID, as `galtea.metrics_v2` returns it. The evaluation scores with the metric's active revision.
+  - `revision_id` (string, optional): A revision ID, as `galtea.revisions` returns it. The evaluation scores with that revision, a candidate waiting for review included.
+  - `id` (string, optional): A revision ID, deprecated.
+
+  Pass at most one of `metric_id`, `revision_id` and `id`. A `name` beside one must match it. The other keys:
   - `score` (float | CustomScoreEvaluationMetric, optional): For self-hosted metrics only
-    - If `float`: Pre-computed score (0.0 to 1.0). Requires `id` or `name` in the dict.
-    - If `CustomScoreEvaluationMetric`: Score will be calculated dynamically. The CustomScoreEvaluationMetric instance must be initialized with `name` or `id`. Do NOT provide `id` or `name` in the dict when using this option.
+    - If `float`: Pre-computed score (0.0 to 1.0). Requires an ID or `name` in the dict.
+    - If `CustomScoreEvaluationMetric`: Score will be calculated dynamically. The CustomScoreEvaluationMetric instance must be initialized with `name` or `id`. Do NOT provide an ID or `name` in the dict when using this option.
   - `reason` (string, optional): For self-hosted metrics only, together with a `score`. Why the score is what it is, up to 2,000 characters. The evaluation shows it. A `measure` method of a `CustomScoreEvaluationMetric` sets it by returning `Score(0.4, "field curp is missing")` instead of a float.
-  
+
+  <Warning>
+    The `metric_id` of an `Evaluation` is a deprecated name of its `revision_id`, not a metric ID. To score with the same revision again, pass `{"revision_id": evaluation.revision_id}`.
+  </Warning>
+
+  <Deprecated name="MetricInput.id" removal="2028-01-17" replacement="revision_id">
+    Passing it warns. The API deprecates `metrics[].id` the same way, for `revisionId`.
+  </Deprecated>
+
   <Note>
     For self-hosted metrics, both score options are equally valid: pre-compute as a float, or use CustomScoreEvaluationMetric for dynamic calculation. Galtea-hosted metrics automatically compute scores and should not include a `score` field.
   </Note>

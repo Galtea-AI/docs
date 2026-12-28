@@ -90,7 +90,23 @@ Both sides of every turn are recorded and stored on the `Trace` for that turn:
 
 This means the full phone conversation — both the synthetic user side and the agent side — can be played back turn by turn in the dashboard's audio player and read programmatically via the SDK. See [Trace](/concepts/product/version/session/trace) for the envelope shapes.
 
-When your agent starts to speak while the synthetic caller is talking, the caller stops within about one second, as a person would. It takes about 0.2 seconds of continuous speech-level sound, so an "mm-hm" that long stops the caller, but a click or a cough does not. Sound that began before the caller's line does not stop it. The turn's `input` then holds only the part of the line that played, and what your agent said becomes the reply to it. When your agent made sound but said no recognized words, the turn is stored with no reply and the conversation goes on. On the last turn, words your agent was still saying when the call ends are kept as the reply.
+When your agent starts to speak while the synthetic caller is talking, the caller stops within about one second, as a person would. It takes about 0.2 seconds of continuous speech-level sound, so an "mm-hm" that long stops the caller, but a click or a cough does not. Sound that began before the caller's line does not stop it, except [after a pause in your agent's reply](#when-your-agent-pauses-and-goes-on). The turn's `input` then holds only the part of the line that played, and what your agent said becomes the reply to it. When your agent made sound but said no recognized words, the turn is stored with no reply and the conversation goes on. On the last turn, words your agent was still saying when the call ends are kept as the reply.
+
+### When your agent pauses and goes on
+
+Your agent can end an utterance, pause, and then go on with its reply. For up to 60 seconds after the reply first ended, the caller lets it finish, and the rest of the reply joins the same turn, with its audio.
+
+**Before the caller's next line plays**, only recognized words hold it:
+
+- **The first time for a reply**, the simulated caller makes its line again from the whole reply. A scripted line plays again as it is.
+- **If your agent goes on again**, for example with "Are you still there?", the caller waits for it to finish and plays the line it has.
+
+**As the line starts**, new sound from your agent stops it. The caller then waits up to about 7 seconds for recognized words.
+
+- **What counts as new sound:** sound that began after your agent's last recognized words, even if it is already over, or that starts within the line's first 0.3 seconds. A noise that has not stopped since those words does not count. Sound that starts later in the line is a cut-in, as described above.
+- **With words:** they join the reply of the previous turn. The first time for a reply, the stopped line is not stored and the caller makes it again, as above. Later, the same line plays again from the start.
+- **With no words:** the same line plays again from the start. The turn's `input` holds that line whole, unless your agent cuts in.
+- **When this stops:** after a wait with no words, sound that began before a line no longer stops it for the rest of the call. After words stop the line twice for one reply, the same is true until the next reply. A cut-in during the line still stops it.
 
 ## Best Practices
 
