@@ -5856,7 +5856,7 @@
               null
             ],
             "example": null,
-            "description": "Why a SKIPPED evaluation was skipped, or null for any other status. NOT_APPLICABLE: the metric does not apply to the session, decided by the applicability check; `error` says why. A NOT_APPLICABLE skip stays out of pass rates. METRIC_DISABLED with `canRetry` true: the judge or decision model of the metric is retired; a retry after the metric moved to another model scores with its active revision."
+            "description": "Why a SKIPPED evaluation was skipped, or null for any other status. NOT_APPLICABLE: the metric does not apply to the session, decided by its applicability rules, by the applicability check or by the judge; `error` says why. A NOT_APPLICABLE skip stays out of pass rates. METRIC_DISABLED with `canRetry` true: the judge or decision model of the metric is retired; a retry after the metric moved to another model scores with its active revision."
           },
           "canRetry": {
             "type": "boolean",
@@ -8208,6 +8208,75 @@
           "products"
         ]
       },
+      "MetadataCondition": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "default": "session_metadata",
+            "enum": [
+              "session_metadata",
+              "version_facts",
+              "session_spans"
+            ],
+            "description": "Where the value comes from. `session_metadata`: the metadata the user sends with the session. `version_facts`: the facts of the version that served the session. `session_spans`: the values OpenTelemetry spans carry for the session in `galtea.session.metadata.<key>`; a key can hold several, and the condition passes when any of them matches. A response always carries it. A stored condition with a source this release does not know matches nothing.",
+            "example": "session_metadata"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "A top-level key of the source, compared as plain text: a dot or a quote is part of the key, not a path.",
+            "example": "customer_type"
+          },
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "An RE2 pattern the value must contain. Case-sensitive: use ^ and $ to match the whole value, and start with (?i) to ignore case. Lookarounds and backreferences are not supported.",
+            "example": "^premium$"
+          }
+        },
+        "required": [
+          "key",
+          "pattern"
+        ]
+      },
+      "MetricApplicabilityCondition": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "default": "session_metadata",
+            "enum": [
+              "session_metadata",
+              "version_facts",
+              "session_spans"
+            ],
+            "description": "Where the value comes from. `session_metadata`: the metadata the user sends with the session. `version_facts`: the facts of the version that served the session. `session_spans`: the values OpenTelemetry spans carry for the session in `galtea.session.metadata.<key>`; a key can hold several, and the condition passes when any of them matches. A response always carries it. A stored condition with a source this release does not know matches nothing.",
+            "example": "session_metadata"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "A top-level key of the source, compared as plain text: a dot or a quote is part of the key, not a path.",
+            "example": "customer_type"
+          },
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "An RE2 pattern the value must contain. Case-sensitive: use ^ and $ to match the whole value, and start with (?i) to ignore case. Lookarounds and backreferences are not supported.",
+            "example": "^premium$"
+          }
+        },
+        "required": [
+          "key",
+          "pattern"
+        ],
+        "additionalProperties": false
+      },
       "DecisionQuestionInput": {
         "type": "object",
         "properties": {
@@ -8537,6 +8606,43 @@
             "maximum": 1,
             "example": 0.7,
             "description": "The lowest probability, from 0 to 1, that the metric applies to a session at which it is judged. Below it, the session is skipped. Omitted or null, it defaults to 0.5, or to the parent metric's value for a revision when the check runs for both. Fixed at create: a change creates a revision. Refused with a 400 for a metric the platform does not score, and for a metric that scores only `traces`. The check runs only where the deployment enables it."
+          },
+          "applicabilityRules": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "default": "PRODUCTION",
+                "enum": [
+                  "PRODUCTION",
+                  "DEVELOPMENT",
+                  "ALL"
+                ],
+                "example": "PRODUCTION",
+                "description": "The sessions the rules cover: `PRODUCTION`, `DEVELOPMENT` or `ALL`. The rules never skip a session outside the scope."
+              },
+              "metadataConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MetricApplicabilityCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the values of a session, joined by AND: the metric applies only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The values are read when the evaluation is created, and again on a retry.",
+                "example": [
+                  {
+                    "source": "session_metadata",
+                    "key": "customer_type",
+                    "pattern": "^premium$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "metadataConditions"
+            ],
+            "additionalProperties": false,
+            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Omitted or null, a new metric has none and a revision keeps the rules of the revision it comes from. An object replaces the whole rule set, and an empty `metadataConditions` removes it. Fixed at create: a change creates a revision."
           },
           "decisionQuestion": {
             "type": "object",
@@ -9053,6 +9159,43 @@
             "maximum": 1,
             "description": "The lowest probability that the metric applies to a session at which it is judged. Null means the platform default, 0.5."
           },
+          "applicabilityRules": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "PRODUCTION",
+                  "DEVELOPMENT",
+                  "ALL"
+                ],
+                "example": "PRODUCTION",
+                "description": "The sessions the rules cover: `PRODUCTION`, `DEVELOPMENT` or `ALL`. The rules never skip a session outside the scope. A stored scope this release does not know covers every session, and the metric applies to none."
+              },
+              "metadataConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MetadataCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the values of a session, joined by AND: the metric applies only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The values are read when the evaluation is created, and again on a retry.",
+                "example": [
+                  {
+                    "source": "session_metadata",
+                    "key": "customer_type",
+                    "pattern": "^premium$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "scope",
+              "metadataConditions"
+            ],
+            "additionalProperties": false,
+            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Null when the metric has none. Immutable: changing them creates a revision."
+          },
           "prompts": {
             "type": "array",
             "items": {
@@ -9080,6 +9223,7 @@
           "passThreshold",
           "applicabilityScope",
           "applicabilityThreshold",
+          "applicabilityRules",
           "prompts",
           "createdAt"
         ]
@@ -9279,6 +9423,43 @@
             "maximum": 1,
             "example": 0.7,
             "description": "The lowest probability that the metric applies to a session at which it is judged. Null means the platform default, 0.5. Immutable: changing it creates a revision."
+          },
+          "applicabilityRules": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "PRODUCTION",
+                  "DEVELOPMENT",
+                  "ALL"
+                ],
+                "example": "PRODUCTION",
+                "description": "The sessions the rules cover: `PRODUCTION`, `DEVELOPMENT` or `ALL`. The rules never skip a session outside the scope. A stored scope this release does not know covers every session, and the metric applies to none."
+              },
+              "metadataConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MetadataCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the values of a session, joined by AND: the metric applies only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The values are read when the evaluation is created, and again on a retry.",
+                "example": [
+                  {
+                    "source": "session_metadata",
+                    "key": "customer_type",
+                    "pattern": "^premium$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "scope",
+              "metadataConditions"
+            ],
+            "additionalProperties": false,
+            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Null when the metric has none. Immutable: changing them creates a revision."
           },
           "decisionQuestion": {
             "allOf": [
@@ -9649,6 +9830,7 @@
           "passThreshold",
           "applicabilityScope",
           "applicabilityThreshold",
+          "applicabilityRules",
           "decisionQuestion",
           "classifierQuestion",
           "optimizationValidation",
@@ -9748,6 +9930,43 @@
             "maximum": 1,
             "example": 0.7,
             "description": "The lowest probability, from 0 to 1, that the metric applies to a session at which it is judged. Below it, the session is skipped. Omitted or null, it defaults to 0.5. Refused for a metric whose question reads only `traces`. Fixed at create: a change creates a revision. The check runs only where the deployment enables it."
+          },
+          "applicabilityRules": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "default": "PRODUCTION",
+                "enum": [
+                  "PRODUCTION",
+                  "DEVELOPMENT",
+                  "ALL"
+                ],
+                "example": "PRODUCTION",
+                "description": "The sessions the rules cover: `PRODUCTION`, `DEVELOPMENT` or `ALL`. The rules never skip a session outside the scope."
+              },
+              "metadataConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MetricApplicabilityCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the values of a session, joined by AND: the metric applies only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The values are read when the evaluation is created, and again on a retry.",
+                "example": [
+                  {
+                    "source": "session_metadata",
+                    "key": "customer_type",
+                    "pattern": "^premium$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "metadataConditions"
+            ],
+            "additionalProperties": false,
+            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Omitted, null or with an empty `metadataConditions`, the metric has none. Fixed at create: a change creates a revision."
           }
         },
         "required": [
@@ -10433,6 +10652,43 @@
             "example": 0.7,
             "description": "The lowest probability, from 0 to 1, that the metric applies to a session at which it is judged. Below it, the session is skipped. Omitted or null, it defaults to 0.5, or to the parent metric's value for a revision when the check runs for both. Fixed at create: a change creates a revision. Refused with a 400 for a metric the platform does not score, and for a metric that scores only `traces`. The check runs only where the deployment enables it."
           },
+          "applicabilityRules": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "default": "PRODUCTION",
+                "enum": [
+                  "PRODUCTION",
+                  "DEVELOPMENT",
+                  "ALL"
+                ],
+                "example": "PRODUCTION",
+                "description": "The sessions the rules cover: `PRODUCTION`, `DEVELOPMENT` or `ALL`. The rules never skip a session outside the scope."
+              },
+              "metadataConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MetricApplicabilityCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the values of a session, joined by AND: the metric applies only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The values are read when the evaluation is created, and again on a retry.",
+                "example": [
+                  {
+                    "source": "session_metadata",
+                    "key": "customer_type",
+                    "pattern": "^premium$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "metadataConditions"
+            ],
+            "additionalProperties": false,
+            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Omitted or null, a new metric has none and a revision keeps the rules of the revision it comes from. An object replaces the whole rule set, and an empty `metadataConditions` removes it. Fixed at create: a change creates a revision."
+          },
           "decisionQuestion": {
             "type": "object",
             "nullable": true,
@@ -10828,6 +11084,43 @@
             "example": 0.7,
             "description": "The lowest probability that the metric applies to a session at which it is judged. Null means the platform default, 0.5. Immutable: changing it creates a revision."
           },
+          "applicabilityRules": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "PRODUCTION",
+                  "DEVELOPMENT",
+                  "ALL"
+                ],
+                "example": "PRODUCTION",
+                "description": "The sessions the rules cover: `PRODUCTION`, `DEVELOPMENT` or `ALL`. The rules never skip a session outside the scope. A stored scope this release does not know covers every session, and the metric applies to none."
+              },
+              "metadataConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MetadataCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the values of a session, joined by AND: the metric applies only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The values are read when the evaluation is created, and again on a retry.",
+                "example": [
+                  {
+                    "source": "session_metadata",
+                    "key": "customer_type",
+                    "pattern": "^premium$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "scope",
+              "metadataConditions"
+            ],
+            "additionalProperties": false,
+            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Null when the metric has none. Immutable: changing them creates a revision."
+          },
           "decisionQuestion": {
             "allOf": [
               {
@@ -11207,6 +11500,7 @@
           "passThreshold",
           "applicabilityScope",
           "applicabilityThreshold",
+          "applicabilityRules",
           "decisionQuestion",
           "classifierQuestion",
           "isBeingOptimized",
@@ -11418,6 +11712,43 @@
             "maximum": 1,
             "example": 0.7,
             "description": "The lowest probability that the metric applies to a session at which it is judged. Null means the platform default, 0.5. Immutable: changing it creates a revision."
+          },
+          "applicabilityRules": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "PRODUCTION",
+                  "DEVELOPMENT",
+                  "ALL"
+                ],
+                "example": "PRODUCTION",
+                "description": "The sessions the rules cover: `PRODUCTION`, `DEVELOPMENT` or `ALL`. The rules never skip a session outside the scope. A stored scope this release does not know covers every session, and the metric applies to none."
+              },
+              "metadataConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MetadataCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the values of a session, joined by AND: the metric applies only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The values are read when the evaluation is created, and again on a retry.",
+                "example": [
+                  {
+                    "source": "session_metadata",
+                    "key": "customer_type",
+                    "pattern": "^premium$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "scope",
+              "metadataConditions"
+            ],
+            "additionalProperties": false,
+            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Null when the metric has none. Immutable: changing them creates a revision."
           },
           "decisionQuestion": {
             "allOf": [
@@ -11824,6 +12155,7 @@
           "passThreshold",
           "applicabilityScope",
           "applicabilityThreshold",
+          "applicabilityRules",
           "decisionQuestion",
           "classifierQuestion",
           "isBeingOptimized",
@@ -11972,6 +12304,43 @@
             "maximum": 1,
             "example": 0.7,
             "description": "The lowest probability, from 0 to 1, that the metric applies to a session at which it is judged. Below it, the session is skipped. Omitted or null, it defaults to 0.5, or to the parent metric's value for a revision when the check runs for both. Fixed at create: a change creates a revision. Refused with a 400 for a metric the platform does not score, and for a metric that scores only `traces`. The check runs only where the deployment enables it."
+          },
+          "applicabilityRules": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "default": "PRODUCTION",
+                "enum": [
+                  "PRODUCTION",
+                  "DEVELOPMENT",
+                  "ALL"
+                ],
+                "example": "PRODUCTION",
+                "description": "The sessions the rules cover: `PRODUCTION`, `DEVELOPMENT` or `ALL`. The rules never skip a session outside the scope."
+              },
+              "metadataConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MetricApplicabilityCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the values of a session, joined by AND: the metric applies only when every named key holds a value its pattern matches. A string is matched as it is, a boolean as true or false, and a number as its plain decimal text (1.0 is 1, 1e2 is 100); a missing key, null, an object or a list fails the condition. Only the first 256 characters of a value are read. The values are read when the evaluation is created, and again on a retry.",
+                "example": [
+                  {
+                    "source": "session_metadata",
+                    "key": "customer_type",
+                    "pattern": "^premium$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "metadataConditions"
+            ],
+            "additionalProperties": false,
+            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Omitted or null, a new metric has none and a revision keeps the rules of the revision it comes from. An object replaces the whole rule set, and an empty `metadataConditions` removes it. Fixed at create: a change creates a revision."
           },
           "decisionQuestion": {
             "type": "object",
@@ -12712,40 +13081,6 @@
           "count",
           "operator",
           "value"
-        ]
-      },
-      "MetadataCondition": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "default": "session_metadata",
-            "enum": [
-              "session_metadata",
-              "version_facts",
-              "session_spans"
-            ],
-            "description": "Where the value comes from. `session_metadata`: the metadata the user sends with the session. `version_facts`: the facts of the version that served the session. `session_spans`: the values OpenTelemetry spans carry for the session in `galtea.session.metadata.<key>`; a key can hold several, and the condition passes when any of them matches. A response always carries it. A stored condition with a source this release does not know matches nothing.",
-            "example": "session_metadata"
-          },
-          "key": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 255,
-            "description": "A top-level key of the source, compared as plain text: a dot or a quote is part of the key, not a path.",
-            "example": "customer_type"
-          },
-          "pattern": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256,
-            "description": "An RE2 pattern the value must contain. Case-sensitive: use ^ and $ to match the whole value, and start with (?i) to ignore case. Lookarounds and backreferences are not supported.",
-            "example": "^premium$"
-          }
-        },
-        "required": [
-          "key",
-          "pattern"
         ]
       },
       "MonitorFamily": {
