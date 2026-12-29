@@ -97,27 +97,34 @@ You set the threshold when you create the metric. It cannot change afterwards, s
 
 ## Applicability rules
 
-Some metrics apply only to some sessions, and the session already says which ones: a customer type, a channel, a region, the model of its version. A metric can hold rules on those values: `applicability_rules` in the SDK, `applicabilityRules` in the CLI and the API. When a session does not match them, the metric is skipped for that session: nothing is scored and no credits are spent.
+Some metrics apply only to some sessions, and the session already says which ones: a customer type, a channel, a region, the model of its version, a word that the user wrote. A metric can hold rules on them: `applicability_rules` in the SDK, `applicabilityRules` in the CLI and the API. When a session does not match them, the metric is skipped for that session: nothing is scored and no credits are spent.
 
 Two steps can find that a metric does not apply to a session:
 
-1. **Applicability rules.** They compare values that the session holds. They are exact, cost nothing, and work on every deployment and for every kind of metric, Self-Hosted and Human Evaluation included.
+1. **Applicability rules.** They compare the values, the words and the number of messages of the session. They are exact, cost nothing, and work on every deployment and for every kind of metric, Self-Hosted and Human Evaluation included.
 2. **[Applicability check](#applicability-check).** A decision model reads the conversation. It runs only for the metrics that the rules let through, and only where your deployment enables it.
 
-The rules have two parts:
+The rules have a scope and up to three kinds of rule. A session must meet every rule:
 
 - **`scope`** sets which sessions the rules cover: `PRODUCTION` (production sessions, the default), `DEVELOPMENT` (development sessions) or `ALL`. The rules never skip a session outside their scope. This scope is separate from the scope of the applicability check.
-- **`metadata_conditions`** is a list of at most 10 conditions. The metric applies to a session only when every condition matches. Each condition has a `source`, a `key` and a `pattern`, with the same sources and the same matching as the [metadata conditions](/concepts/product/monitor#metadata-conditions) of a monitor.
+- **`metadata_conditions`** is a list of at most 10 conditions. Each condition has a `source`, a `key` and a `pattern`, with the same sources and the same matching as the [metadata conditions](/concepts/product/monitor#metadata-conditions) of a monitor.
+- **`filter_query`** and **`exclude_query`** hold words, separated by commas. With `filter_query`, at least one turn must contain one of the words. With `exclude_query`, no turn may contain any of them. A word is plain text, found anywhere in the turn, and upper and lower case are the same: `refund` also matches `Refunds`. Each one needs its target, `filter_target` or `exclude_target`: `INPUT` (what the user wrote), `OUTPUT` (what the agent answered) or `EITHER`. For a voice turn, the rule reads the transcript.
+- **`message_conditions`** is a list of at most 10 conditions on the number of messages, counted as in the [message conditions](/concepts/product/monitor#when-a-session-gets-scored) of a monitor. A metric has no default condition.
+
+The rules on words and on messages read what the evaluation scores. When you evaluate a session, they read every turn. When you evaluate one turn, they read that turn only: a word in another turn does not count, and only the messages of that turn are counted. One turn holds at most 1 user message and 1 agent message. So in an evaluation of one turn, a rule that needs at least 2 user messages, or at least 3 messages, is never met, and the metric is always skipped. The metadata conditions always read the session.
 
 ```python
 metric = galtea.metrics_v2.create(
     name="premium_tone_" + run_identifier,
     source="self_hosted",
     description="Scores the tone of the agent. It applies only to premium customers.",
-    # Skip every production and development session whose metadata does not say customer_type "premium".
+    # Apply only to a premium customer who asks for a refund or a cancellation and writes at least two messages.
     applicability_rules=MetricApplicabilityRules(
         scope="all",
         metadata_conditions=[MetadataCondition(key="customer_type", pattern="^premium$")],
+        filter_query="refund, cancel",
+        filter_target=ContentFilterTarget.INPUT,
+        message_conditions=[MonitorMessageCondition(count="user_messages", operator="gte", value=2)],
     ),
 )
 ```
@@ -126,24 +133,24 @@ With the CLI, send the rules in the body:
 
 ```bash
 galtea metrics-v2 create \
-  'name: Premium tone, source: SELF_HOSTED, applicabilityRules{scope: ALL, metadataConditions: [{key: customer_type, pattern: "^premium$"}]}'
+  'name: Premium tone, source: SELF_HOSTED, applicabilityRules{scope: ALL, metadataConditions: [{key: customer_type, pattern: "^premium$"}], filterQuery: "refund, cancel", filterTarget: INPUT, messageConditions: [{count: user_messages, operator: gte, value: 2}]}'
 ```
 
-The rules run each time an evaluation is created or retried, whether a monitor, a run or you start it. They read the values that the session holds at that moment. Span values that arrive later do not change a skip: evaluate the session again to use them. A score that you send for a Self-Hosted metric is not stored when the rules skip it, and a Human Evaluation metric does not wait for a reviewer.
+The rules run each time an evaluation is created or retried, whether a monitor, a run or you start it. They read what the session holds at that moment. Span values and turns that arrive later do not change a skip: evaluate the session again to use them. A score that you send for a Self-Hosted metric is not stored when the rules skip it, and a Human Evaluation metric does not wait for a reviewer.
 
 The rules are fixed when you create the metric. To change them, create a revision of the metric:
 
 - Leave the rules out, and the revision keeps the rules of the revision it comes from.
-- Send new rules, and they replace the old ones as a whole.
-- Send an empty `metadata_conditions` list, and the revision has no rules.
+- Send new rules, and they replace the old ones as a whole. For example, the metric has a metadata condition and you send only `filter_query` and `filter_target`. The revision then has the word rule and no metadata condition. To keep both, send both.
+- Send an empty `metadata_conditions` list and no other rule, and the revision has no rules.
 
-To limit every metric of a monitor in the same way, use the metadata conditions of the monitor instead.
+To limit every metric of a monitor in the same way, use the filters of the monitor instead.
 
 ## Applicability check
 
 Some metrics apply to few sessions. A jailbreak metric, for example, applies only to the sessions where a user tries a jailbreak. If the judge scores every session, it scores many sessions the metric was not made for. Those sessions lower the pass rate or pass for free, and each judge call costs credits.
 
-The applicability check stops this. Use it when only the conversation shows whether the metric applies. When a value of the session shows it, use [applicability rules](#applicability-rules). Before the judge runs, a decision model answers one Yes/No question: does the conversation contain what this metric evaluates? When the probability that it does is below the metric's applicability threshold, the evaluation is skipped. The check runs before a JSON Field Match metric reads a test case's field rules, so a session it skips never reports an error in them. The decision model sees each rule as raw JSON.
+The applicability check stops this. Use it when only the conversation shows whether the metric applies. When a value, a word or the number of messages of the session shows it, use [applicability rules](#applicability-rules). Before the judge runs, a decision model answers one Yes/No question: does the conversation contain what this metric evaluates? When the probability that it does is below the metric's applicability threshold, the evaluation is skipped. The check runs before a JSON Field Match metric reads a test case's field rules, so a session it skips never reports an error in them. The decision model sees each rule as raw JSON.
 
 A [monitor](/concepts/product/monitor) runs the check for each production session, after the applicability rules and the data check, and before the judge. See [How a session is evaluated](/concepts/product/monitor#how-a-session-is-evaluated) for the phases and the skip rules.
 
@@ -176,7 +183,7 @@ Checking whether a metric applies might use credits.
 
 ### A skipped evaluation
 
-A skipped evaluation has no score. Its error message gives the reason, for example: "The metric does not apply to this session: the probability that it applies is 12%, below its applicability threshold of 50%." When an [applicability rule](#applicability-rules) decided the skip, the message names the source and the key of the first condition that did not match, never the value: "The metric does not apply to this session: the rule on session metadata `customer_type` did not match."
+A skipped evaluation has no score. Its error message gives the reason, for example: "The metric does not apply to this session: the probability that it applies is 12%, below its applicability threshold of 50%." When an [applicability rule](#applicability-rules) decided the skip, the message names the first rule that did not match, never a value or a word. For a metadata condition it names the source and the key: "The metric does not apply to this session: the rule on session metadata `customer_type` did not match."
 
 A retry would read the same session again, so `canRetry` is `false`. When the skip is a session's latest evaluation of its metric, the session stays out of that metric's count in the monitor's alert rules, unless a reviewer scored the evaluation. See [Alert rules](/concepts/product/monitor#rule-types). Analytics still count the skip in its skipped total.
 
@@ -304,7 +311,7 @@ In an organization with the [EU-only data region](/security/data-region), a metr
 </ResponseField>
 
 <ResponseField name="Applicability Rules" type="Object" optional>
-  Which sessions the metric applies to, by the values that the session holds: a `scope` and a list of metadata conditions. See [Applicability rules](#applicability-rules). Empty by default: the metric applies to every session. The rules are fixed when you create the metric: create a revision to change them. In the SDK they are `revision.applicability_rules`.
+  Which sessions the metric applies to, by the values, the words and the number of messages of the session: a `scope` and the rules. See [Applicability rules](#applicability-rules). Empty by default: the metric applies to every session. The rules are fixed when you create the metric: create a revision to change them. In the SDK they are `revision.applicability_rules`.
 </ResponseField>
 
 <ResponseField name="Tags" type="Text List" optional>

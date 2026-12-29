@@ -5,7 +5,13 @@ Demonstrates how to create metrics for evaluating products.
 
 from datetime import datetime
 
-from galtea import Galtea, MetadataCondition, MetricApplicabilityRules
+from galtea import (
+    ContentFilterTarget,
+    Galtea,
+    MetadataCondition,
+    MetricApplicabilityRules,
+    MonitorMessageCondition,
+)
 
 run_identifier = datetime.now().strftime("%Y%m%d%H%M%S")
 
@@ -39,10 +45,13 @@ metric = galtea.metrics_v2.create(
     name="premium_tone_" + run_identifier,
     source="self_hosted",
     description="Scores the tone of the agent. It applies only to premium customers.",
-    # Skip every production and development session whose metadata does not say customer_type "premium".
+    # Apply only to a premium customer who asks for a refund or a cancellation and writes at least two messages.
     applicability_rules=MetricApplicabilityRules(
         scope="all",
         metadata_conditions=[MetadataCondition(key="customer_type", pattern="^premium$")],
+        filter_query="refund, cancel",
+        filter_target=ContentFilterTarget.INPUT,
+        message_conditions=[MonitorMessageCondition(count="user_messages", operator="gte", value=2)],
     ),
 )
 # @end applicability_rules
@@ -52,6 +61,8 @@ if metric.active_revision_id is None:
 rules = galtea.revisions.get(revision_id=metric.active_revision_id).applicability_rules
 if rules is None or rules.scope != "ALL" or rules.metadata_conditions[0].key != "customer_type":
     raise ValueError("the applicability rules were not stored")
+if rules.filter_query != "refund, cancel" or rules.filter_target != "INPUT" or not rules.message_conditions:
+    raise ValueError("the word and message rules were not stored")
 galtea.metrics_v2.delete(metric_id=metric.id)
 
 # @start self_hosted

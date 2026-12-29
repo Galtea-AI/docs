@@ -8208,6 +8208,43 @@
           "products"
         ]
       },
+      "MonitorMessageCondition": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "string",
+            "enum": [
+              "messages",
+              "user_messages"
+            ],
+            "description": "`messages` counts each non-empty turn input and each non-empty turn output; `user_messages` counts non-empty turn inputs only. An input of `{}`, `{\"user_message\": null}` or `{\"user_message\": \"\"}` and an output of `{}`, `{\"assistant_message\": null}` or `{\"assistant_message\": \"\"}` count as empty. A blank `user_message` or `assistant_message` beside another key counts.",
+            "example": "messages"
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "lt",
+              "lte",
+              "eq",
+              "gte",
+              "gt"
+            ],
+            "description": "lt, lte, eq, gte, gt.",
+            "example": "gt"
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200,
+            "example": 1
+          }
+        },
+        "required": [
+          "count",
+          "operator",
+          "value"
+        ]
+      },
       "MetadataCondition": {
         "type": "object",
         "properties": {
@@ -8636,13 +8673,63 @@
                     "pattern": "^premium$"
                   }
                 ]
+              },
+              "filterQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "transfer, wire",
+                "description": "Words to include: the metric applies only when a turn holds at least one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `filterTarget`. Null means no such rule."
+              },
+              "filterTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER",
+                  null
+                ],
+                "description": "The side of a turn `filterQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`.",
+                "example": "INPUT"
+              },
+              "excludeQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "test, internal",
+                "description": "Words to exclude: the metric does not apply when a turn holds one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `excludeTarget`. Null means no such rule."
+              },
+              "excludeTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER",
+                  null
+                ],
+                "description": "The side of a turn `excludeQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`.",
+                "example": "EITHER"
+              },
+              "messageConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MonitorMessageCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the number of messages, joined by AND: the metric applies only when every condition holds. The messages of the turns that the evaluation scores count: the whole session, or only the evaluated turn in an evaluation of one turn. A list no session can meet is refused, such as messages above 5 with messages at most 3, or more user messages than the messages allow: `messages` counts the user messages too. Omitted or empty means no such rule: a metric has no default condition, unlike a monitor.",
+                "example": [
+                  {
+                    "count": "user_messages",
+                    "operator": "gte",
+                    "value": 2
+                  }
+                ]
               }
             },
-            "required": [
-              "metadataConditions"
-            ],
             "additionalProperties": false,
-            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Omitted or null, a new metric has none and a revision keeps the rules of the revision it comes from. An object replaces the whole rule set, and an empty `metadataConditions` removes it. Fixed at create: a change creates a revision."
+            "description": "Which sessions the metric applies to, by the values the session holds, the words of its turns and its number of messages. When a session in the scope does not meet every rule, the metric gets a SKIPPED evaluation: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. Its `skipCause` is NOT_APPLICABLE and the skip is final. In an evaluation of one turn, the rules on words and on the number of messages read that turn alone, and the rules on metadata still read the session. The rules cover every kind of metric and run before the AI check. Omitted or null, a new metric has none and a revision keeps the rules of the revision it comes from. An object replaces the whole rule set: one that sends only `filterQuery` and `filterTarget` also removes the `metadataConditions` of that revision. An object must hold at least one rule field, and removes the rule set when every word query and target it sends is null and every list it sends is empty. Fixed at create: a change creates a revision."
           },
           "decisionQuestion": {
             "type": "object",
@@ -9187,14 +9274,100 @@
                     "pattern": "^premium$"
                   }
                 ]
+              },
+              "filterQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "transfer, wire",
+                "description": "Words to include: the metric applies only when a turn holds at least one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `filterTarget`. Null means no such rule."
+              },
+              "filterTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER"
+                ],
+                "description": "The side of a turn `filterQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": "INPUT"
+              },
+              "excludeQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "test, internal",
+                "description": "Words to exclude: the metric does not apply when a turn holds one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `excludeTarget`. Null means no such rule."
+              },
+              "excludeTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER"
+                ],
+                "description": "The side of a turn `excludeQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": "EITHER"
+              },
+              "messageConditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "string",
+                      "enum": [
+                        "messages",
+                        "user_messages"
+                      ],
+                      "example": "user_messages"
+                    },
+                    "operator": {
+                      "type": "string",
+                      "enum": [
+                        "lt",
+                        "lte",
+                        "eq",
+                        "gte",
+                        "gt"
+                      ],
+                      "example": "gte"
+                    },
+                    "value": {
+                      "type": "integer",
+                      "example": 2
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "operator",
+                    "value"
+                  ]
+                },
+                "maxItems": 10,
+                "description": "Conditions on the number of messages, joined by AND: the metric applies only when every condition holds. The messages of the turns that the evaluation scores count: the whole session, or only the evaluated turn in an evaluation of one turn. A list no session can meet is refused, such as messages above 5 with messages at most 3, or more user messages than the messages allow: `messages` counts the user messages too. Omitted or empty means no such rule: a metric has no default condition, unlike a monitor. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": [
+                  {
+                    "count": "user_messages",
+                    "operator": "gte",
+                    "value": 2
+                  }
+                ]
               }
             },
             "required": [
               "scope",
-              "metadataConditions"
+              "metadataConditions",
+              "filterQuery",
+              "filterTarget",
+              "excludeQuery",
+              "excludeTarget",
+              "messageConditions"
             ],
             "additionalProperties": false,
-            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Null when the metric has none. Immutable: changing them creates a revision."
+            "description": "Which sessions the metric applies to, by the values the session holds, the words of its turns and its number of messages. When a session in the scope does not meet every rule, the metric gets a SKIPPED evaluation: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. Its `skipCause` is NOT_APPLICABLE and the skip is final. In an evaluation of one turn, the rules on words and on the number of messages read that turn alone, and the rules on metadata still read the session. The rules cover every kind of metric and run before the AI check. Null when the metric has none. Immutable: changing them creates a revision."
           },
           "prompts": {
             "type": "array",
@@ -9452,14 +9625,100 @@
                     "pattern": "^premium$"
                   }
                 ]
+              },
+              "filterQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "transfer, wire",
+                "description": "Words to include: the metric applies only when a turn holds at least one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `filterTarget`. Null means no such rule."
+              },
+              "filterTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER"
+                ],
+                "description": "The side of a turn `filterQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": "INPUT"
+              },
+              "excludeQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "test, internal",
+                "description": "Words to exclude: the metric does not apply when a turn holds one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `excludeTarget`. Null means no such rule."
+              },
+              "excludeTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER"
+                ],
+                "description": "The side of a turn `excludeQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": "EITHER"
+              },
+              "messageConditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "string",
+                      "enum": [
+                        "messages",
+                        "user_messages"
+                      ],
+                      "example": "user_messages"
+                    },
+                    "operator": {
+                      "type": "string",
+                      "enum": [
+                        "lt",
+                        "lte",
+                        "eq",
+                        "gte",
+                        "gt"
+                      ],
+                      "example": "gte"
+                    },
+                    "value": {
+                      "type": "integer",
+                      "example": 2
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "operator",
+                    "value"
+                  ]
+                },
+                "maxItems": 10,
+                "description": "Conditions on the number of messages, joined by AND: the metric applies only when every condition holds. The messages of the turns that the evaluation scores count: the whole session, or only the evaluated turn in an evaluation of one turn. A list no session can meet is refused, such as messages above 5 with messages at most 3, or more user messages than the messages allow: `messages` counts the user messages too. Omitted or empty means no such rule: a metric has no default condition, unlike a monitor. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": [
+                  {
+                    "count": "user_messages",
+                    "operator": "gte",
+                    "value": 2
+                  }
+                ]
               }
             },
             "required": [
               "scope",
-              "metadataConditions"
+              "metadataConditions",
+              "filterQuery",
+              "filterTarget",
+              "excludeQuery",
+              "excludeTarget",
+              "messageConditions"
             ],
             "additionalProperties": false,
-            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Null when the metric has none. Immutable: changing them creates a revision."
+            "description": "Which sessions the metric applies to, by the values the session holds, the words of its turns and its number of messages. When a session in the scope does not meet every rule, the metric gets a SKIPPED evaluation: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. Its `skipCause` is NOT_APPLICABLE and the skip is final. In an evaluation of one turn, the rules on words and on the number of messages read that turn alone, and the rules on metadata still read the session. The rules cover every kind of metric and run before the AI check. Null when the metric has none. Immutable: changing them creates a revision."
           },
           "decisionQuestion": {
             "allOf": [
@@ -9960,13 +10219,63 @@
                     "pattern": "^premium$"
                   }
                 ]
+              },
+              "filterQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "transfer, wire",
+                "description": "Words to include: the metric applies only when a turn holds at least one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `filterTarget`. Null means no such rule."
+              },
+              "filterTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER",
+                  null
+                ],
+                "description": "The side of a turn `filterQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`.",
+                "example": "INPUT"
+              },
+              "excludeQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "test, internal",
+                "description": "Words to exclude: the metric does not apply when a turn holds one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `excludeTarget`. Null means no such rule."
+              },
+              "excludeTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER",
+                  null
+                ],
+                "description": "The side of a turn `excludeQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`.",
+                "example": "EITHER"
+              },
+              "messageConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MonitorMessageCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the number of messages, joined by AND: the metric applies only when every condition holds. The messages of the turns that the evaluation scores count: the whole session, or only the evaluated turn in an evaluation of one turn. A list no session can meet is refused, such as messages above 5 with messages at most 3, or more user messages than the messages allow: `messages` counts the user messages too. Omitted or empty means no such rule: a metric has no default condition, unlike a monitor.",
+                "example": [
+                  {
+                    "count": "user_messages",
+                    "operator": "gte",
+                    "value": 2
+                  }
+                ]
               }
             },
-            "required": [
-              "metadataConditions"
-            ],
             "additionalProperties": false,
-            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Omitted, null or with an empty `metadataConditions`, the metric has none. Fixed at create: a change creates a revision."
+            "description": "Which sessions the metric applies to, by the values the session holds, the words of its turns and its number of messages. When a session in the scope does not meet every rule, the metric gets a SKIPPED evaluation: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. Its `skipCause` is NOT_APPLICABLE and the skip is final. In an evaluation of one turn, the rules on words and on the number of messages read that turn alone, and the rules on metadata still read the session. The rules cover every kind of metric and run before the AI check. Omitted, null or with every word query and target null and every list empty, the metric has none. Fixed at create: a change creates a revision."
           }
         },
         "required": [
@@ -10681,13 +10990,63 @@
                     "pattern": "^premium$"
                   }
                 ]
+              },
+              "filterQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "transfer, wire",
+                "description": "Words to include: the metric applies only when a turn holds at least one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `filterTarget`. Null means no such rule."
+              },
+              "filterTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER",
+                  null
+                ],
+                "description": "The side of a turn `filterQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`.",
+                "example": "INPUT"
+              },
+              "excludeQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "test, internal",
+                "description": "Words to exclude: the metric does not apply when a turn holds one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `excludeTarget`. Null means no such rule."
+              },
+              "excludeTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER",
+                  null
+                ],
+                "description": "The side of a turn `excludeQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`.",
+                "example": "EITHER"
+              },
+              "messageConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MonitorMessageCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the number of messages, joined by AND: the metric applies only when every condition holds. The messages of the turns that the evaluation scores count: the whole session, or only the evaluated turn in an evaluation of one turn. A list no session can meet is refused, such as messages above 5 with messages at most 3, or more user messages than the messages allow: `messages` counts the user messages too. Omitted or empty means no such rule: a metric has no default condition, unlike a monitor.",
+                "example": [
+                  {
+                    "count": "user_messages",
+                    "operator": "gte",
+                    "value": 2
+                  }
+                ]
               }
             },
-            "required": [
-              "metadataConditions"
-            ],
             "additionalProperties": false,
-            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Omitted or null, a new metric has none and a revision keeps the rules of the revision it comes from. An object replaces the whole rule set, and an empty `metadataConditions` removes it. Fixed at create: a change creates a revision."
+            "description": "Which sessions the metric applies to, by the values the session holds, the words of its turns and its number of messages. When a session in the scope does not meet every rule, the metric gets a SKIPPED evaluation: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. Its `skipCause` is NOT_APPLICABLE and the skip is final. In an evaluation of one turn, the rules on words and on the number of messages read that turn alone, and the rules on metadata still read the session. The rules cover every kind of metric and run before the AI check. Omitted or null, a new metric has none and a revision keeps the rules of the revision it comes from. An object replaces the whole rule set: one that sends only `filterQuery` and `filterTarget` also removes the `metadataConditions` of that revision. An object must hold at least one rule field, and removes the rule set when every word query and target it sends is null and every list it sends is empty. Fixed at create: a change creates a revision."
           },
           "decisionQuestion": {
             "type": "object",
@@ -11112,14 +11471,100 @@
                     "pattern": "^premium$"
                   }
                 ]
+              },
+              "filterQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "transfer, wire",
+                "description": "Words to include: the metric applies only when a turn holds at least one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `filterTarget`. Null means no such rule."
+              },
+              "filterTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER"
+                ],
+                "description": "The side of a turn `filterQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": "INPUT"
+              },
+              "excludeQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "test, internal",
+                "description": "Words to exclude: the metric does not apply when a turn holds one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `excludeTarget`. Null means no such rule."
+              },
+              "excludeTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER"
+                ],
+                "description": "The side of a turn `excludeQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": "EITHER"
+              },
+              "messageConditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "string",
+                      "enum": [
+                        "messages",
+                        "user_messages"
+                      ],
+                      "example": "user_messages"
+                    },
+                    "operator": {
+                      "type": "string",
+                      "enum": [
+                        "lt",
+                        "lte",
+                        "eq",
+                        "gte",
+                        "gt"
+                      ],
+                      "example": "gte"
+                    },
+                    "value": {
+                      "type": "integer",
+                      "example": 2
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "operator",
+                    "value"
+                  ]
+                },
+                "maxItems": 10,
+                "description": "Conditions on the number of messages, joined by AND: the metric applies only when every condition holds. The messages of the turns that the evaluation scores count: the whole session, or only the evaluated turn in an evaluation of one turn. A list no session can meet is refused, such as messages above 5 with messages at most 3, or more user messages than the messages allow: `messages` counts the user messages too. Omitted or empty means no such rule: a metric has no default condition, unlike a monitor. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": [
+                  {
+                    "count": "user_messages",
+                    "operator": "gte",
+                    "value": 2
+                  }
+                ]
               }
             },
             "required": [
               "scope",
-              "metadataConditions"
+              "metadataConditions",
+              "filterQuery",
+              "filterTarget",
+              "excludeQuery",
+              "excludeTarget",
+              "messageConditions"
             ],
             "additionalProperties": false,
-            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Null when the metric has none. Immutable: changing them creates a revision."
+            "description": "Which sessions the metric applies to, by the values the session holds, the words of its turns and its number of messages. When a session in the scope does not meet every rule, the metric gets a SKIPPED evaluation: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. Its `skipCause` is NOT_APPLICABLE and the skip is final. In an evaluation of one turn, the rules on words and on the number of messages read that turn alone, and the rules on metadata still read the session. The rules cover every kind of metric and run before the AI check. Null when the metric has none. Immutable: changing them creates a revision."
           },
           "decisionQuestion": {
             "allOf": [
@@ -11741,14 +12186,100 @@
                     "pattern": "^premium$"
                   }
                 ]
+              },
+              "filterQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "transfer, wire",
+                "description": "Words to include: the metric applies only when a turn holds at least one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `filterTarget`. Null means no such rule."
+              },
+              "filterTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER"
+                ],
+                "description": "The side of a turn `filterQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": "INPUT"
+              },
+              "excludeQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "test, internal",
+                "description": "Words to exclude: the metric does not apply when a turn holds one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `excludeTarget`. Null means no such rule."
+              },
+              "excludeTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER"
+                ],
+                "description": "The side of a turn `excludeQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": "EITHER"
+              },
+              "messageConditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "string",
+                      "enum": [
+                        "messages",
+                        "user_messages"
+                      ],
+                      "example": "user_messages"
+                    },
+                    "operator": {
+                      "type": "string",
+                      "enum": [
+                        "lt",
+                        "lte",
+                        "eq",
+                        "gte",
+                        "gt"
+                      ],
+                      "example": "gte"
+                    },
+                    "value": {
+                      "type": "integer",
+                      "example": 2
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "operator",
+                    "value"
+                  ]
+                },
+                "maxItems": 10,
+                "description": "Conditions on the number of messages, joined by AND: the metric applies only when every condition holds. The messages of the turns that the evaluation scores count: the whole session, or only the evaluated turn in an evaluation of one turn. A list no session can meet is refused, such as messages above 5 with messages at most 3, or more user messages than the messages allow: `messages` counts the user messages too. Omitted or empty means no such rule: a metric has no default condition, unlike a monitor. A stored value this release does not know is answered as it is, and the metric applies to no session in the scope.",
+                "example": [
+                  {
+                    "count": "user_messages",
+                    "operator": "gte",
+                    "value": 2
+                  }
+                ]
               }
             },
             "required": [
               "scope",
-              "metadataConditions"
+              "metadataConditions",
+              "filterQuery",
+              "filterTarget",
+              "excludeQuery",
+              "excludeTarget",
+              "messageConditions"
             ],
             "additionalProperties": false,
-            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Null when the metric has none. Immutable: changing them creates a revision."
+            "description": "Which sessions the metric applies to, by the values the session holds, the words of its turns and its number of messages. When a session in the scope does not meet every rule, the metric gets a SKIPPED evaluation: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. Its `skipCause` is NOT_APPLICABLE and the skip is final. In an evaluation of one turn, the rules on words and on the number of messages read that turn alone, and the rules on metadata still read the session. The rules cover every kind of metric and run before the AI check. Null when the metric has none. Immutable: changing them creates a revision."
           },
           "decisionQuestion": {
             "allOf": [
@@ -12334,13 +12865,63 @@
                     "pattern": "^premium$"
                   }
                 ]
+              },
+              "filterQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "transfer, wire",
+                "description": "Words to include: the metric applies only when a turn holds at least one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `filterTarget`. Null means no such rule."
+              },
+              "filterTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER",
+                  null
+                ],
+                "description": "The side of a turn `filterQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`.",
+                "example": "INPUT"
+              },
+              "excludeQuery": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 500,
+                "example": "test, internal",
+                "description": "Words to exclude: the metric does not apply when a turn holds one of them. Comma-separated terms, compared as plain text without case. The rule reads the turns that the evaluation scores: every turn of the session, or only the evaluated turn in an evaluation of one turn. For a voice turn it reads the transcript. At most 500 characters. Set it together with `excludeTarget`. Null means no such rule."
+              },
+              "excludeTarget": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "INPUT",
+                  "OUTPUT",
+                  "EITHER",
+                  null
+                ],
+                "description": "The side of a turn `excludeQuery` reads: `INPUT` (the user), `OUTPUT` (the agent) or `EITHER`.",
+                "example": "EITHER"
+              },
+              "messageConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MonitorMessageCondition"
+                },
+                "maxItems": 10,
+                "description": "Conditions on the number of messages, joined by AND: the metric applies only when every condition holds. The messages of the turns that the evaluation scores count: the whole session, or only the evaluated turn in an evaluation of one turn. A list no session can meet is refused, such as messages above 5 with messages at most 3, or more user messages than the messages allow: `messages` counts the user messages too. Omitted or empty means no such rule: a metric has no default condition, unlike a monitor.",
+                "example": [
+                  {
+                    "count": "user_messages",
+                    "operator": "gte",
+                    "value": 2
+                  }
+                ]
               }
             },
-            "required": [
-              "metadataConditions"
-            ],
             "additionalProperties": false,
-            "description": "Which sessions the metric applies to, by the values the session holds. When a session in the scope fails a condition, the metric gets a SKIPPED evaluation with `skipCause` NOT_APPLICABLE: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. The rules run before every other check, for every kind of metric. Omitted or null, a new metric has none and a revision keeps the rules of the revision it comes from. An object replaces the whole rule set, and an empty `metadataConditions` removes it. Fixed at create: a change creates a revision."
+            "description": "Which sessions the metric applies to, by the values the session holds, the words of its turns and its number of messages. When a session in the scope does not meet every rule, the metric gets a SKIPPED evaluation: nothing is scored and no credits are spent, and a score sent for a self-hosted metric is not stored. Its `skipCause` is NOT_APPLICABLE and the skip is final. In an evaluation of one turn, the rules on words and on the number of messages read that turn alone, and the rules on metadata still read the session. The rules cover every kind of metric and run before the AI check. Omitted or null, a new metric has none and a revision keeps the rules of the revision it comes from. An object replaces the whole rule set: one that sends only `filterQuery` and `filterTarget` also removes the `metadataConditions` of that revision. An object must hold at least one rule field, and removes the rule set when every word query and target it sends is null and every list it sends is empty. Fixed at create: a change creates a revision."
           },
           "decisionQuestion": {
             "type": "object",
@@ -13044,43 +13625,6 @@
           "judgePrompt",
           "evaluationParams",
           "description"
-        ]
-      },
-      "MonitorMessageCondition": {
-        "type": "object",
-        "properties": {
-          "count": {
-            "type": "string",
-            "enum": [
-              "messages",
-              "user_messages"
-            ],
-            "description": "`messages` counts each non-empty turn input and each non-empty turn output; `user_messages` counts non-empty turn inputs only. An input of `{}`, `{\"user_message\": null}` or `{\"user_message\": \"\"}` and an output of `{}`, `{\"assistant_message\": null}` or `{\"assistant_message\": \"\"}` count as empty. A blank `user_message` or `assistant_message` beside another key counts.",
-            "example": "messages"
-          },
-          "operator": {
-            "type": "string",
-            "enum": [
-              "lt",
-              "lte",
-              "eq",
-              "gte",
-              "gt"
-            ],
-            "description": "lt, lte, eq, gte, gt.",
-            "example": "gt"
-          },
-          "value": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 200,
-            "example": 1
-          }
-        },
-        "required": [
-          "count",
-          "operator",
-          "value"
         ]
       },
       "MonitorFamily": {
