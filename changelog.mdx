@@ -6,6 +6,10 @@ icon: "newspaper"
 
 <Update label="Unreleased">
 
+## Credit Warning Saves the Number You Typed
+
+A credit warning threshold typed with an exponent, such as `1e3`, now saves 1000 in the organization's general settings. Before, it saved 1.
+
 ## Model retirement emails are no longer lost
 
 If the mail provider is unavailable, the email about a retiring or retired evaluator model is now retried for about a day, so you still get it.
@@ -37,6 +41,20 @@ A run with many voice test cases starts several calls at once. Right after a res
 ## OAuth 2.0 Client Credentials in Endpoint Connections
 
 An endpoint connection can now log in to your identity provider: choose the `OAUTH2_CLIENT_CREDENTIALS` authentication type and give the token URL, the client ID and the client secret. Galtea asks for the token, renews it before it expires, and sends it to your agent on every call. Set it in the dashboard, the SDK (`oauth_token_url`, `oauth_client_id`, `oauth_client_secret`) or the CLI, and use Test Connection to see whether your provider gave a token. See [OAuth 2.0 Client Credentials](/concepts/product/endpoint-connection-configuration#oauth-client-credentials).
+
+## Stream Presets Show Your Agent's Tool Calls and Widgets
+
+A [stream preset](/concepts/product/endpoint-connection-configuration#stream-presets) now also creates the [spans](/concepts/product/version/session/span) of its agent stack, such as tool calls. The OpenAI ChatKit preset also adds each widget to the output, and a widget past a [limit](/concepts/product/endpoint-connection-configuration#widget-limits) fails the turn.
+
+**This changes connections that already use a preset**, from their next turn: see [an example of before and after](/concepts/product/endpoint-connection-configuration#what-a-preset-adds). To keep the old result, use `CUSTOM` with the settings of the preset.
+
+## Score the Widgets of Your Agent's Reply
+
+An Endpoint Connection can now add the widgets of a reply, such as cards or buttons, to the output of the trace. Add [Widget Rules](/concepts/product/endpoint-connection-configuration#widgets-in-the-output) in the connection form, with `widgetRules` in the API, or with `widget_rules` in the Python SDK. Metrics, reviewers and the simulated user then read the whole reply of your agent, and an answer that is only a widget no longer fails.
+
+## Turn the Tool Calls in Your Agent's Reply Into Spans
+
+An Endpoint Connection can now create [spans](/concepts/product/version/session/span) from the reply of your agent. Add [Span Rules](/concepts/product/endpoint-connection-configuration#span-rules) in the connection form, with `spanRules` in the API, or with `span_rules` in the Python SDK, and you see each tool call with its input and output. **Test Connection** shows the spans before you run.
 
 ## Assistant Lists Show the Real Total
 

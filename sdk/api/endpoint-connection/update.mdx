@@ -95,7 +95,7 @@ endpoint_connection = galtea.endpoint_connections.update(
   </Requires>
 </ResponseField>
 <ResponseField name="stream_assembly" type="StreamAssembly" optional>
-  New stream assembly settings: a named preset alone, or `CUSTOM` with `text_path` and `mode`. `CUSTOM` takes the same fields as [`create`](/sdk/api/endpoint-connection/create), such as `error_event` and `quiet_period_seconds`. `GET /endpointConnections/streamPresets` lists every preset with its settings. See [Stream Presets](/concepts/product/endpoint-connection-configuration#stream-presets). It replaces the stored settings, so a setting you leave out (or set to `None`) is removed. A preset must match its stream format, so send `stream_format` too when you change the format.
+  New stream assembly settings: a named preset alone, or `CUSTOM` with `text_path` and `mode`. `CUSTOM` takes the same fields as [`create`](/sdk/api/endpoint-connection/create), such as `error_event` and `quiet_period_seconds`. `GET /endpointConnections/streamPresets` lists every preset with its settings and its rules. See [Stream Presets](/concepts/product/endpoint-connection-configuration#stream-presets). It replaces the stored settings, so a setting you leave out (or set to `None`) is removed. A preset must match its stream format, so send `stream_format` too when you change the format.
 
   <Requires sdk=">5.20">
   </Requires>
@@ -122,6 +122,12 @@ endpoint_connection = galtea.endpoint_connections.update(
   New PEM CA certificate to trust. Pass `None` to remove it.
 
   <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="span_rules" type="list[SpanRule]" optional>
+  New list of rules that turn items of the reply into spans, with the same fields as in [Create](/sdk/api/endpoint-connection/create). It replaces the stored list; pass an empty list to remove every rule that you wrote. At most 20 rules, and only for `CONVERSATION` type. See [Span Rules](/concepts/product/endpoint-connection-configuration#span-rules).
+
+  <Requires sdk=">5.33">
   </Requires>
 </ResponseField>
 <ResponseField name="oauth_token_url" type="string" optional>
@@ -156,6 +162,12 @@ endpoint_connection = galtea.endpoint_connections.update(
 </ResponseField>
 <ResponseField name="oauth_audience" type="string" optional>
   New audience. Pass `None` to remove it.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="widget_rules" type="list[WidgetRule]" optional>
+  New list of rules that add the widgets of the reply to the output, with the same fields as in [Create](/sdk/api/endpoint-connection/create). It replaces the stored list; pass an empty list to remove every rule that you wrote. At most 10 rules, and only for `CONVERSATION` type. See [Widgets in the Output](/concepts/product/endpoint-connection-configuration#widgets-in-the-output).
 
   <Requires sdk=">5.33">
   </Requires>

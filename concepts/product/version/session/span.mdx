@@ -21,6 +21,8 @@ Spans are **always linked to a [trace](/concepts/product/version/session/trace)*
 
 Spans can also be ingested directly from OpenTelemetry spans; see [Send OpenTelemetry Traces to Galtea](/sdk/tutorials/send-opentelemetry-traces-to-galtea).
 
+When Galtea calls your agent through an [endpoint connection](/concepts/product/endpoint-connection), it can also create spans from the reply. [Span rules](/concepts/product/endpoint-connection-configuration#span-rules) read the tool calls in the events of a stream or in a JSON answer.
+
 <Note>
   **This entity was called Trace before SDK 5.0.0.** The name `galtea.traces` now belongs to the
   [Trace](/concepts/product/version/session/trace), so span code must move to `galtea.spans`. See
@@ -93,7 +95,7 @@ Galtea reads the type you sent and never the span name, so a step you called `se
 
 A span you send with no type at all becomes **SPAN** too. The one exception is an OpenTelemetry span, where Galtea falls back to the span kind your own platform declares. See [Send OpenTelemetry traces to Galtea](/sdk/tutorials/send-opentelemetry-traces-to-galtea) for that order.
 
-A span is dropped only when its **data** is invalid, for example an empty name or a negative latency. One dropped span never costs the others sent with it, and the count appears on the [trace](/concepts/product/version/session/trace) so you can see it without reading a log.
+A span is dropped when its **data** is invalid, for example an empty name or a negative latency. [Span rules](/concepts/product/endpoint-connection-configuration#items-that-give-no-span) also drop an item that gives no valid span, and each span past their limit. The count leaves out an item of a [stream preset](/concepts/product/endpoint-connection-configuration#what-a-preset-adds) with no name. One dropped span never costs the others sent with it, and the count appears on the [trace](/concepts/product/version/session/trace) so you can see it without reading a log.
 
 ### Retrieval context in RETRIEVER spans
 

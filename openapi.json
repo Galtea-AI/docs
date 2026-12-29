@@ -3698,6 +3698,129 @@
             "default": [],
             "description": "Responses that mean the agent closed the conversation on its own. Only a CONVERSATION connection accepts rules. A rule matches a response with its status code and, when bodyMatch is set, a response body whose first JSONPath match equals the expected value as text. The rules are checked before the retry policy, and a matching response is never retried, even when its status code is in retryableStatusCodes. A matching 2xx response with an agent output keeps its turn as the last one, on any turn and in a single-turn test. A matching response with no agent output (a non-2xx response, or a 2xx response with no output) removes the rejected turn on a later turn of a scenario test. In both cases the session completes with the turns so far and is evaluated, with the stopping reason \"The agent ended the conversation (HTTP <code>)\". A match with no agent output on the first turn, or on a single-turn test, still fails the session. An empty list keeps the default behaviour."
           },
+          "spanRules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match is one item. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused, in every path of a rule.",
+                  "example": "$.byEvent.client_effect[*]"
+                },
+                "when": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "JSONPath inside the item, to one value.",
+                      "example": "$.name"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "Expected value, compared as text: \"3\" matches the number 3, and \"true\" the boolean. An object, an array or null never matches.",
+                      "example": "tool_trace"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional: reads only the items whose value at the path equals the expected one."
+                },
+                "id": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "JSONPath inside the item to the id that the items of one span share. Rules may use different paths.",
+                  "example": "$.toolCallId"
+                },
+                "name": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span name: a path or a fixed value. Required, except in a rule with id when another such rule gives the name.",
+                  "example": "$.data.tool"
+                },
+                "type": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span type: a path, or a fixed type such as TOOL or EVENT. SPAN when absent.",
+                  "example": "TOOL"
+                },
+                "input": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span input: a path or a fixed value.",
+                  "example": "$.data.args"
+                },
+                "output": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span output: a path or a fixed value.",
+                  "example": "$.data.result"
+                },
+                "mode": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "APPEND",
+                    "LAST",
+                    null
+                  ],
+                  "description": "How the input and the output build when several items with one id give them. LAST, the default, keeps the last value. APPEND joins the texts in arrival order, for an agent that streams them in pieces, and stores the result as JSON when it is an object or an array within the limits of the reply, else as text. A whole value from a LAST rule replaces the pieces before it. Needs id.",
+                  "example": "APPEND"
+                }
+              },
+              "required": [
+                "items"
+              ]
+            },
+            "maxItems": 20,
+            "default": [],
+            "description": "Rules that turn items of a reply into spans of the turn, beside the spans of the \"traces\" output mapping. Only a CONVERSATION connection accepts rules. \"items\" finds the items in the reply: the assembled { text, byEvent, final, json } object of a stream, or a plain JSON answer. \"when\" keeps the items with one expected value. Each span field is a path inside the item when it starts with $, and a fixed value otherwise. Items that share the value of \"id\" form one span, across rules, such as a tool call and its result. A number in \"id\" is a position that the next model call uses again, so a new name starts a new span; a text names one call. \"mode\" says how an input or output that arrives in several items builds. An item that matches and gives no valid span adds one to the droppedSpanCount of the turn, and an item that does not match adds nothing. A turn stores at most 1000 spans from rules, and its rules match at most 20000 items. The size of their inputs and outputs, and the objects and lists in them, are limited too. Past a limit the reply is kept and droppedSpanCount grows. A named streamAssembly preset adds its own rules: a span of these rules replaces the whole span of the preset that starts with an item it read. An empty list creates only the spans of the preset, if any."
+          },
+          "widgetRules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match that is an object or a list, or text that holds one as JSON, is one widget. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused.",
+                  "example": "$.byEvent['thread.item.done'][*].item.widget"
+                },
+                "omitKeys": {
+                  "type": "array",
+                  "nullable": true,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "maxItems": 100,
+                  "description": "Key names to leave out of the widget, with their values, at any depth. Each name is compared exactly. Use it for design keys and for inline images.",
+                  "example": [
+                    "padding",
+                    "gap"
+                  ]
+                }
+              },
+              "required": [
+                "path"
+              ]
+            },
+            "maxItems": 10,
+            "default": [],
+            "description": "Rules that add the widgets of a reply to the output of the turn. Only a CONVERSATION connection accepts rules. \"path\" finds each widget in the reply: the assembled { text, byEvent, final, json } object of a stream, or a plain JSON answer. The output is the text of the reply, a blank line, and each widget as minified JSON in a json code fence. A reply with a widget and no text gives the widget alone. A turn fails when its widgets pass a size limit; the output is never cut. A named streamAssembly preset can add its own rule: a rule of this list on the same widget replaces it, so use the same path to change omitKeys. An empty list adds only the widgets of the preset, if any."
+          },
           "streamFormat": {
             "type": "string",
             "nullable": true,
@@ -3775,7 +3898,7 @@
               }
             },
             "additionalProperties": false,
-            "description": "How a streamed reply becomes one object { text, byEvent, final, json } that the output mapping reads. Required when streamFormat is set, and refused without it. Unknown keys are refused. There are two ways to fill it. A named preset fills every other field: send it with streamFormat and no other streamAssembly field. CUSTOM, or no preset, takes the fields from you: use it for an agent stack with no preset, or to change one setting of a preset. GET /endpointConnections/streamPresets lists the presets and their settings."
+            "description": "How a streamed reply becomes one object { text, byEvent, final, json } that the output mapping reads. Required when streamFormat is set, and refused without it. Unknown keys are refused. There are two ways to fill it. A named preset fills every other field: send it with streamFormat and no other streamAssembly field. CUSTOM, or no preset, takes the fields from you: use it for an agent stack with no preset, or to change one setting of a preset. A named preset also adds span rules, and OPENAI_CHATKIT a widget rule, to a CONVERSATION connection. CUSTOM adds none. GET /endpointConnections/streamPresets lists the presets with their settings and rules."
           },
           "grpcSchema": {
             "type": "object",
@@ -4147,6 +4270,131 @@
             "default": [],
             "description": "Responses that mean the agent closed the conversation on its own. Only a CONVERSATION connection accepts rules. A rule matches a response with its status code and, when bodyMatch is set, a response body whose first JSONPath match equals the expected value as text. The rules are checked before the retry policy, and a matching response is never retried, even when its status code is in retryableStatusCodes. A matching 2xx response with an agent output keeps its turn as the last one, on any turn and in a single-turn test. A matching response with no agent output (a non-2xx response, or a 2xx response with no output) removes the rejected turn on a later turn of a scenario test. In both cases the session completes with the turns so far and is evaluated, with the stopping reason \"The agent ended the conversation (HTTP <code>)\". A match with no agent output on the first turn, or on a single-turn test, still fails the session. An empty list keeps the default behaviour."
           },
+          "spanRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match is one item. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused, in every path of a rule.",
+                  "example": "$.byEvent.client_effect[*]"
+                },
+                "when": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "JSONPath inside the item, to one value.",
+                      "example": "$.name"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "Expected value, compared as text: \"3\" matches the number 3, and \"true\" the boolean. An object, an array or null never matches.",
+                      "example": "tool_trace"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional: reads only the items whose value at the path equals the expected one."
+                },
+                "id": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "JSONPath inside the item to the id that the items of one span share. Rules may use different paths.",
+                  "example": "$.toolCallId"
+                },
+                "name": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span name: a path or a fixed value. Required, except in a rule with id when another such rule gives the name.",
+                  "example": "$.data.tool"
+                },
+                "type": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span type: a path, or a fixed type such as TOOL or EVENT. SPAN when absent.",
+                  "example": "TOOL"
+                },
+                "input": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span input: a path or a fixed value.",
+                  "example": "$.data.args"
+                },
+                "output": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span output: a path or a fixed value.",
+                  "example": "$.data.result"
+                },
+                "mode": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "APPEND",
+                    "LAST",
+                    null
+                  ],
+                  "description": "How the input and the output build when several items with one id give them. LAST, the default, keeps the last value. APPEND joins the texts in arrival order, for an agent that streams them in pieces, and stores the result as JSON when it is an object or an array within the limits of the reply, else as text. A whole value from a LAST rule replaces the pieces before it. Needs id.",
+                  "example": "APPEND"
+                }
+              },
+              "required": [
+                "items"
+              ]
+            },
+            "maxItems": 20,
+            "default": [],
+            "description": "Rules that turn items of a reply into spans of the turn, beside the spans of the \"traces\" output mapping. Only a CONVERSATION connection accepts rules. \"items\" finds the items in the reply: the assembled { text, byEvent, final, json } object of a stream, or a plain JSON answer. \"when\" keeps the items with one expected value. Each span field is a path inside the item when it starts with $, and a fixed value otherwise. Items that share the value of \"id\" form one span, across rules, such as a tool call and its result. A number in \"id\" is a position that the next model call uses again, so a new name starts a new span; a text names one call. \"mode\" says how an input or output that arrives in several items builds. An item that matches and gives no valid span adds one to the droppedSpanCount of the turn, and an item that does not match adds nothing. A turn stores at most 1000 spans from rules, and its rules match at most 20000 items. The size of their inputs and outputs, and the objects and lists in them, are limited too. Past a limit the reply is kept and droppedSpanCount grows. A named streamAssembly preset adds its own rules: a span of these rules replaces the whole span of the preset that starts with an item it read. An empty list creates only the spans of the preset, if any."
+          },
+          "widgetRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match that is an object or a list, or text that holds one as JSON, is one widget. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused.",
+                  "example": "$.byEvent['thread.item.done'][*].item.widget"
+                },
+                "omitKeys": {
+                  "type": "array",
+                  "nullable": true,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "maxItems": 100,
+                  "description": "Key names to leave out of the widget, with their values, at any depth. Each name is compared exactly. Use it for design keys and for inline images.",
+                  "example": [
+                    "padding",
+                    "gap"
+                  ]
+                }
+              },
+              "required": [
+                "path"
+              ]
+            },
+            "maxItems": 10,
+            "default": [],
+            "description": "Rules that add the widgets of a reply to the output of the turn. Only a CONVERSATION connection accepts rules. \"path\" finds each widget in the reply: the assembled { text, byEvent, final, json } object of a stream, or a plain JSON answer. The output is the text of the reply, a blank line, and each widget as minified JSON in a json code fence. A reply with a widget and no text gives the widget alone. A turn fails when its widgets pass a size limit; the output is never cut. A named streamAssembly preset can add its own rule: a rule of this list on the same widget replaces it, so use the same path to change omitKeys. An empty list adds only the widgets of the preset, if any."
+          },
           "streamFormat": {
             "type": "string",
             "nullable": true,
@@ -4224,7 +4472,7 @@
               }
             },
             "additionalProperties": false,
-            "description": "How a streamed reply becomes one object { text, byEvent, final, json } that the output mapping reads. Required when streamFormat is set, and refused without it. Unknown keys are refused. There are two ways to fill it. A named preset fills every other field: send it with streamFormat and no other streamAssembly field. CUSTOM, or no preset, takes the fields from you: use it for an agent stack with no preset, or to change one setting of a preset. GET /endpointConnections/streamPresets lists the presets and their settings."
+            "description": "How a streamed reply becomes one object { text, byEvent, final, json } that the output mapping reads. Required when streamFormat is set, and refused without it. Unknown keys are refused. There are two ways to fill it. A named preset fills every other field: send it with streamFormat and no other streamAssembly field. CUSTOM, or no preset, takes the fields from you: use it for an agent stack with no preset, or to change one setting of a preset. A named preset also adds span rules, and OPENAI_CHATKIT a widget rule, to a CONVERSATION connection. CUSTOM adds none. GET /endpointConnections/streamPresets lists the presets with their settings and rules."
           },
           "grpcSchema": {
             "type": "object",
@@ -4421,6 +4669,129 @@
               }
             ]
           },
+          "spanRules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match is one item. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused, in every path of a rule.",
+                  "example": "$.byEvent.client_effect[*]"
+                },
+                "when": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "JSONPath inside the item, to one value.",
+                      "example": "$.name"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "Expected value, compared as text: \"3\" matches the number 3, and \"true\" the boolean. An object, an array or null never matches.",
+                      "example": "tool_trace"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional: reads only the items whose value at the path equals the expected one."
+                },
+                "id": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "JSONPath inside the item to the id that the items of one span share. Rules may use different paths.",
+                  "example": "$.toolCallId"
+                },
+                "name": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span name: a path or a fixed value. Required, except in a rule with id when another such rule gives the name.",
+                  "example": "$.data.tool"
+                },
+                "type": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span type: a path, or a fixed type such as TOOL or EVENT. SPAN when absent.",
+                  "example": "TOOL"
+                },
+                "input": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span input: a path or a fixed value.",
+                  "example": "$.data.args"
+                },
+                "output": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span output: a path or a fixed value.",
+                  "example": "$.data.result"
+                },
+                "mode": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "APPEND",
+                    "LAST",
+                    null
+                  ],
+                  "description": "How the input and the output build when several items with one id give them. LAST, the default, keeps the last value. APPEND joins the texts in arrival order, for an agent that streams them in pieces, and stores the result as JSON when it is an object or an array within the limits of the reply, else as text. A whole value from a LAST rule replaces the pieces before it. Needs id.",
+                  "example": "APPEND"
+                }
+              },
+              "required": [
+                "items"
+              ]
+            },
+            "maxItems": 20,
+            "default": [],
+            "description": "The rules the preset adds to a CONVERSATION connection, in the shape of its spanRules. A span of a rule of the connection replaces the whole span of the preset that starts with an item it read. A tool call can appear twice when the agent also sends its own spans. To change them, send your own list with the preset CUSTOM."
+          },
+          "widgetRules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match that is an object or a list, or text that holds one as JSON, is one widget. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused.",
+                  "example": "$.byEvent['thread.item.done'][*].item.widget"
+                },
+                "omitKeys": {
+                  "type": "array",
+                  "nullable": true,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "maxItems": 100,
+                  "description": "Key names to leave out of the widget, with their values, at any depth. Each name is compared exactly. Use it for design keys and for inline images.",
+                  "example": [
+                    "padding",
+                    "gap"
+                  ]
+                }
+              },
+              "required": [
+                "path"
+              ]
+            },
+            "maxItems": 10,
+            "default": [],
+            "description": "The rules the preset adds to a CONVERSATION connection, in the shape of its widgetRules. A rule of the connection replaces the one of the preset for each widget that both find. The content of a chart is copied whole, although omitKeys can name a key in it. A text that such a widget streams appears inside the widget and not in the text of the output."
+          },
           "sourceUrl": {
             "type": "string",
             "description": "The vendor documentation the settings come from.",
@@ -4429,7 +4800,7 @@
           "readOn": {
             "type": "string",
             "description": "The day the vendor documentation was read, as an ISO date.",
-            "example": "2026-11-20"
+            "example": "2026-12-25"
           }
         },
         "required": [
@@ -4438,6 +4809,8 @@
           "description",
           "streamFormat",
           "assembly",
+          "spanRules",
+          "widgetRules",
           "sourceUrl",
           "readOn"
         ]
@@ -4456,6 +4829,12 @@
             "nullable": true,
             "description": "Required without an ID: the product the connection would be saved under. The test needs permission to create a connection for it: an unknown product is a 404, a product the caller may not create a connection for is a 403. With an ID, it may be omitted, and any other value than the stored product is a 400.",
             "example": "product_123"
+          },
+          "type": {
+            "type": "string",
+            "nullable": true,
+            "description": "The type the connection would be saved with, used without an ID. Only a CONVERSATION connection has span and widget rules, and an omitted type is tested as one. With an ID, the stored type applies.",
+            "example": "CONVERSATION"
           },
           "url": {
             "type": "string",
@@ -4553,6 +4932,131 @@
             "type": "string",
             "nullable": true,
             "description": "GRPC only: a PEM CA certificate to trust besides the public roots. With an ID, the stored one applies when omitted, and a blank value tests without it."
+          },
+          "spanRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match is one item. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused, in every path of a rule.",
+                  "example": "$.byEvent.client_effect[*]"
+                },
+                "when": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "JSONPath inside the item, to one value.",
+                      "example": "$.name"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "Expected value, compared as text: \"3\" matches the number 3, and \"true\" the boolean. An object, an array or null never matches.",
+                      "example": "tool_trace"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional: reads only the items whose value at the path equals the expected one."
+                },
+                "id": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "JSONPath inside the item to the id that the items of one span share. Rules may use different paths.",
+                  "example": "$.toolCallId"
+                },
+                "name": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span name: a path or a fixed value. Required, except in a rule with id when another such rule gives the name.",
+                  "example": "$.data.tool"
+                },
+                "type": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span type: a path, or a fixed type such as TOOL or EVENT. SPAN when absent.",
+                  "example": "TOOL"
+                },
+                "input": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span input: a path or a fixed value.",
+                  "example": "$.data.args"
+                },
+                "output": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span output: a path or a fixed value.",
+                  "example": "$.data.result"
+                },
+                "mode": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "APPEND",
+                    "LAST",
+                    null
+                  ],
+                  "description": "How the input and the output build when several items with one id give them. LAST, the default, keeps the last value. APPEND joins the texts in arrival order, for an agent that streams them in pieces, and stores the result as JSON when it is an object or an array within the limits of the reply, else as text. A whole value from a LAST rule replaces the pieces before it. Needs id.",
+                  "example": "APPEND"
+                }
+              },
+              "required": [
+                "items"
+              ]
+            },
+            "maxItems": 20,
+            "default": [],
+            "description": "Rules that turn items of the reply into spans, with the same keys as on a save. The result is returned in `spans`. With an ID, the stored rules apply when omitted, and an empty list tests without your rules. A named preset still adds its own."
+          },
+          "widgetRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match that is an object or a list, or text that holds one as JSON, is one widget. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused.",
+                  "example": "$.byEvent['thread.item.done'][*].item.widget"
+                },
+                "omitKeys": {
+                  "type": "array",
+                  "nullable": true,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "maxItems": 100,
+                  "description": "Key names to leave out of the widget, with their values, at any depth. Each name is compared exactly. Use it for design keys and for inline images.",
+                  "example": [
+                    "padding",
+                    "gap"
+                  ]
+                }
+              },
+              "required": [
+                "path"
+              ]
+            },
+            "maxItems": 10,
+            "default": [],
+            "description": "Rules that add the widgets of the reply to the output, with the same keys as on a save. The result is in `extractedOutput.output`. Widgets need an `outputMapping` in the request, also with an ID: a test without one returns no widget and no widget error. With an ID, the stored rules apply when omitted, and an empty list tests without your rules. A named preset still adds its own."
           },
           "oauthTokenUrl": {
             "type": "string",
@@ -4930,6 +5434,131 @@
             "default": [],
             "description": "Responses that mean the agent closed the conversation on its own. Only a CONVERSATION connection accepts rules. A rule matches a response with its status code and, when bodyMatch is set, a response body whose first JSONPath match equals the expected value as text. The rules are checked before the retry policy, and a matching response is never retried, even when its status code is in retryableStatusCodes. A matching 2xx response with an agent output keeps its turn as the last one, on any turn and in a single-turn test. A matching response with no agent output (a non-2xx response, or a 2xx response with no output) removes the rejected turn on a later turn of a scenario test. In both cases the session completes with the turns so far and is evaluated, with the stopping reason \"The agent ended the conversation (HTTP <code>)\". A match with no agent output on the first turn, or on a single-turn test, still fails the session. An empty list keeps the default behaviour."
           },
+          "spanRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match is one item. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused, in every path of a rule.",
+                  "example": "$.byEvent.client_effect[*]"
+                },
+                "when": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "JSONPath inside the item, to one value.",
+                      "example": "$.name"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "Expected value, compared as text: \"3\" matches the number 3, and \"true\" the boolean. An object, an array or null never matches.",
+                      "example": "tool_trace"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional: reads only the items whose value at the path equals the expected one."
+                },
+                "id": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "JSONPath inside the item to the id that the items of one span share. Rules may use different paths.",
+                  "example": "$.toolCallId"
+                },
+                "name": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span name: a path or a fixed value. Required, except in a rule with id when another such rule gives the name.",
+                  "example": "$.data.tool"
+                },
+                "type": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span type: a path, or a fixed type such as TOOL or EVENT. SPAN when absent.",
+                  "example": "TOOL"
+                },
+                "input": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span input: a path or a fixed value.",
+                  "example": "$.data.args"
+                },
+                "output": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 255,
+                  "description": "Span output: a path or a fixed value.",
+                  "example": "$.data.result"
+                },
+                "mode": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "APPEND",
+                    "LAST",
+                    null
+                  ],
+                  "description": "How the input and the output build when several items with one id give them. LAST, the default, keeps the last value. APPEND joins the texts in arrival order, for an agent that streams them in pieces, and stores the result as JSON when it is an object or an array within the limits of the reply, else as text. A whole value from a LAST rule replaces the pieces before it. Needs id.",
+                  "example": "APPEND"
+                }
+              },
+              "required": [
+                "items"
+              ]
+            },
+            "maxItems": 20,
+            "default": [],
+            "description": "Rules that turn items of a reply into spans of the turn, beside the spans of the \"traces\" output mapping. Only a CONVERSATION connection accepts rules. \"items\" finds the items in the reply: the assembled { text, byEvent, final, json } object of a stream, or a plain JSON answer. \"when\" keeps the items with one expected value. Each span field is a path inside the item when it starts with $, and a fixed value otherwise. Items that share the value of \"id\" form one span, across rules, such as a tool call and its result. A number in \"id\" is a position that the next model call uses again, so a new name starts a new span; a text names one call. \"mode\" says how an input or output that arrives in several items builds. An item that matches and gives no valid span adds one to the droppedSpanCount of the turn, and an item that does not match adds nothing. A turn stores at most 1000 spans from rules, and its rules match at most 20000 items. The size of their inputs and outputs, and the objects and lists in them, are limited too. Past a limit the reply is kept and droppedSpanCount grows. A named streamAssembly preset adds its own rules: a span of these rules replaces the whole span of the preset that starts with an item it read. An empty list creates only the spans of the preset, if any."
+          },
+          "widgetRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "description": "JSONPath over the reply, starting with $. Each match that is an object or a list, or text that holds one as JSON, is one widget. It holds names, indexes and [*]; filters, \"..\", unions and slices are refused.",
+                  "example": "$.byEvent['thread.item.done'][*].item.widget"
+                },
+                "omitKeys": {
+                  "type": "array",
+                  "nullable": true,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "maxItems": 100,
+                  "description": "Key names to leave out of the widget, with their values, at any depth. Each name is compared exactly. Use it for design keys and for inline images.",
+                  "example": [
+                    "padding",
+                    "gap"
+                  ]
+                }
+              },
+              "required": [
+                "path"
+              ]
+            },
+            "maxItems": 10,
+            "default": [],
+            "description": "Rules that add the widgets of a reply to the output of the turn. Only a CONVERSATION connection accepts rules. \"path\" finds each widget in the reply: the assembled { text, byEvent, final, json } object of a stream, or a plain JSON answer. The output is the text of the reply, a blank line, and each widget as minified JSON in a json code fence. A reply with a widget and no text gives the widget alone. A turn fails when its widgets pass a size limit; the output is never cut. A named streamAssembly preset can add its own rule: a rule of this list on the same widget replaces it, so use the same path to change omitKeys. An empty list adds only the widgets of the preset, if any."
+          },
           "streamFormat": {
             "type": "string",
             "nullable": true,
@@ -5007,7 +5636,7 @@
               }
             },
             "additionalProperties": false,
-            "description": "How a streamed reply becomes one object { text, byEvent, final, json } that the output mapping reads. Required when streamFormat is set, and refused without it. Unknown keys are refused. There are two ways to fill it. A named preset fills every other field: send it with streamFormat and no other streamAssembly field. CUSTOM, or no preset, takes the fields from you: use it for an agent stack with no preset, or to change one setting of a preset. GET /endpointConnections/streamPresets lists the presets and their settings."
+            "description": "How a streamed reply becomes one object { text, byEvent, final, json } that the output mapping reads. Required when streamFormat is set, and refused without it. Unknown keys are refused. There are two ways to fill it. A named preset fills every other field: send it with streamFormat and no other streamAssembly field. CUSTOM, or no preset, takes the fields from you: use it for an agent stack with no preset, or to change one setting of a preset. A named preset also adds span rules, and OPENAI_CHATKIT a widget rule, to a CONVERSATION connection. CUSTOM adds none. GET /endpointConnections/streamPresets lists the presets with their settings and rules."
           },
           "grpcSchema": {
             "type": "object",
@@ -38232,7 +38861,7 @@
                     },
                     "extractionError": {
                       "type": "string",
-                      "description": "Why the output mapping could not be applied."
+                      "description": "Why the output mapping or a widget rule could not be applied."
                     },
                     "streamTruncated": {
                       "type": "boolean",
@@ -38241,6 +38870,143 @@
                     "timeToFirstToken": {
                       "type": "number",
                       "description": "Milliseconds from the start of the request to the first chunk of the streamed reply that carried text, as on a turn. Absent when the reply did not stream or carried no text."
+                    },
+                    "spans": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "CONNECTION",
+                              "PRESET"
+                            ],
+                            "description": "Whose rule created the span: CONNECTION for `spanRules`, PRESET for the rules of the stream preset."
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "SPAN",
+                              "GENERATION",
+                              "EVENT",
+                              "AGENT",
+                              "TOOL",
+                              "CHAIN",
+                              "RETRIEVER",
+                              "EVALUATOR",
+                              "EMBEDDING",
+                              "GUARDRAIL"
+                            ]
+                          },
+                          "inputData": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "nullable": true
+                                }
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "nullable": true
+                                }
+                              },
+                              {
+                                "nullable": true
+                              }
+                            ]
+                          },
+                          "outputData": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "nullable": true
+                                }
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "nullable": true
+                                }
+                              },
+                              {
+                                "nullable": true
+                              }
+                            ]
+                          },
+                          "startTime": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "When the first event of the span arrived."
+                          },
+                          "endTime": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time",
+                            "description": "When the last event of a span with several events arrived. Null for any other span."
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "name",
+                          "type",
+                          "inputData",
+                          "outputData",
+                          "startTime",
+                          "endTime"
+                        ]
+                      },
+                      "description": "The first spans that `spanRules` and the rules of the stream preset created from the reply, in arrival order. A test stores none. For an input or output of more than 10,000 characters, it shows the start and the total length. Absent when there is no span rule or the call failed."
+                    },
+                    "spanCount": {
+                      "type": "integer",
+                      "description": "Every span the rules created. `spans` holds the first ones."
+                    },
+                    "spanRefusals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "CONNECTION",
+                              "PRESET"
+                            ],
+                            "description": "Whose rule it is: CONNECTION for `spanRules`, PRESET for the rules of the stream preset."
+                          },
+                          "ruleIndex": {
+                            "type": "integer",
+                            "description": "The position of the rule in the list of its source, from 0."
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "description": "What this reason adds to the `droppedSpanCount` of a turn."
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "ruleIndex",
+                          "reason",
+                          "count"
+                        ]
+                      },
+                      "description": "Why some items of the reply gave no span, by rule. Empty when every matched item gave one."
                     },
                     "oauthToken": {
                       "type": "object",

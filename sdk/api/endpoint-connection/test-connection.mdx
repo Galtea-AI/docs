@@ -13,13 +13,22 @@ Returns a `TestConnectionResult` object containing:
 - `latency` (float): Round-trip latency in milliseconds.
 - `response` (any): The raw response body from the endpoint. On a [streamed](/concepts/product/endpoint-connection-configuration#streamed-replies) connection, the body of a `2xx` reply is the joined object (`text`, `byEvent`, `final`, `json`).
 - `error` (string | None): Error message if the request failed.
-- `extracted_output` (dict | None): Values extracted via `output_mapping`, if provided.
+- `extracted_output` (dict | None): Values extracted via `output_mapping`, if provided. With [widget rules](/concepts/product/endpoint-connection-configuration#widgets-in-the-output), `output` also holds the widgets, after the text.
 - `extraction_error` (string | None): Error message if extraction failed.
 - `stream_truncated` (bool | None): `True` when a streamed reply closed before its terminal event, so `response` and `extracted_output` hold the partial reply, and `success` stays `True`. `None` when the reply was complete, or when the API does not report it. A stream that stalls or sends its error event gives `success` `False` and an `error` text.
   <Requires sdk=">5.20">
   </Requires>
 - `time_to_first_token` (float | None): On a [streamed](/concepts/product/endpoint-connection-configuration#streamed-replies) connection, the milliseconds from the request to the first chunk that carried text. None when the reply did not stream or carried no text.
   <Requires sdk=">5.20">
+  </Requires>
+- `spans` (list[TestConnectionSpan] | None): The first 50 spans that the [span rules](/concepts/product/endpoint-connection-configuration#span-rules) of the connection and of its [preset](/concepts/product/endpoint-connection-configuration#what-a-preset-adds) created from the reply, in arrival order. An input or output of more than 10,000 characters shows its start and its total length. Each one has `name`, `type`, `input_data`, `output_data`, `start_time`, `end_time` and `source`: `CONNECTION` for your rules or `PRESET`. A test stores no span. `None` when there is no span rule or the call failed.
+  <Requires sdk=">5.33">
+  </Requires>
+- `span_count` (int | None): How many spans the rules created, with those after the first 50.
+  <Requires sdk=">5.33">
+  </Requires>
+- `span_refusals` (list[SpanRuleRefusal] | None): Why some items gave no span. Each one has the `source` of the rule, its position in the list of that source (`rule_index`, from 0), a `reason` and a `count`. Empty when every matched item gave a span.
+  <Requires sdk=">5.33">
   </Requires>
 - `oauth_token` (OauthTokenResult | None): On a connection with [OAuth 2.0 client credentials](/concepts/product/endpoint-connection-configuration#oauth-client-credentials), whether your identity provider gave a token. `None` on any other connection. It holds `obtained` (bool), `error_code` (string | None), `provider_status` (int | None, the HTTP status of the provider), and `provider_error` (string | None, its standard error code, such as `invalid_client`). See [the error codes](/concepts/product/endpoint-connection-configuration#test-the-login).
   <Requires sdk=">5.33">
@@ -72,6 +81,15 @@ This method can be called in two ways:
 ```python
     test_result = galtea.endpoint_connections.test(id=streaming_connection.id)
     # On a streamed reply, test_result.response is the joined object { text, byEvent, final, json }.
+```
+
+**A connection with span rules.** The result holds the spans, and why some items gave none:
+```python
+    test_result = galtea.endpoint_connections.test(id=span_rules_connection.id)
+    for span in test_result.spans or []:
+        print(span.type, span.name, span.input_data, span.output_data)
+    for refusal in test_result.span_refusals or []:
+        print(f"{refusal.source} rule {refusal.rule_index} gave no span {refusal.count} times: {refusal.reason}")
 ```
 
 ## Parameters
@@ -166,6 +184,12 @@ This method can be called in two ways:
   <Requires sdk=">5.26">
   </Requires>
 </ResponseField>
+<ResponseField name="span_rules" type="list[SpanRule]" optional>
+  Rules that turn items of the reply into spans, with the same fields as in [Create](/sdk/api/endpoint-connection/create). The result returns the spans in `spans`. With an `id`, the stored rules apply when omitted, and an empty list tests without your rules. A named [preset](/concepts/product/endpoint-connection-configuration#what-a-preset-adds) still adds its own.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
 <ResponseField name="oauth_token_url" type="string" optional>
   The token URL of your identity provider. With an `id`, the stored value applies when omitted, here and in the next fields.
 
@@ -198,6 +222,12 @@ This method can be called in two ways:
 </ResponseField>
 <ResponseField name="oauth_audience" type="string" optional>
   The audience to ask for.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="widget_rules" type="list[WidgetRule]" optional>
+  Rules that add the widgets of the reply to the output, with the same fields as in [Create](/sdk/api/endpoint-connection/create). The result returns them in `extracted_output["output"]`, after the text. A widget past a [limit](/concepts/product/endpoint-connection-configuration#widget-limits) gives an `extraction_error`. Widgets need an `output_mapping` in the call, also with an `id`: a test without one returns no widget and no widget error. With an `id`, the stored rules apply when omitted, and an empty list tests without your rules. A named [preset](/concepts/product/endpoint-connection-configuration#what-a-preset-adds) still adds its own.
 
   <Requires sdk=">5.33">
   </Requires>

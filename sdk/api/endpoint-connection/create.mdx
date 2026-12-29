@@ -112,7 +112,7 @@ endpoint_connection = galtea.endpoint_connections.create(
 <ResponseField name="stream_assembly" type="StreamAssembly" optional>
   How a streamed reply becomes one object `{ text, byEvent, final, json }` that `output_mapping` reads, so `output` is usually `$.text`. Required when `stream_format` is set.
 
-  Use a named preset alone, for example `StreamAssembly(preset="OPENAI_CHAT_COMPLETIONS")`. The presets are `OPENAI_CHATKIT`, `OPENAI_RESPONSES`, `OPENAI_CHAT_COMPLETIONS`, `ANTHROPIC_MESSAGES`, `GOOGLE_ADK` and `VERCEL_AI_SDK`. They come from `GET /endpointConnections/streamPresets`, which also gives the stream format each preset needs and the settings it fills. A preset name that a newer API adds can be passed as a plain string.
+  Use a named preset alone, for example `StreamAssembly(preset="OPENAI_CHAT_COMPLETIONS")`. The presets are `OPENAI_CHATKIT`, `OPENAI_RESPONSES`, `OPENAI_CHAT_COMPLETIONS`, `ANTHROPIC_MESSAGES`, `GOOGLE_ADK` and `VERCEL_AI_SDK`. They come from `GET /endpointConnections/streamPresets`, which also gives the stream format each preset needs, the settings it fills and the span and widget rules it [adds](/concepts/product/endpoint-connection-configuration#what-a-preset-adds). A preset name that a newer API adds can be passed as a plain string.
 
   For any other stack, use `CUSTOM` (or no preset) with these settings:
   - `text_path`: JSONPath to the text in each chunk, for example `$.delta.text`. Required.
@@ -148,6 +148,32 @@ endpoint_connection = galtea.endpoint_connections.create(
   `GRPC` only. A PEM CA certificate that this connection trusts, in addition to the public roots, for an agent whose certificate a private CA signed.
 
   <Requires sdk=">5.26">
+  </Requires>
+</ResponseField>
+<ResponseField name="span_rules" type="list[SpanRule]" optional>
+  Rules that turn items of the reply, such as the tool events of a stream, into spans of the trace. At most 20 rules, and only for `CONVERSATION` type. Defaults to no rules. The spans of the `traces` key of `output_mapping` are stored too. See [Span Rules](/concepts/product/endpoint-connection-configuration#span-rules) for how items join, and the limits.
+
+  Each `SpanRule` has these fields. `name`, `type`, `input` and `output` hold a path inside the item when they start with `$`, and a fixed value otherwise.
+  - `items`: JSONPath of the items in the reply. Required.
+  - `when`: a `SpanRuleCondition` with a `path` inside the item and the expected value `equals`. Only the items that hold that value are read.
+  - `id`: a path to the id or the position that the items of one span share, such as a tool call and its result.
+  - `name`: the span name. Required, except in a rule with `id` when another rule with `id` gives the name.
+  - `type`: the span type, such as `TOOL`. Unset gives `SPAN`.
+  - `input`: the span input.
+  - `output`: the span output.
+  - `mode`: how the input and the output build when several items with one `id` give them. `LAST`, the default, keeps the last value. `APPEND` joins the texts, for an agent that streams them in pieces. It needs `id`.
+
+  <Requires sdk=">5.33">
+  </Requires>
+</ResponseField>
+<ResponseField name="widget_rules" type="list[WidgetRule]" optional>
+  Rules that add the widgets of the reply, such as cards or buttons, to the output of the trace, as JSON after the text. At most 10 rules, and only for `CONVERSATION` type. Defaults to no rules. See [Widgets in the Output](/concepts/product/endpoint-connection-configuration#widgets-in-the-output) for an example and the limits.
+
+  Each `WidgetRule` has these fields:
+  - `path`: JSONPath of the widgets in the reply. Required.
+  - `omit_keys`: names of the keys to leave out at any depth, such as the ones that only describe the design. At most 100.
+
+  <Requires sdk=">5.33">
   </Requires>
 </ResponseField>
 <ResponseField name="oauth_token_url" type="string" optional>
@@ -305,5 +331,61 @@ grpc_connection = galtea.endpoint_connections.create(
     # Each reply message is one chunk, as JSON with lowerCamelCase names.
     stream_assembly=StreamAssembly(text_path="$.delta", mode="APPEND"),
     grpc_schema=GrpcSchema(format=GrpcSchemaFormat.PROTO, content=agent_proto),
+)
+```
+
+## Span Rules Example
+This agent has no preset. It sends a tool call and its result in two events with one `call_id`. The two rules join them into one `TOOL` span. A named [preset](/concepts/product/endpoint-connection-configuration#what-a-preset-adds) adds the rules for the tool calls of its stack. See [Span Rules](/concepts/product/endpoint-connection-configuration#span-rules) for more examples.
+```python
+span_rules_connection = galtea.endpoint_connections.create(
+    name="span-rules-chat-api-" + run_identifier,
+    product_id=product_id,
+    url="https://api.example.com/api/chat",
+    type=EndpointConnectionType.CONVERSATION,
+    auth_type="BEARER",
+    auth_token="YOUR_AUTH_TOKEN",
+    input_template='{"message": "{{ input.user_message }}"}',
+    output_mapping={"output": "$.text"},
+    stream_format=StreamFormat.SSE,
+    stream_assembly=StreamAssembly(
+        preset=StreamAssemblyPreset.CUSTOM,
+        text_path="$.delta",
+        mode=StreamAssemblyMode.APPEND,
+        event_field="$.type",
+        text_event="text",
+        terminal_event="done",
+    ),
+    span_rules=[
+        # The call gives the name and the input of the span.
+        SpanRule(
+            items="$.byEvent.tool_call[*]",
+            id="$.call_id",
+            name="$.tool",
+            type="TOOL",
+            input="$.input",
+        ),
+        # The result has the same id, so it gives the output of the same span.
+        SpanRule(
+            items="$.byEvent.tool_result[*]",
+            id="$.call_id",
+            output="$.result",
+        ),
+    ],
+)
+```
+
+## Widget Rules Example
+This agent answers with a text and a card. The rule adds the card to the output, with no design keys.
+```python
+widget_rules_connection = galtea.endpoint_connections.create(
+    name="widget-rules-chat-api-" + run_identifier,
+    product_id=product_id,
+    url="https://api.example.com/api/chat",
+    type=EndpointConnectionType.CONVERSATION,
+    auth_type="BEARER",
+    auth_token="YOUR_AUTH_TOKEN",
+    input_template='{"message": "{{ input.user_message }}"}',
+    output_mapping={"output": "$.answer"},
+    widget_rules=[WidgetRule(path="$.widgets[*]", omit_keys=["gap", "align"])],
 )
 ```

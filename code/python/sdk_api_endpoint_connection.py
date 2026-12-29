@@ -11,10 +11,12 @@ from galtea import (
     Galtea,
     GrpcSchema,
     GrpcSchemaFormat,
+    SpanRule,
     StreamAssembly,
     StreamAssemblyMode,
     StreamAssemblyPreset,
     StreamFormat,
+    WidgetRule,
 )
 
 run_identifier = datetime.now().strftime("%Y%m%d%H%M%S%f")
@@ -189,6 +191,68 @@ assert grpc_connection.grpc_schema.format == GrpcSchemaFormat.PROTO
 assert grpc_connection.has_grpc_client_certificate is False
 galtea.endpoint_connections.delete(endpoint_connection_id=grpc_connection.id)
 
+# @start create_span_rules
+span_rules_connection = galtea.endpoint_connections.create(
+    name="span-rules-chat-api-" + run_identifier,
+    product_id=product_id,
+    url="https://api.example.com/api/chat",
+    type=EndpointConnectionType.CONVERSATION,
+    auth_type="BEARER",
+    auth_token="YOUR_AUTH_TOKEN",
+    input_template='{"message": "{{ input.user_message }}"}',
+    output_mapping={"output": "$.text"},
+    stream_format=StreamFormat.SSE,
+    stream_assembly=StreamAssembly(
+        preset=StreamAssemblyPreset.CUSTOM,
+        text_path="$.delta",
+        mode=StreamAssemblyMode.APPEND,
+        event_field="$.type",
+        text_event="text",
+        terminal_event="done",
+    ),
+    span_rules=[
+        # The call gives the name and the input of the span.
+        SpanRule(
+            items="$.byEvent.tool_call[*]",
+            id="$.call_id",
+            name="$.tool",
+            type="TOOL",
+            input="$.input",
+        ),
+        # The result has the same id, so it gives the output of the same span.
+        SpanRule(
+            items="$.byEvent.tool_result[*]",
+            id="$.call_id",
+            output="$.result",
+        ),
+    ],
+)
+# @end create_span_rules
+
+if span_rules_connection is None:
+    raise ValueError("span_rules_connection is None")
+assert [rule.id for rule in span_rules_connection.span_rules] == ["$.call_id", "$.call_id"]
+assert span_rules_connection.span_rules[0].type == "TOOL"
+assert span_rules_connection.span_rules[1].output == "$.result"
+
+# @start create_widget_rules
+widget_rules_connection = galtea.endpoint_connections.create(
+    name="widget-rules-chat-api-" + run_identifier,
+    product_id=product_id,
+    url="https://api.example.com/api/chat",
+    type=EndpointConnectionType.CONVERSATION,
+    auth_type="BEARER",
+    auth_token="YOUR_AUTH_TOKEN",
+    input_template='{"message": "{{ input.user_message }}"}',
+    output_mapping={"output": "$.answer"},
+    widget_rules=[WidgetRule(path="$.widgets[*]", omit_keys=["gap", "align"])],
+)
+# @end create_widget_rules
+
+if widget_rules_connection is None:
+    raise ValueError("widget_rules_connection is None")
+assert widget_rules_connection.widget_rules == [WidgetRule(path="$.widgets[*]", omit_keys=["gap", "align"])]
+
 # @start list
 endpoint_connections = galtea.endpoint_connections.list(
     product_ids=[product_id],
@@ -244,6 +308,14 @@ try:
     test_result = galtea.endpoint_connections.test(id=streaming_connection.id)
     # On a streamed reply, test_result.response is the joined object { text, byEvent, final, json }.
     # @end test_streaming
+
+    # @start test_span_rules
+    test_result = galtea.endpoint_connections.test(id=span_rules_connection.id)
+    for span in test_result.spans or []:
+        print(span.type, span.name, span.input_data, span.output_data)
+    for refusal in test_result.span_refusals or []:
+        print(f"{refusal.source} rule {refusal.rule_index} gave no span {refusal.count} times: {refusal.reason}")
+    # @end test_span_rules
 except Exception as error:
     print(f"test() did not reach the example endpoint: {error}")
 
@@ -263,6 +335,8 @@ galtea.endpoint_connections.delete(endpoint_connection_id=endpoint_connection_id
 # @end delete
 galtea.endpoint_connections.delete(endpoint_connection_id=streaming_connection.id)
 galtea.endpoint_connections.delete(endpoint_connection_id=custom_streaming_connection.id)
+galtea.endpoint_connections.delete(endpoint_connection_id=span_rules_connection.id)
+galtea.endpoint_connections.delete(endpoint_connection_id=widget_rules_connection.id)
 
 # === Cleanup ===
 galtea.products.delete(product_id=product_id)
