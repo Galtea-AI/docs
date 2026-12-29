@@ -3951,6 +3951,19 @@
             "nullable": true,
             "description": "GRPC only. A PEM CA certificate that this connection trusts besides the public roots, for an agent whose certificate a private CA signed. At most 65536 bytes. The certificate check is never turned off. A blank value clears it."
           },
+          "hasTlsClientCertificate": {
+            "type": "boolean",
+            "description": "Whether a TLS client certificate is configured (its value is not exposed)"
+          },
+          "hasTlsClientKey": {
+            "type": "boolean",
+            "description": "Whether a TLS client key is configured (its value is not exposed)"
+          },
+          "tlsServerCaCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only, with an https:// or wss:// `url`. A PEM CA certificate that this connection trusts besides the public roots, for an agent whose certificate a private CA signed. At most 65536 bytes. The certificate check is never turned off. A blank value clears it, and so does a change of `streamFormat` to GRPC."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4039,6 +4052,14 @@
           "hasGrpcClientKey": {
             "type": "boolean",
             "description": "Whether a gRPC client key is configured (its value is not exposed)"
+          },
+          "hasTlsClientCertificate": {
+            "type": "boolean",
+            "description": "Whether a TLS client certificate is configured (its value is not exposed)"
+          },
+          "hasTlsClientKey": {
+            "type": "boolean",
+            "description": "Whether a TLS client key is configured (its value is not exposed)"
           },
           "createdAt": {
             "type": "string",
@@ -4519,6 +4540,11 @@
             "nullable": true,
             "description": "GRPC only. A PEM CA certificate that this connection trusts besides the public roots, for an agent whose certificate a private CA signed. At most 65536 bytes. The certificate check is never turned off. A blank value clears it."
           },
+          "tlsServerCaCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only, with an https:// or wss:// `url`. A PEM CA certificate that this connection trusts besides the public roots, for an agent whose certificate a private CA signed. At most 65536 bytes. The certificate check is never turned off. A blank value clears it, and so does a change of `streamFormat` to GRPC."
+          },
           "authToken": {
             "type": "string",
             "nullable": true,
@@ -4538,6 +4564,16 @@
             "type": "string",
             "nullable": true,
             "description": "GRPC only. The PEM private key of grpcClientCertificate, without a passphrase, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientKey`. Blank on update keeps the stored key; it is dropped with the certificate."
+          },
+          "tlsClientCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only, with an https:// or wss:// `url`. A PEM client certificate for mutual TLS, at most 16384 bytes, set together with tlsClientKey. It goes with the credentials of `authType`, which stay as they are. Encrypted at rest and never returned: a read answers `hasTlsClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A `url` of another origin or a change of `streamFormat` to GRPC drops it. A GRPC connection uses grpcClientCertificate."
+          },
+          "tlsClientKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only. The PEM private key of tlsClientCertificate, without a passphrase, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasTlsClientKey`. Blank on update keeps the stored key; it is dropped with the certificate."
           },
           "oauthTokenUrl": {
             "type": "string",
@@ -4949,6 +4985,21 @@
             "nullable": true,
             "description": "GRPC only: a PEM CA certificate to trust besides the public roots. With an ID, the stored one applies when omitted, and a blank value tests without it."
           },
+          "tlsClientCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only: a PEM client certificate, sent with tlsClientKey. With an ID, a blank value keeps the stored one."
+          },
+          "tlsClientKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only: the PEM key of tlsClientCertificate, without a passphrase. With an ID, a blank value keeps the stored one."
+          },
+          "tlsServerCaCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only: a PEM CA certificate to trust besides the public roots. With an ID, the stored one applies when omitted, and a blank value tests without it."
+          },
           "spanRules": {
             "type": "array",
             "nullable": true,
@@ -5146,6 +5197,14 @@
             "type": "boolean",
             "description": "Whether a gRPC client key is configured (its value is not exposed)"
           },
+          "hasTlsClientCertificate": {
+            "type": "boolean",
+            "description": "Whether a TLS client certificate is configured (its value is not exposed)"
+          },
+          "hasTlsClientKey": {
+            "type": "boolean",
+            "description": "Whether a TLS client key is configured (its value is not exposed)"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -5208,6 +5267,16 @@
             "type": "string",
             "nullable": true,
             "description": "GRPC only. The PEM private key of grpcClientCertificate, without a passphrase, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasGrpcClientKey`. Blank on update keeps the stored key; it is dropped with the certificate."
+          },
+          "tlsClientCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only, with an https:// or wss:// `url`. A PEM client certificate for mutual TLS, at most 16384 bytes, set together with tlsClientKey. It goes with the credentials of `authType`, which stay as they are. Encrypted at rest and never returned: a read answers `hasTlsClientCertificate`. On update, a blank value (null or empty string) keeps the stored one. A `url` of another origin or a change of `streamFormat` to GRPC drops it. A GRPC connection uses grpcClientCertificate."
+          },
+          "tlsClientKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only. The PEM private key of tlsClientCertificate, without a passphrase, at most 16384 bytes. Encrypted at rest and never returned: a read answers `hasTlsClientKey`. Blank on update keeps the stored key; it is dropped with the certificate."
           },
           "oauthTokenUrl": {
             "type": "string",
@@ -5682,6 +5751,11 @@
             "type": "string",
             "nullable": true,
             "description": "GRPC only. A PEM CA certificate that this connection trusts besides the public roots, for an agent whose certificate a private CA signed. At most 65536 bytes. The certificate check is never turned off. A blank value clears it."
+          },
+          "tlsServerCaCertificate": {
+            "type": "string",
+            "nullable": true,
+            "description": "HTTP and WebSocket only, with an https:// or wss:// `url`. A PEM CA certificate that this connection trusts besides the public roots, for an agent whose certificate a private CA signed. At most 65536 bytes. The certificate check is never turned off. A blank value clears it, and so does a change of `streamFormat` to GRPC."
           }
         }
       },
@@ -25814,7 +25888,7 @@
           "endpoint-connections"
         ],
         "summary": "Update endpoint connection",
-        "description": "Update an existing endpoint connection. A `url` of another origin (scheme, host or port) clears the stored auth token, password, secret header values, and gRPC client certificate and key of a direct connection; a connection of a connector pool keeps its certificate. A direct BEARER, API_KEY or BASIC connection must then send its new token or password in the same request, a direct OAUTH2_CLIENT_CREDENTIALS connection its client secret, also when `oauthTokenUrl` moves to another origin, and a masked header value in that request is a 400. Non-secret headers stay. A `url` with a template tag in the host is a 400 while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
+        "description": "Update an existing endpoint connection. A `url` of another origin (scheme, host or port) clears the stored auth token, password, secret header values, and gRPC or TLS client certificate and key of a direct connection; a connection of a connector pool keeps its certificate. A direct BEARER, API_KEY or BASIC connection must then send its new token or password in the same request, a direct OAUTH2_CLIENT_CREDENTIALS connection its client secret, also when `oauthTokenUrl` moves to another origin, and a masked header value in that request is a 400. Non-secret headers stay. A `url` with a template tag in the host is a 400 while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
         "security": [
           {
             "bearerAuth": []
@@ -38733,7 +38807,7 @@
           "endpoint-connections"
         ],
         "summary": "Test endpoint connection",
-        "description": "Test an endpoint connection by making a sample request. Can be used in two modes: (1) Without an ID: `productId`, `url`, `httpMethod` and `authType` are required (creation flow), and the test needs permission to create a connection for that product. (2) With an ID \u2014 fetches the stored connection and applies any provided fields as overrides (update flow). The credential fields are the exception: a blank `authToken`, `password`, `grpcClientCertificate` or `grpcClientKey` keeps the stored one, and changing `authType` drops the credentials the new type does not use, exactly as saving would. With an ID, the test needs permission to update the connection, whatever the `url`. While the connection holds a stored secret, a `url` of another origin (scheme, host or port) is a 400 and nothing is sent, and so is a template tag in the host. The exception: when the OAuth client secret is the only stored secret, a request that sends `oauthClientSecret` again may move the `url`. An `oauthTokenUrl` of another origin needs `oauthClientSecret` too. The stored URL, or another path on its origin, still works. A stored URL with a template tag in its host has no known origin, so only the identical URL passes. A `productId` sent with an ID must be the product of the stored connection. A connection of a connector pool is tested by one of its connectors, which know only saved settings: it needs an ID, and any field but `outputMapping` that differs from the saved one is a 400. That test waits up to 30 seconds for a connector, then the timeout of the connection plus 15 seconds, and ends when the caller leaves. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
+        "description": "Test an endpoint connection by making a sample request. Can be used in two modes: (1) Without an ID: `productId`, `url`, `httpMethod` and `authType` are required (creation flow), and the test needs permission to create a connection for that product. (2) With an ID \u2014 fetches the stored connection and applies any provided fields as overrides (update flow). The credential fields are the exception: a blank `authToken`, `password`, `grpcClientCertificate`, `grpcClientKey`, `tlsClientCertificate` or `tlsClientKey` keeps the stored one, and changing `authType` drops the credentials the new type does not use, exactly as saving would. With an ID, the test needs permission to update the connection, whatever the `url`. While the connection holds a stored secret, a `url` of another origin (scheme, host or port) is a 400 and nothing is sent, and so is a template tag in the host. The exception: when the OAuth client secret is the only stored secret, a request that sends `oauthClientSecret` again may move the `url`. An `oauthTokenUrl` of another origin needs `oauthClientSecret` too. The stored URL, or another path on its origin, still works. A stored URL with a template tag in its host has no known origin, so only the identical URL passes. A `productId` sent with an ID must be the product of the stored connection. A connection of a connector pool is tested by one of its connectors, which know only saved settings: it needs an ID, and any field but `outputMapping` that differs from the saved one is a 400. That test waits up to 30 seconds for a connector, then the timeout of the connection plus 15 seconds, and ends when the caller leaves. See [Endpoint Connections](https://docs.galtea.ai/concepts/product/endpoint-connection).",
         "security": [
           {
             "bearerAuth": []
