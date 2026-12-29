@@ -1010,7 +1010,7 @@
               "model": "gpt-4",
               "temperature": 0.7
             },
-            "description": "Additional custom metadata"
+            "description": "Additional custom metadata. A span received over OpenTelemetry keeps what it arrived with under `opentelemetry`: `attributes`, `events`, `resource`, `scope`, `links`, the status, the ids and the times. `events` holds up to 128 events in the order they arrived, each with its `name`, `timeUnixNano` and `attributes`; above that the ones that Galtea reads content from and the newest stay, and `droppedEventsCount` counts the others. An attribute of the span or of an event that Galtea stores as the input or the output holds a reference instead of the value: `@@@galtea-ref:$.input@@@` stands for `inputData`, `$.output` for `outputData`, and a longer path for a value inside them. `galtea.span.mapped_values` lists each of those attributes with its path, or `null` when the attribute keeps its own value; its `events` lists, by the position of the event in the stored list, the `references` of that event with their paths and, in `flat`, the other keys that Galtea read from it. When the metadata is over its size limit, a large value of `opentelemetry` that Galtea does not read holds `[left out: N bytes, over the size limit of a span]` instead. A text that is not in that list is never a reference. A span stored before this shape has its attributes at the root of the metadata."
           },
           "parentTraceId": {
             "type": "string",
@@ -7773,12 +7773,12 @@
                 },
                 "attribute": {
                   "type": "string",
-                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read. Empty when the rule names none: the rule reads the span's input, output and metadata as the span page shows them, and its paths start at $.input, $.output or $.metadata, where an attribute is at $.metadata.opentelemetry.attributes['app.customer'].",
                   "example": "app.arguments"
                 },
                 "path": {
                   "type": "string",
-                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. With no attribute, it starts at $.input, $.output or a key of $.metadata, holds only names and indexes, and goes inside a JSON text. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
                   "example": "$[0].payload.customer_type"
                 },
                 "predicate": {
@@ -7798,7 +7798,7 @@
                     "path",
                     "equals"
                   ],
-                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals. It reads the same value as path, so with no attribute it can start at $.metadata, such as $.metadata['galtea.span.model']. It compares texts: a number or a boolean never matches."
                 }
               },
               "required": [
@@ -7808,13 +7808,311 @@
                 "path"
               ]
             },
-            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule holds key, the key it fills, spanName, path, and an optional attribute and predicate. With an attribute, it reads the span attributes over the resource attributes. With no attribute, it reads the span as the span page shows it: path and predicate.path start at $.input, $.output or $.metadata, after the input and output source rules, and a text is copied as it is. In $.metadata, an attribute is at $.metadata.opentelemetry.attributes['app.customer'] and a resource value at $.metadata.opentelemetry.resource['service.name']. A rule reads each span ingested after it is saved; stored spans are not read. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
             "example": [
               {
                 "key": "customer_type",
                 "spanName": "ExecuteActivity:save_reply",
                 "attribute": "app.arguments",
                 "path": "$[0].payload.customer_type"
+              }
+            ]
+          },
+          "initializationEndpointConnectionId": {
+            "type": "string",
+            "nullable": true,
+            "example": "ec_123"
+          },
+          "conversationEndpointConnectionId": {
+            "type": "string",
+            "nullable": true,
+            "example": "ec_123"
+          },
+          "finalizationEndpointConnectionId": {
+            "type": "string",
+            "nullable": true,
+            "example": "ec_123"
+          },
+          "phoneConnectionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The version's phone connection (telephony conversation target). At most one conversation target may be set across conversationEndpointConnectionId, phoneConnectionId, and webRtcConnectionId.",
+            "example": "phoneConnection_123"
+          },
+          "webRtcConnectionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The version's WebRTC connection (live two-way audio conversation target). At most one conversation target may be set across conversationEndpointConnectionId, phoneConnectionId, and webRtcConnectionId.",
+            "example": "webRtcConnection_123"
+          },
+          "parentVersionId": {
+            "type": "string",
+            "nullable": true,
+            "example": "ver_122",
+            "description": "Id of the version this one was revised from (its direct parent in the revision lineage). On create, providing this value records the parent edge; the parent must belong to the same product. Omit or null to create a root version with no parent. On responses, this is the recorded parent edge (null for roots)."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        }
+      },
+      "VersionCreate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "ver_123"
+          },
+          "productId": {
+            "type": "string",
+            "example": "prod_123"
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true,
+            "example": "user_123"
+          },
+          "number": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 1,
+            "example": 7,
+            "description": "The version's sequence number inside its product. It starts at 1, is assigned when the version is created, never changes, and is never reused after a version is deleted. The canonical label is \"v\" followed by this number."
+          },
+          "name": {
+            "type": "string",
+            "example": "support release",
+            "description": "Optional human label. Omit it and the version is stored under its canonical label. A name of \"v\" followed by digits is rejected, because it reads as the number of another version. The one exception is the number this version is given, which produces the same result as omitting the name. \"v1.0\" is accepted."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Version description"
+          },
+          "modelId": {
+            "type": "string",
+            "nullable": true,
+            "example": "model_123",
+            "description": "The model the version runs on; token cost reads its prices. It must be one of the product organization's models or a global model. On a create, a modelId you send is the model; when you omit it or send null or an empty string, a model fact links the model (see facts). On an update, a model fact links the model only when you omit modelId and the version has no model; null clears the model."
+          },
+          "systemPrompt": {
+            "type": "string",
+            "nullable": true,
+            "example": "You are a helpful assistant"
+          },
+          "datasetUri": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://example.com/dataset.csv"
+          },
+          "datasetDescription": {
+            "type": "string",
+            "nullable": true,
+            "example": "Training dataset"
+          },
+          "guardrails": {
+            "type": "string",
+            "nullable": true,
+            "example": "Safety guidelines"
+          },
+          "facts": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The agent state this version represents, as a flat map of text to text. Every key and every value is trimmed, an entry whose key or value is then empty is dropped, and the rest is kept exactly, so \"0.7\" and \"0.70\" are two different facts. At most 32 keys, and at most 2000 bytes once the map is encoded as JSON, which counts its punctuation too. No key and no value may hold the NUL character or half of a surrogate pair. Two keys that become equal after the spaces around them are removed are refused, unless both become empty, which drops them instead because a blank key names no fact; a key repeated with the exact same spelling never reaches that rule, because JSON parsing keeps only its last value. Two live versions of one product may not hold the same facts; the key order you send does not change that comparison. A map that leaves no entry is stored as null. A fact whose key is \"model\" or \"model_name\" (case, \"_\" and \"-\" are ignored, so \"modelName\" counts too) is a model fact. It can link the version to a model by the same name rule as an LLM span, ignoring case: the value itself, then without its provider prefix, then without a trailing date, then with a provider prefix added (so \"mistral-small-2603\" links \"mistral/mistral-small-2603\"). From 2026-11-19 a value links a model where it linked none when it has a date, when it has no provider prefix, or when its provider prefix is not part of the model name (so \"azure/gpt-4o\" links \"gpt-4o\"). When several providers list the model at different prices, use the full name, such as \"azure/gpt-4o\". The model must be one the product organization can use: one of its own models or a global one. Its own model wins over a global model of the same name. Model facts that find two different models link none.",
+            "example": {
+              "model": "gpt-4o",
+              "temperature": "0.7",
+              "promptVersion": "12"
+            }
+          },
+          "otelInputSourceRule": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "spanName": {
+                "type": "string",
+                "description": "Exact OTLP span name to match.",
+                "example": "ExecuteActivity:add_user_message"
+              },
+              "attribute": {
+                "type": "string",
+                "description": "Span attribute key holding the JSON blob (string or object) to read.",
+                "example": "app.arguments"
+              },
+              "path": {
+                "type": "string",
+                "description": "JSONPath into the parsed attribute value, resolving to the input text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "example": "$[0].message.content"
+              },
+              "predicate": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "example": "$[0].message.role"
+                  },
+                  "equals": {
+                    "type": "string",
+                    "example": "user"
+                  }
+                },
+                "required": [
+                  "path",
+                  "equals"
+                ],
+                "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+              }
+            },
+            "required": [
+              "spanName",
+              "attribute",
+              "path"
+            ],
+            "description": "Recover a turn's user-visible input for products whose user message lives on a non-LLM span. Set per organization, product or version. The version rule wins, then the product rule. Per span it applies only when no LLM input is present. Per turn the value it extracts IS the turn input, ahead of every fallback, and the turn input is EMPTY when the rule extracts nothing from any span of the turn. The two directions resolve independently.",
+            "example": {
+              "spanName": "ExecuteActivity:add_user_message",
+              "attribute": "app.arguments",
+              "path": "$[0].message.content",
+              "predicate": {
+                "path": "$[0].message.role",
+                "equals": "user"
+              }
+            }
+          },
+          "otelOutputSourceRule": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "spanName": {
+                "type": "string",
+                "description": "Exact OTLP span name to match.",
+                "example": "ExecuteActivity:save_reply"
+              },
+              "attribute": {
+                "type": "string",
+                "description": "Span attribute key holding the JSON blob (string or object) to read.",
+                "example": "app.arguments"
+              },
+              "path": {
+                "type": "string",
+                "description": "JSONPath into the parsed attribute value, resolving to the output text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "example": "$[0].message.content"
+              },
+              "predicate": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "example": "$[0].message.role"
+                  },
+                  "equals": {
+                    "type": "string",
+                    "example": "assistant"
+                  }
+                },
+                "required": [
+                  "path",
+                  "equals"
+                ],
+                "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+              }
+            },
+            "required": [
+              "spanName",
+              "attribute",
+              "path"
+            ],
+            "description": "Recover a turn's user-visible output for templated or non-LLM replies whose final answer lives on a non-LLM span. Set per organization, product or version. The version rule wins, then the product rule. Per span it applies only when no LLM output is present. Per turn the value it extracts IS the turn output, ahead of every fallback, and the turn output is EMPTY when the rule extracts nothing from any span of the turn. The two directions resolve independently.",
+            "example": {
+              "spanName": "ExecuteActivity:save_reply",
+              "attribute": "app.arguments",
+              "path": "$[0].message.content",
+              "predicate": {
+                "path": "$[0].message.role",
+                "equals": "assistant"
+              }
+            }
+          },
+          "otelSessionMetadataRules": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Key of the session span values (`session_spans`) the rule fills: 1 to 255 characters, no whitespace. A dot is part of the key.",
+                  "example": "customer_type"
+                },
+                "spanName": {
+                  "type": "string",
+                  "description": "Exact OTLP span name to match.",
+                  "example": "ExecuteActivity:save_reply"
+                },
+                "attribute": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read. Leave it out, or send null or an empty text, and the rule reads the span's input, output and metadata as the span page shows them, and its paths start at $.input, $.output or $.metadata, where an attribute is at $.metadata.opentelemetry.attributes['app.customer']. The name galtea.span is reserved and means the same as no attribute.",
+                  "example": "app.arguments"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. With no attribute, it starts at $.input, $.output or a key of $.metadata, holds only names and indexes, and goes inside a JSON text. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "example": "$[0].payload.customer_type"
+                },
+                "predicate": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "example": "$[0].kind"
+                    },
+                    "equals": {
+                      "type": "string",
+                      "example": "profile"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "equals"
+                  ],
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals. It reads the same value as path, so with no attribute it can start at $.metadata, such as $.metadata['galtea.span.model']. It compares texts: a number or a boolean never matches."
+                }
+              },
+              "required": [
+                "key",
+                "spanName",
+                "path"
+              ]
+            },
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule holds key, the key it fills, spanName, path, and an optional attribute and predicate. With an attribute, it reads the span attributes over the resource attributes. With no attribute, it reads the span as the span page shows it: path and predicate.path start at $.input, $.output or $.metadata, after the input and output source rules, and a text is copied as it is. In $.metadata, an attribute is at $.metadata.opentelemetry.attributes['app.customer'] and a resource value at $.metadata.opentelemetry.resource['service.name']. A rule reads each span ingested after it is saved; stored spans are not read. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "example": [
+              {
+                "key": "customer_type",
+                "spanName": "ExecuteActivity:save_reply",
+                "attribute": "app.arguments",
+                "path": "$[0].payload.customer_type"
+              },
+              {
+                "key": "topic",
+                "spanName": "classify_topic",
+                "path": "$.output",
+                "predicate": {
+                  "path": "$.metadata['galtea.span.model']",
+                  "equals": "small-model"
+                }
               }
             ]
           },
@@ -14891,12 +15189,12 @@
                 },
                 "attribute": {
                   "type": "string",
-                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read. Empty when the rule names none: the rule reads the span's input, output and metadata as the span page shows them, and its paths start at $.input, $.output or $.metadata, where an attribute is at $.metadata.opentelemetry.attributes['app.customer'].",
                   "example": "app.arguments"
                 },
                 "path": {
                   "type": "string",
-                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. With no attribute, it starts at $.input, $.output or a key of $.metadata, holds only names and indexes, and goes inside a JSON text. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
                   "example": "$[0].payload.customer_type"
                 },
                 "predicate": {
@@ -14916,7 +15214,7 @@
                     "path",
                     "equals"
                   ],
-                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals. It reads the same value as path, so with no attribute it can start at $.metadata, such as $.metadata['galtea.span.model']. It compares texts: a number or a boolean never matches."
                 }
               },
               "required": [
@@ -14926,7 +15224,7 @@
                 "path"
               ]
             },
-            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule holds key, the key it fills, spanName, path, and an optional attribute and predicate. With an attribute, it reads the span attributes over the resource attributes. With no attribute, it reads the span as the span page shows it: path and predicate.path start at $.input, $.output or $.metadata, after the input and output source rules, and a text is copied as it is. In $.metadata, an attribute is at $.metadata.opentelemetry.attributes['app.customer'] and a resource value at $.metadata.opentelemetry.resource['service.name']. A rule reads each span ingested after it is saved; stored spans are not read. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
             "example": [
               {
                 "key": "customer_type",
@@ -15276,12 +15574,13 @@
                 },
                 "attribute": {
                   "type": "string",
-                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "nullable": true,
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read. Leave it out, or send null or an empty text, and the rule reads the span's input, output and metadata as the span page shows them, and its paths start at $.input, $.output or $.metadata, where an attribute is at $.metadata.opentelemetry.attributes['app.customer']. The name galtea.span is reserved and means the same as no attribute.",
                   "example": "app.arguments"
                 },
                 "path": {
                   "type": "string",
-                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. With no attribute, it starts at $.input, $.output or a key of $.metadata, holds only names and indexes, and goes inside a JSON text. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
                   "example": "$[0].payload.customer_type"
                 },
                 "predicate": {
@@ -15301,23 +15600,31 @@
                     "path",
                     "equals"
                   ],
-                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals. It reads the same value as path, so with no attribute it can start at $.metadata, such as $.metadata['galtea.span.model']. It compares texts: a number or a boolean never matches."
                 }
               },
               "required": [
                 "key",
                 "spanName",
-                "attribute",
                 "path"
               ]
             },
-            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule holds key, the key it fills, spanName, path, and an optional attribute and predicate. With an attribute, it reads the span attributes over the resource attributes. With no attribute, it reads the span as the span page shows it: path and predicate.path start at $.input, $.output or $.metadata, after the input and output source rules, and a text is copied as it is. In $.metadata, an attribute is at $.metadata.opentelemetry.attributes['app.customer'] and a resource value at $.metadata.opentelemetry.resource['service.name']. A rule reads each span ingested after it is saved; stored spans are not read. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
             "example": [
               {
                 "key": "customer_type",
                 "spanName": "ExecuteActivity:save_reply",
                 "attribute": "app.arguments",
                 "path": "$[0].payload.customer_type"
+              },
+              {
+                "key": "topic",
+                "spanName": "classify_topic",
+                "path": "$.output",
+                "predicate": {
+                  "path": "$.metadata['galtea.span.model']",
+                  "equals": "small-model"
+                }
               }
             ]
           }
@@ -15850,12 +16157,13 @@
                 },
                 "attribute": {
                   "type": "string",
-                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "nullable": true,
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read. Leave it out, or send null or an empty text, and the rule reads the span's input, output and metadata as the span page shows them, and its paths start at $.input, $.output or $.metadata, where an attribute is at $.metadata.opentelemetry.attributes['app.customer']. The name galtea.span is reserved and means the same as no attribute.",
                   "example": "app.arguments"
                 },
                 "path": {
                   "type": "string",
-                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. With no attribute, it starts at $.input, $.output or a key of $.metadata, holds only names and indexes, and goes inside a JSON text. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
                   "example": "$[0].payload.customer_type"
                 },
                 "predicate": {
@@ -15875,23 +16183,31 @@
                     "path",
                     "equals"
                   ],
-                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals. It reads the same value as path, so with no attribute it can start at $.metadata, such as $.metadata['galtea.span.model']. It compares texts: a number or a boolean never matches."
                 }
               },
               "required": [
                 "key",
                 "spanName",
-                "attribute",
                 "path"
               ]
             },
-            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule holds key, the key it fills, spanName, path, and an optional attribute and predicate. With an attribute, it reads the span attributes over the resource attributes. With no attribute, it reads the span as the span page shows it: path and predicate.path start at $.input, $.output or $.metadata, after the input and output source rules, and a text is copied as it is. In $.metadata, an attribute is at $.metadata.opentelemetry.attributes['app.customer'] and a resource value at $.metadata.opentelemetry.resource['service.name']. A rule reads each span ingested after it is saved; stored spans are not read. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
             "example": [
               {
                 "key": "customer_type",
                 "spanName": "ExecuteActivity:save_reply",
                 "attribute": "app.arguments",
                 "path": "$[0].payload.customer_type"
+              },
+              {
+                "key": "topic",
+                "spanName": "classify_topic",
+                "path": "$.output",
+                "predicate": {
+                  "path": "$.metadata['galtea.span.model']",
+                  "equals": "small-model"
+                }
               }
             ]
           }
@@ -16113,12 +16429,13 @@
                 },
                 "attribute": {
                   "type": "string",
-                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read.",
+                  "nullable": true,
+                  "description": "Span or resource attribute key holding the JSON blob (string or object) to read. Leave it out, or send null or an empty text, and the rule reads the span's input, output and metadata as the span page shows them, and its paths start at $.input, $.output or $.metadata, where an attribute is at $.metadata.opentelemetry.attributes['app.customer']. The name galtea.span is reserved and means the same as no attribute.",
                   "example": "app.arguments"
                 },
                 "path": {
                   "type": "string",
-                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
+                  "description": "JSONPath into the parsed attribute value, resolving to the value to copy. With no attribute, it starts at $.input, $.output or a key of $.metadata, holds only names and indexes, and goes inside a JSON text. Must start with the $ root; a filter expression such as [?(...)], a recursive descent (..), a union such as [0,1], a wildcard (*), a slice such as [0:2] and a parent step (^) are refused.",
                   "example": "$[0].payload.customer_type"
                 },
                 "predicate": {
@@ -16138,23 +16455,31 @@
                     "path",
                     "equals"
                   ],
-                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals."
+                  "description": "Optional gate: apply the rule only when the node at predicate.path equals predicate.equals. It reads the same value as path, so with no attribute it can start at $.metadata, such as $.metadata['galtea.span.model']. It compares texts: a number or a boolean never matches."
                 }
               },
               "required": [
                 "key",
                 "spanName",
-                "attribute",
                 "path"
               ]
             },
-            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule is an input or output source rule (spanName, attribute, path, optional predicate) plus key, the key it fills. It reads the span attributes over the resource attributes of each span ingested after it is saved; stored sessions are not filled. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
+            "description": "Rules that copy a value from a span into the span values of its session (spanMetadata), one rule per key. A rule holds key, the key it fills, spanName, path, and an optional attribute and predicate. With an attribute, it reads the span attributes over the resource attributes. With no attribute, it reads the span as the span page shows it: path and predicate.path start at $.input, $.output or $.metadata, after the input and output source rules, and a text is copied as it is. In $.metadata, an attribute is at $.metadata.opentelemetry.attributes['app.customer'] and a resource value at $.metadata.opentelemetry.resource['service.name']. A rule reads each span ingested after it is saved; stored spans are not read. Every distinct value is kept, up to the caps, with the origin span_rule, the span name and whose rule read it (product or version). A rule reads every span it names, and a value from an attribute or another rule for the same key stays too. The metadata a user sends is never changed. A value is a text of 1 to 255 characters, a number or a boolean, stored with its type. Null, an empty text or nothing found sets nothing; an object, a list or a longer text is skipped with a warning. At most 32 rules, each key 1 to 255 characters with no whitespace and given once, every other text field at most 255 characters, and at most 16000 bytes once the list is encoded as JSON. A version rule for a key replaces the product rule for that key, and every other key uses the product rule. The span values of a session hold at most 32 keys and 8 values per key. A monitor selects these sessions with a metadata condition whose source is session_spans. Null or an empty list clears the list.",
             "example": [
               {
                 "key": "customer_type",
                 "spanName": "ExecuteActivity:save_reply",
                 "attribute": "app.arguments",
                 "path": "$[0].payload.customer_type"
+              },
+              {
+                "key": "topic",
+                "spanName": "classify_topic",
+                "path": "$.output",
+                "predicate": {
+                  "path": "$.metadata['galtea.span.model']",
+                  "equals": "small-model"
+                }
               }
             ]
           },
@@ -24912,7 +25237,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Version"
+                "$ref": "#/components/schemas/VersionCreate"
               }
             }
           }
@@ -32998,7 +33323,7 @@
           "analytics"
         ],
         "summary": "List products with their session stats for a period",
-        "description": "One row per product the caller may read: sessions received, evaluated and with a critical failure in the period and in the period of the same length just before it, the latest session, the latest evaluation, and the estimated cost per session. A product without `analytics.read` keeps its row with null stats. Pinned products come first, then the products that received a session in the period or have stats the caller may not read, then the others; the `X-Active-Total` header counts the first two groups. Inside a group, a product without `analytics.read` sorts last on every stats field.",
+        "description": "One row per product the caller may read: sessions received, evaluated and with a critical failure in the period and in the period of the same length just before it, the latest session, the latest evaluation, and the estimated cost per session. A product without `analytics.read` keeps its row with null stats. Pinned products come first, then at most 10 visited ones, then the products that received a session in the period or have stats the caller may not read, then the others. The `X-Pinned-Total` and `X-Visited-Total` headers count the first two groups, and `X-Active-Total` counts the first three together. Inside a group, a product without `analytics.read` sorts last on every stats field.",
         "security": [
           {
             "bearerAuth": []
@@ -33096,11 +33421,11 @@
               "items": {
                 "type": "string"
               },
-              "description": "Products listed first, each part in the requested sort. A product the caller may not read is ignored. At most 25, counted together with `productIds`.",
+              "description": "Products listed first, each part in the requested sort. A product the caller may not read is ignored. At most 25, counted together with `productIds` and `visitedProductIds`.",
               "maxItems": 25
             },
             "required": false,
-            "description": "Products listed first, each part in the requested sort. A product the caller may not read is ignored. At most 25, counted together with `productIds`.",
+            "description": "Products listed first, each part in the requested sort. A product the caller may not read is ignored. At most 25, counted together with `productIds` and `visitedProductIds`.",
             "style": "form",
             "explode": true,
             "name": "pinnedProductIds",
@@ -33112,10 +33437,26 @@
               "items": {
                 "type": "string"
               },
-              "description": "Sort instructions (field and direction pairs). Fields: name, receivedCount, evaluatedCount, lastSessionAt, lastEvaluatedAt, criticalFailureRate, costPerSession. A product without `analytics.read` sorts last inside its group on every field but name, in both directions. costPerSession answers 400 unless the caller holds `evaluation.readInference` on every product whose analytics the caller may read. Default: criticalFailureRate desc."
+              "description": "Products the caller opened, latest visit first. The first 10 that the filters keep follow the pinned products, in the requested sort; sort by `visitPosition` asc to keep this order. A pinned product stays among the pinned ones and takes none of these places, and a product the caller may not read is ignored. At most 25, counted together with `productIds` and `pinnedProductIds`.",
+              "maxItems": 25
             },
             "required": false,
-            "description": "Sort instructions (field and direction pairs). Fields: name, receivedCount, evaluatedCount, lastSessionAt, lastEvaluatedAt, criticalFailureRate, costPerSession. A product without `analytics.read` sorts last inside its group on every field but name, in both directions. costPerSession answers 400 unless the caller holds `evaluation.readInference` on every product whose analytics the caller may read. Default: criticalFailureRate desc.",
+            "description": "Products the caller opened, latest visit first. The first 10 that the filters keep follow the pinned products, in the requested sort; sort by `visitPosition` asc to keep this order. A pinned product stays among the pinned ones and takes none of these places, and a product the caller may not read is ignored. At most 25, counted together with `productIds` and `pinnedProductIds`.",
+            "style": "form",
+            "explode": true,
+            "name": "visitedProductIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Sort instructions (field and direction pairs). Fields: name, receivedCount, evaluatedCount, lastSessionAt, lastEvaluatedAt, criticalFailureRate, costPerSession, visitPosition. A product without `analytics.read` sorts last inside its group on every field but name and visitPosition, in both directions. visitPosition orders only the products listed as visited, by their place in `visitedProductIds`. costPerSession answers 400 unless the caller holds `evaluation.readInference` on every product whose analytics the caller may read. Default: criticalFailureRate desc."
+            },
+            "required": false,
+            "description": "Sort instructions (field and direction pairs). Fields: name, receivedCount, evaluatedCount, lastSessionAt, lastEvaluatedAt, criticalFailureRate, costPerSession, visitPosition. A product without `analytics.read` sorts last inside its group on every field but name and visitPosition, in both directions. visitPosition orders only the products listed as visited, by their place in `visitedProductIds`. costPerSession answers 400 unless the caller holds `evaluation.readInference` on every product whose analytics the caller may read. Default: criticalFailureRate desc.",
             "style": "form",
             "explode": true,
             "name": "sort",
@@ -33162,10 +33503,26 @@
               "X-Active-Total": {
                 "schema": {
                   "type": "string",
-                  "description": "Products the filters keep that are pinned, received a session in the period, or have stats the caller may not read. They come first, so the rows from this position on received none."
+                  "description": "Products the filters keep that are pinned, listed as visited, received a session in the period, or have stats the caller may not read. They come first, so the rows from this position on received none."
                 },
                 "required": true,
-                "description": "Products the filters keep that are pinned, received a session in the period, or have stats the caller may not read. They come first, so the rows from this position on received none."
+                "description": "Products the filters keep that are pinned, listed as visited, received a session in the period, or have stats the caller may not read. They come first, so the rows from this position on received none."
+              },
+              "X-Pinned-Total": {
+                "schema": {
+                  "type": "string",
+                  "description": "Products the filters keep that are pinned. They are the first rows."
+                },
+                "required": true,
+                "description": "Products the filters keep that are pinned. They are the first rows."
+              },
+              "X-Visited-Total": {
+                "schema": {
+                  "type": "string",
+                  "description": "Products the filters keep that are listed as visited, at most 10. They follow the pinned rows."
+                },
+                "required": true,
+                "description": "Products the filters keep that are listed as visited, at most 10. They follow the pinned rows."
               }
             },
             "content": {

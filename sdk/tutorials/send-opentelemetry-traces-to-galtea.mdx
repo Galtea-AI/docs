@@ -281,7 +281,7 @@ So a span imported from an instrumented platform is typed without any Galtea att
     | `galtea.span.input` | `string` (JSON) | `inputData` | Input data, JSON-serialized. Max 10 MB by default ([configurable on request](mailto:support@galtea.ai)). |
     | `galtea.span.output` | `string` (JSON) | `outputData` | Output data, JSON-serialized. Max 10 MB by default ([configurable on request](mailto:support@galtea.ai)). |
     | `galtea.span.error` | `string` | `error` | Error message. Takes precedence over OTel span status error. |
-    | `galtea.span.metadata` | `string` (JSON) | `metadata` | Custom metadata, JSON-serialized. Max 10 MB by default ([configurable on request](mailto:support@galtea.ai)). |
+    | `galtea.span.metadata` | `string` (JSON) | `metadata` | Custom metadata, JSON-serialized. Only a JSON object reaches the root of `metadata`; anything else stays in `metadata.opentelemetry.attributes`. Max 10 MB by default ([configurable on request](mailto:support@galtea.ai)). |
     | `galtea.trace.id` | `string` | `inferenceResultId` | Links the span to a Trace that already exists. See [Spans of a Trace that already exists](#spans-of-a-trace-that-already-exists). |
   </Tab>
   <Tab title="OTel GenAI conventions">
@@ -318,7 +318,43 @@ These OTel fields are mapped **automatically for every span**, whichever source 
 - **`span.status`** → `error` (fallback when `galtea.span.error` is not set; only for `STATUS_CODE_ERROR`)
 - **`parentSpanId`** → `parentTraceId` (parent-child hierarchy)
 
-All remaining unmapped span attributes are collected into the `metadata` field, so no data is lost.
+### Where your OpenTelemetry data stays
+
+A span keeps everything it arrives with in its `metadata` under `opentelemetry`:
+
+```json
+{
+  "team": "support",
+  "opentelemetry": {
+    "attributes": { "gen_ai.request.model": "gpt-4o", "gen_ai.prompt": "@@@galtea-ref:$.input@@@" },
+    "events": [
+      {
+        "name": "exception",
+        "timeUnixNano": "1767000000120000000",
+        "attributes": { "exception.type": "TimeoutError", "exception.message": "No answer in 5 s" }
+      }
+    ],
+    "resource": { "service.name": "support-agent" },
+    "scope": { "name": "my-instrumentation" },
+    "kind": "SPAN_KIND_CLIENT",
+    "traceId": "5b8efff798038103d269b633813fc60c",
+    "startTimeUnixNano": "1767000000000000001"
+  },
+  "galtea.span.mapped_values": { "attributes": { "gen_ai.prompt": "$.input" } }
+}
+```
+
+- **Your own metadata** from `galtea.span.metadata` stays at the root, like `team` above. Do not name one of your keys `opentelemetry`: this block takes its place, and your value stays only inside `opentelemetry.attributes`.
+- **A key on both the span and its resource** keeps both values, one in `attributes` and one in `resource`.
+- **An attribute that is the input or the output** holds a reference, so the content is stored once. The path in `galtea.span.mapped_values` says which value it stands for. The dashboard shows the value. When two attributes carry an input, the one Galtea does not use keeps its value.
+- **Events**, such as an error or a search, stay in the order they arrived, whatever their name. The span page shows them in their own card. An event value that is the input or the output holds a reference too, listed in `galtea.span.mapped_values.events` by the position of the event. An `exception` event alone does not mark the span as failed: the span status or `galtea.span.error` does.
+- **Values from an `llm_call_details` event**, such as `model`, `finish_reason` and `tool_calls` from Mistral Workflows, are in that event and not at the root of `metadata`. So are its `wf.*`, `abraxas.*` and `gen_ai.usage.*` keys. Read them at `metadata.opentelemetry.events[i].attributes`, where `i` is the position of the event. `galtea.span.model` stays at the root.
+- **Event limit:** a span keeps up to 128 events: the ones Galtea reads content from, then the newest. `droppedEventsCount` counts the others. A position such as `events[0]` is the position in the stored list, so it can differ from what you sent when the span had more events.
+- **Size limit:** the `metadata` limit counts your own metadata, the attributes and the event values Galtea reads, without those that carry an input or an output. The rest never makes Galtea refuse a span. When it takes the whole over the limit, or over 50,000 JSON entries, the text `[left out: N bytes, over the size limit of a span]` takes the place of the largest values.
+- **Links:** a span keeps its first 128 links. `droppedLinksCount` counts the others.
+- **Depth limit:** in the events, the links, the scope, the status and fields Galtea does not know, a part nested more than 32 levels deep is left out.
+
+Spans received before this change keep their attributes at the root of `metadata`.
 
 ## Token usage and cost
 
@@ -377,7 +413,7 @@ At each step your organization's Model wins over a global one. When several Mode
 </Note>
 
 <Warning>
-  OpenInference (`input.value`) does **not** populate input/output yet. Its data is still stored in the span's `metadata` field, so nothing is lost, but evaluations that read the span input and output will not see it.
+  OpenInference (`input.value`) does **not** populate input/output yet. Its data is still stored in the span's `metadata`, under `opentelemetry.attributes`, so nothing is lost, but evaluations that read the span input and output will not see it.
 </Warning>
 
 ## Attributes that route a conversation

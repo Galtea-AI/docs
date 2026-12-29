@@ -454,9 +454,48 @@ A [session metadata rule](#set-session-metadata-from-a-span-value) resolves diff
 
 ## Set Session Metadata from a Span Value
 
-Your spans can carry a value you want on the session, such as the customer type, in an attribute your code already writes. A session metadata rule copies a value from a span into the session's span values (`session_spans`), so you do not change your instrumentation. The span values are the `spanMetadata` field of the [Session](/concepts/product/version/session), apart from the metadata you send. A Monitor selects these sessions with a [metadata condition](/concepts/product/monitor#metadata-conditions) whose source is `session_spans`.
+Your spans can carry a value you want on the session, such as the topic that a classifier step returns. A session metadata rule copies a value from a span into the session's span values (`session_spans`), so you do not change your instrumentation. The span values are the `spanMetadata` field of the [Session](/concepts/product/version/session), apart from the metadata you send. A Monitor selects these sessions with a [metadata condition](/concepts/product/monitor#metadata-conditions) whose source is `session_spans`.
 
-The `otelSessionMetadataRules` field holds a list of rules. Set it on a [Product](/concepts/product) or a [Version](/concepts/product/version). Each rule has the four parts of a [source rule](#recover-the-turn-input-from-a-non-llm-span), plus `key`, the key of the span values it fills:
+The `otelSessionMetadataRules` field holds a list of rules. Set it on a [Product](/concepts/product) or a [Version](/concepts/product/version). Each rule has these parts:
+
+- `key`: the key of the span values it fills.
+- `spanName`: the exact OTLP span name to match. The page of a tool span can show the tool name instead. The OTLP name is then in the span's metadata, under `galtea.span.original_name`.
+- `path`: a JSONPath to the value. It starts at `$.input`, `$.output` or a key of `$.metadata`, the values that the span's page shows in Galtea. Most rules read the input or the output.
+- `predicate`, optional: an object with `path` and `equals`. Galtea applies the rule only when `predicate.path` holds exactly the text of `predicate.equals`. A number or a boolean never matches, so `"true"` does not match `true`. This path starts at the same three places.
+
+```json
+[
+  {
+    "key": "topic",
+    "spanName": "classify_topic",
+    "path": "$.output"
+  }
+]
+```
+
+For a product rule, a turn whose `classify_topic` span has the output `cards` gives the session the span values `{"topic": {"values": [{"value": "cards", "origin": "span_rule", "span": "classify_topic", "rule": "product"}]}}`.
+
+- **A value inside JSON.** When the input or the output is a JSON text, the path goes inside it: `$.output.topic` reads `cards` from the output `{"topic": "cards"}`.
+- **A value in the metadata.** A rule takes the full path, and the other OpenTelemetry settings take only the attribute name. A key with a dot goes in brackets:
+  - The attribute `app.customer` is at `$.metadata.opentelemetry.attributes['app.customer']`.
+  - The resource attribute `service.name` is at `$.metadata.opentelemetry.resource['service.name']`.
+  - A value of an event is at `$.metadata.opentelemetry.events[0].attributes['app.topic']`. `events[0]` is the first event of the [stored list](/sdk/tutorials/send-opentelemetry-traces-to-galtea#where-your-opentelemetry-data-stays).
+  - Your own `galtea.span.metadata` keys are at the root, such as `$.metadata.team`.
+- **An attribute or an event value that is the input or the output.** The stored metadata holds a reference in its place, and a rule reads the real value.
+- **Two spans with one name.** Add a `predicate` when only one of them holds the value. For example, one step makes two model calls, the first returns the topic and the second the reply. Without a `predicate`, the reply texts can fill the 8 values that the key holds, and Galtea then drops later topics. This rule reads only the first call. Galtea keeps the model of a model call at `galtea.span.model`:
+
+```json
+[
+  {
+    "key": "topic",
+    "spanName": "llm_call",
+    "path": "$.output",
+    "predicate": { "path": "$.metadata['galtea.span.model']", "equals": "small-model" }
+  }
+]
+```
+
+A rule can also name an `attribute`, one raw attribute of the span or of its resource. Its `path` and its `predicate.path` then start inside that attribute, as in a [source rule](#recover-the-turn-input-from-a-non-llm-span):
 
 ```json
 [
@@ -469,17 +508,19 @@ The `otelSessionMetadataRules` field holds a list of rules. Set it on a [Product
 ]
 ```
 
-For a product rule, a turn whose `ExecuteActivity:save_reply` span holds `"premium"` at that path gives the session the span values `{"customer_type": {"values": [{"value": "premium", "origin": "span_rule", "span": "ExecuteActivity:save_reply", "rule": "product"}]}}`.
+The API answers an empty `attribute` for a rule that names none.
+
+These points hold for every rule:
 
 - **Key by key.** A version rule for a key replaces the product rule for that key. Every other key uses the product rule. A version with no rules uses all the product rules. Each value names whose rule read it in `rule`: `product` or `version`.
 - **Every value stays.** Every distinct value is kept, up to the cap. A rule reads every span it names, so one rule can add up to 8 values to a key from one batch. A `galtea.session.metadata.<key>` attribute and a rule that give different values for one key both stay. A later turn with `null` at the path adds nothing. The metadata you send never changes.
-- **Order in one batch.** Galtea adds the values span by span, in the order the spans start: each span's own `galtea.session.metadata.<key>` attributes, then its rule values. The resource values come last. This order decides which origin a repeated value keeps and which values the caps drop. A rule reads the attribute it names on the span or on its resource.
+- **Order in one batch.** Galtea adds the values span by span, in the order the spans start: each span's own `galtea.session.metadata.<key>` attributes, then its rule values. The resource values come last. This order decides which origin a repeated value keeps and which values the caps drop.
 - **Values.** A text of 1 to 255 characters, a number or a boolean, stored with its type. `null`, an empty text or no match sets nothing. Galtea skips an object, a list, a longer text or an integer above 9007199254740991 in size (JSON parsing rounds it), and logs a warning with the key, never the value.
-- **Limits.** At most 32 rules, one per key, and 16000 bytes for the list. A path cannot use a filter expression, a recursive descent (`..`), a union (`[0,1]`), a wildcard (`*`), a slice (`[0:2]`) or a parent step (`^`). The span values of a session hold at most 32 keys, 8 values per key and 8,000 bytes. A value with no room is dropped, and its key gets `"dropped": true`.
+- **Limits.** At most 32 rules, one per key, and 16000 bytes for the list. A path cannot use a filter expression, a recursive descent (`..`), a union (`[0,1]`), a wildcard (`*`), a slice (`[0:2]`) or a parent step (`^`). With no `attribute`, it cannot stop at `$.metadata`: name a key after it. A path then holds only names (`.name`, with letters, digits, `_` or `-`), indexes from 0 (`[0]`) and quoted names in brackets (`['any text']`). The span values of a session hold at most 32 keys, 8 values per key and 8,000 bytes. A value with no room is dropped, and its key gets `"dropped": true`.
 - **New spans only.** A rule applies to spans ingested after you save it. Stored sessions are not filled.
 - **In the dashboard.** The session page lists the span values in its **Span values** card, read-only and apart from the metadata you send. Each value shows where it came from: a span attribute, a resource attribute or a product or version rule, with the span that carried it. A key that dropped values says so.
 
-Set the rules in the dashboard, with the API, the CLI or the Python SDK, as [Where to set each setting](#where-to-set-each-setting) lists. The SDK sets them on a version only. In the dashboard form, **Value path** is the rule's `path`. The optional predicate is behind the **Only when** switch of each rule: turned on, it opens two fields, **Filter path**, which is `predicate.path`, and **Value**, which is `predicate.equals`. A rule with the switch off is saved with no predicate. The form checks that each rule has a key, a span name, an attribute and a value path, and, with the switch on, both predicate fields. The API checks the rest, and the form shows its refusal on the field it names. For example, the path `$[0].items[*].type` is refused for its wildcard, and `$[0].items[0:2]` for its slice.
+Set the rules in the dashboard, with the API, the CLI or the Python SDK, as [Where to set each setting](#where-to-set-each-setting) lists. The SDK sets them on a version only. In the dashboard form, **Value path** is the rule's `path`. The optional predicate is behind the **Only when** switch of each rule: turned on, it opens two fields, **Filter path**, which is `predicate.path`, and **Value**, which is `predicate.equals`. A rule with the switch off is saved with no predicate. A new rule in the form has no `attribute`: set one with the API, the CLI or the SDK. A saved rule that has one shows it in the **Attribute** field, where you can edit it. The form checks that each rule has a key, a span name and a value path, and, with the switch on, both predicate fields. The API checks the rest, and the form shows its refusal on the field it names. For example, the path `$.output.items[*].type` is refused for its wildcard, and `$.output.items[0:2]` for its slice.
 
 ## Monitor a Mistral Workflows Agent
 

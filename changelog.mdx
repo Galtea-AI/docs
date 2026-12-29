@@ -14,6 +14,10 @@ A credit warning threshold typed with an exponent, such as `1e3`, now saves 1000
 
 If the mail provider is unavailable, the email about a retiring or retired evaluator model is now retried for about a day, so you still get it.
 
+## A span keeps its events, such as errors and search results
+
+A new span keeps the OpenTelemetry events it arrived with in `metadata.opentelemetry.events`, whatever their name. The span page and the spans table show each one with its name, its time and its attributes, so you can read the error of a failed step or the documents a search returned. The values Galtea read from an `llm_call_details` event, such as `model`, are now in that event too, no longer at the root of `metadata`: read `metadata.opentelemetry.events[0].attributes.model`, with the position of the event. See [Where your OpenTelemetry data stays](/sdk/tutorials/send-opentelemetry-traces-to-galtea#where-your-opentelemetry-data-stays).
+
 ## Retry evaluations skipped for a retired judge model
 
 When the judge model of a metric is retired, its new evaluations are still skipped, and you can now retry them. Create a revision of the metric with another [model](/concepts/model) and activate it, then retry: each evaluation is scored with that revision. Evaluations skipped before this change stay as they are.
@@ -25,6 +29,10 @@ You can now make a former [revision](/concepts/metric#revisions-and-analytics) o
 ## One Bad Span No Longer Loses the Other Spans
 
 A span with an id that is not text, or a time that cannot be read, is now refused alone, and the other spans sent with it are stored. An `error` that is not text is now stored as its JSON text: `{"code": 500, "message": "timeout"}` becomes `{"code":500,"message":"timeout"}`, and `false` or `0` means no error. Before, one such span in a batch or in an endpoint's `traces` response lost all of them, and an object in `galtea.span.error` was stored as `[object Object]`.
+
+## A span keeps all its OpenTelemetry data in one place
+
+A new span keeps everything it arrived with over OpenTelemetry in `metadata.opentelemetry`: attributes, resource, scope, links, status, IDs and nanosecond times. An attribute that was at `metadata["wf.arguments"]` is now at `metadata.opentelemetry.attributes["wf.arguments"]`, or under `opentelemetry.resource` when it came from the resource. An attribute that is the input or the output can now hold a reference such as `@@@galtea-ref:$.input@@@`, so read the value in the span's `inputData` or `outputData` (`input_data` or `output_data` in the SDK). Update the code that reads these keys through the API or the SDK; spans you already have, and the metadata you send in `galtea.span.metadata`, stay as they are, with two exceptions: the new block takes the place of a key of yours named `opentelemetry`, and metadata that is not a JSON object stays only in `opentelemetry.attributes`. See [Where your OpenTelemetry data stays](/sdk/tutorials/send-opentelemetry-traces-to-galtea#where-your-opentelemetry-data-stays).
 
 ## One Bad Span Description No Longer Loses the Other Spans
 
@@ -56,6 +64,14 @@ A [stream preset](/concepts/product/endpoint-connection-configuration#stream-pre
 
 An Endpoint Connection can now add the widgets of a reply, such as cards or buttons, to the output of the trace. Add [Widget Rules](/concepts/product/endpoint-connection-configuration#widgets-in-the-output) in the connection form, with `widgetRules` in the API, or with `widget_rules` in the Python SDK. Metrics, reviewers and the simulated user then read the whole reply of your agent, and an answer that is only a widget no longer fails.
 
+## Session Metadata Rules Read a Span's Input and Output
+
+A [session metadata rule](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry#set-session-metadata-from-a-span-value) can now copy a value from the input, output or metadata of a span to its session. Start the value path at `$.input`, `$.output` or `$.metadata`: the rule needs no attribute name, and **Only when** reads the same three places. In the metadata, an attribute is at `$.metadata.opentelemetry.attributes['app.customer']`. For example, a rule can copy the topic that a classifier step returns, and a monitor can then select the sessions of that topic. The rules you saved keep copying the same values.
+
+## Recently Visited Products Come First
+
+The organization's products table now lists the products you opened most recently right after your pinned ones, up to 10 of them, under their own heading. A sort that you pick applies inside each section. Each row also has a pin button beside the product name, so you can pin or unpin a product with one click.
+
 ## Shorter "Evolved from" Link on Revised Test Cases
 
 The **Evolved from** line on a revised [test case](/concepts/product/dataset/test-case) now shows only the first 120 characters of the parent's input, so a long input no longer fills the top of the page. Click it to open the parent and read the full input.
@@ -70,7 +86,7 @@ An Endpoint Connection can now create [spans](/concepts/product/version/session/
 
 ## Products Open on the Latest Session
 
-The organization's products table has a new **Last session** column and now opens with the products that received a session most recently first, without waiting for an evaluation. Pinned products still come before the rest. To see the products with the largest share of critical failures first, as before, select the **With critical failures** column.
+The organization's products table has a new **Last session** column. It opens with your pinned products, then those you opened recently, then the others by latest session, without waiting for an evaluation. To see the largest share of critical failures first within each of those groups, select the **With critical failures** column.
 
 ## Filters no longer follow you to another product
 
