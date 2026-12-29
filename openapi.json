@@ -195,6 +195,11 @@
             "type": "boolean",
             "example": false
           },
+          "generatedByAi": {
+            "type": "boolean",
+            "example": true,
+            "description": "True for every test case of a generated test (its test came from a generation task), including a case a person adds to it later, and for an augmented variant; stays true after edits. False for test cases of a test a person wrote or uploaded. A CSV upload that marks rows as augmented also reads true."
+          },
           "reviewedById": {
             "type": "string",
             "nullable": true,
@@ -892,6 +897,12 @@
             "type": "string",
             "nullable": true,
             "example": "1.0.0"
+          },
+          "inputGeneratedByAi": {
+            "type": "boolean",
+            "readOnly": true,
+            "example": false,
+            "description": "True when the conversation simulator wrote this turn's input (the simulated user). Describes the input only, not the product's output. False for inputs from a test case, a person or the product's own traffic, and for turns stored before the simulator recorded its version."
           },
           "traceId": {
             "type": "string",
@@ -1817,6 +1828,11 @@
           "isAugmented": {
             "type": "boolean",
             "example": false
+          },
+          "generatedByAi": {
+            "type": "boolean",
+            "example": true,
+            "description": "True for every test case of a generated test (its test came from a generation task), including a case a person adds to it later, and for an augmented variant; stays true after edits. False for test cases of a test a person wrote or uploaded. A CSV upload that marks rows as augmented also reads true."
           },
           "reviewedById": {
             "type": "string",
@@ -6016,6 +6032,10 @@
           "longInput": {
             "type": "boolean",
             "description": "True for a DECISION evaluation whose input ran past what the decision model scores reliably (DECISION_RELIABLE_INPUT_TOKENS judge input tokens) and that no reviewer has scored; false for every other evaluation."
+          },
+          "reasonGeneratedByAi": {
+            "type": "boolean",
+            "description": "True when a language-model judge wrote `reason` (prompt-based, and legacy G-Eval and DeepEval metrics); false for decision, deterministic, customer-code, self-hosted and human-evaluation metrics, or when there is no reason."
           }
         },
         "required": [
@@ -6062,7 +6082,8 @@
           "scoreBreakdown",
           "confidence",
           "dataRegion",
-          "longInput"
+          "longInput",
+          "reasonGeneratedByAi"
         ]
       },
       "AdmitEvaluationBody": {
@@ -18784,6 +18805,11 @@
             "example": true,
             "description": "True when the test can be extended by re-running its original generator (generated tests; QUALITY only when it has a ground-truth document). False for uploaded tests."
           },
+          "generatedByAi": {
+            "type": "boolean",
+            "example": true,
+            "description": "True when an AI generator created this test (a generation task produced it). False for tests written or uploaded by a person."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -18821,6 +18847,7 @@
           "specificationIds",
           "specificationId",
           "isExtendable",
+          "generatedByAi",
           "createdAt",
           "deletedAt"
         ]
