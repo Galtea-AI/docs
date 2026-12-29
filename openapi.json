@@ -3285,6 +3285,12 @@
             },
             "description": "Received sessions of the requested period per slice: the period cut into 5 equal slices, oldest first. Their counts sum to `current.receivedCount`. Null without `analytics.read` on the product."
           },
+          "lastSessionAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the latest session created before the end of the period was created, even before both periods. Seed sessions never count. Null without `analytics.read` on the product, or with no session."
+          },
           "lastEvaluatedAt": {
             "type": "string",
             "nullable": true,
@@ -3314,6 +3320,7 @@
           "current",
           "previous",
           "receivedBuckets",
+          "lastSessionAt",
           "lastEvaluatedAt",
           "costPerSession",
           "totalCost",
@@ -32991,7 +32998,7 @@
           "analytics"
         ],
         "summary": "List products with their session stats for a period",
-        "description": "One row per product the caller may read: sessions received, evaluated and with a critical failure in the period and in the period of the same length just before it, the latest evaluation, and the estimated cost per session. A product without `analytics.read` keeps its row with null stats. Pinned products come first, then the products that received a session in the period or have stats the caller may not read, then the others; the `X-Active-Total` header counts the first two groups. Inside a group, a product without `analytics.read` sorts last on every stats field.",
+        "description": "One row per product the caller may read: sessions received, evaluated and with a critical failure in the period and in the period of the same length just before it, the latest session, the latest evaluation, and the estimated cost per session. A product without `analytics.read` keeps its row with null stats. Pinned products come first, then the products that received a session in the period or have stats the caller may not read, then the others; the `X-Active-Total` header counts the first two groups. Inside a group, a product without `analytics.read` sorts last on every stats field.",
         "security": [
           {
             "bearerAuth": []
@@ -33105,10 +33112,10 @@
               "items": {
                 "type": "string"
               },
-              "description": "Sort instructions (field and direction pairs). Fields: name, receivedCount, evaluatedCount, lastEvaluatedAt, criticalFailureRate, costPerSession. A product without `analytics.read` sorts last inside its group on every field but name, in both directions. costPerSession answers 400 unless the caller holds `evaluation.readInference` on every product whose analytics the caller may read. Default: criticalFailureRate desc."
+              "description": "Sort instructions (field and direction pairs). Fields: name, receivedCount, evaluatedCount, lastSessionAt, lastEvaluatedAt, criticalFailureRate, costPerSession. A product without `analytics.read` sorts last inside its group on every field but name, in both directions. costPerSession answers 400 unless the caller holds `evaluation.readInference` on every product whose analytics the caller may read. Default: criticalFailureRate desc."
             },
             "required": false,
-            "description": "Sort instructions (field and direction pairs). Fields: name, receivedCount, evaluatedCount, lastEvaluatedAt, criticalFailureRate, costPerSession. A product without `analytics.read` sorts last inside its group on every field but name, in both directions. costPerSession answers 400 unless the caller holds `evaluation.readInference` on every product whose analytics the caller may read. Default: criticalFailureRate desc.",
+            "description": "Sort instructions (field and direction pairs). Fields: name, receivedCount, evaluatedCount, lastSessionAt, lastEvaluatedAt, criticalFailureRate, costPerSession. A product without `analytics.read` sorts last inside its group on every field but name, in both directions. costPerSession answers 400 unless the caller holds `evaluation.readInference` on every product whose analytics the caller may read. Default: criticalFailureRate desc.",
             "style": "form",
             "explode": true,
             "name": "sort",
