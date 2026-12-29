@@ -18,6 +18,10 @@ When the judge model of a metric is retired, its new evaluations are still skipp
 
 You can now make a former [revision](/concepts/metric#revisions-and-analytics) of a metric active again when its judge model is no longer offered for new metrics. This works until that model retires.
 
+## One Bad Span No Longer Loses the Other Spans
+
+A span with an id that is not text, or a time that cannot be read, is now refused alone, and the other spans sent with it are stored. An `error` that is not text is now stored as its JSON text: `{"code": 500, "message": "timeout"}` becomes `{"code":500,"message":"timeout"}`, and `false` or `0` means no error. Before, one such span in a batch or in an endpoint's `traces` response lost all of them, and an object in `galtea.span.error` was stored as `[object Object]`.
+
 ## One Bad Span Description No Longer Loses the Other Spans
 
 A span whose `description` is not text is now refused alone, and the other spans sent with it are stored. Before, one such span in a batch or in an endpoint's `traces` response lost all of them.
