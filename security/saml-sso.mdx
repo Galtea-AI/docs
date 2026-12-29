@@ -79,11 +79,17 @@ Open **Organization Settings** and scroll to the **Advanced Options** section. T
 After SAML is configured, users sign in using the **Team Slug** assigned to your organization.
 
 1. Open the Galtea login page.
-2. Click **Continue with SAML SSO**.
+2. Click **Continue with Enterprise SSO**. On some instances the button is **Continue with SAML SSO**.
 3. Enter the **Team Slug** (shown in the **SAML Configuration** section of your Organization Settings).
 4. Click **Continue** — the browser redirects to your identity provider.
 5. Authenticate with the identity provider.
 6. The browser returns to Galtea with an active session.
+
+On a dedicated or self-hosted instance, the operator can name a default organization for single sign-on. The button then opens your identity provider directly and you skip steps 3 and 4.
+
+A person who opens a link to a Galtea page while signed out returns to that page after an SSO sign-in.
+
+The operator can also make the login page open your identity provider on its own, with no click. After you log out, that browser shows the login page until your next sign-in. When a sign-in fails, the login page stays on screen with the error. To reach the email and password form at any time, open the login page with `?sso=off` (for example, `https://your-galtea-address/auth?sso=off`).
 
 On first sign-in, Galtea creates a new user account linked to the SAML identity. On later sign-ins, the same account is reused. Matching happens only inside the organization the sign-in targets: Galtea matches accounts by **email** and by **SAML NameID**, and on first sign-in the two get linked, so an existing account found by one gets the other attached. If the email belongs to an active account in a different organization, Galtea refuses the sign-in instead of matching, reusing, or changing that account. If the email and the SAML NameID already belong to two different accounts in the same organization, sign-in fails and the accounts must be reconciled manually.
 
