@@ -100,6 +100,23 @@ galtea versions create < version.json
 
 Use JSON on stdin when a value holds a comma or a brace, such as a prompt or an input template. The `key: value` form reads a comma as the start of the next field.
 
+#### Commands that take a file
+
+`galtea products generate-config` and `galtea products regenerate-config` read local documents. Write each file as `@path` in the `productSpecs` field. A path is relative to the current folder. On Windows, write it with `/`, because `\` starts an escape such as `\n`.
+
+```bash
+# Compare a document with the specifications of a product
+galtea products regenerate-config YOUR_PRODUCT_ID 'productSpecs: [@spec.md]'
+
+# Generate a description and specifications for a new product, from two documents
+galtea products generate-config 'userDescription: Answers refund questions, productSpecs: [@spec.md, @policy.pdf]'
+
+# A long description: JSON on stdin
+echo '{"userDescription": "Answers refund, delivery and warranty questions", "productSpecs": ["@spec.md"]}' | galtea products generate-config
+```
+
+Put a path that holds a comma or a bracket in double quotes, such as `"@a, b.md"`. Both commands return suggestions and save nothing. They take up to 50 files and 10 MB in total.
+
 #### Example: an endpoint connection to a gRPC agent
 
 This example connects the agent of `assistant.proto` from [Example 4: A gRPC Agent](/sdk/tutorials/connect-a-streaming-agent#example-4-a-grpc-agent). The URL path names the method, and `grpcSchema` holds the text of the `.proto` file. [jq](https://jqlang.org) builds the body, so you do not escape the file by hand.
