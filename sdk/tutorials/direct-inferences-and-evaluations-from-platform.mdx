@@ -50,7 +50,7 @@ Navigate to your product in the Dashboard, switch to **Development** view mode, 
 2. **Type** — Select `CONVERSATION` for the primary request/response endpoint.
 3. **URL** — The full URL of your AI endpoint (e.g., `https://api.company.com/v1/chat`).
 4. **HTTP Method** — Typically `POST`.
-5. **Authentication** — Choose the auth type (`Bearer`, `API_KEY`, `Basic`, or `None`) and provide the token.
+5. **Authentication**: choose the auth type (`Bearer`, `API_KEY`, `Basic`, `OAuth 2.0 Client Credentials`, or `None`) and provide its credentials. With [OAuth](/concepts/product/endpoint-connection-configuration#oauth-client-credentials), Galtea gets and renews the token itself.
 6. **Input Template** — A Jinja2 template that defines the request body Galtea will send.
 7. **Output Mapping** — JSONPath expressions that tell Galtea how to extract values from the response.
 
@@ -218,11 +218,12 @@ Galtea will assess each trace using the selected metrics and provide scores and 
 
 ## Collecting Spans During Direct Inference
 
-There are three ways to collect [spans](/concepts/product/version/session/span) during Direct Inference:
+There are four ways to collect [spans](/concepts/product/version/session/span) during Direct Inference:
 
 1. **Output Mapping (no code)** — Extract spans from the API response using a `traces` key in your output mapping.
 2. **SDK `set_context` (in your handler)** — Pass `{{ trace_id }}` to your endpoint and use the SDK to create spans from within the handler.
 3. **W3C Trace Context Propagation (zero code)** — Galtea sends a `traceparent` header on every turn call, so your OTEL spans correlate with Galtea traces automatically.
+4. **Span Rules (no code):** Turn the tool calls in your agent's reply into spans.
 
 ### Option 1: Extract Spans via Output Mapping
 
@@ -393,6 +394,10 @@ Once configured, spans from your service will be automatically linked to the cor
 <Info>
   To control how span content maps to Span records (the `galtea.span.*` attributes and the automatically mapped OTel fields), see [How span content maps to Span records](/sdk/tutorials/send-opentelemetry-traces-to-galtea#how-span-content-maps-to-span-records). To create production sessions from OTel traffic without Direct Inference, see [Monitor Real User Traffic via OpenTelemetry](/sdk/tutorials/monitor-real-user-traffic-with-opentelemetry).
 </Info>
+
+### Option 4: Span Rules
+
+Your agent may already send its tool calls in the events of a stream or in a JSON answer. Add [Span Rules](/concepts/product/endpoint-connection-configuration#span-rules) to the Conversation connection, and Galtea creates the spans from them. You do not change your agent.
 
 ## Learn More
 

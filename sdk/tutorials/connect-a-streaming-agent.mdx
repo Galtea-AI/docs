@@ -109,7 +109,7 @@ data: {"type":"response.completed","response":{"id":"resp_7f3a","status":"comple
 
 <Steps>
   <Step title="Choose the reply type and the preset">
-    In the connection form, set **Reply type** to **Streamed reply**. In **Preset**, choose **OpenAI Responses API**. Open **What this preset sets** to see its settings: it names each event from the `type` field and takes text only from `response.output_text.delta` events.
+    In the connection form, set **Reply type** to **Streamed reply**. In **Preset**, choose **OpenAI Responses API**. Open **What this preset sets** to see its settings: it names each event from the `type` field and takes text only from `response.output_text.delta` events. It also adds a span for each tool call: see [What a Preset Adds](/concepts/product/endpoint-connection-configuration#what-a-preset-adds).
 
     On a Conversation connection, the form also sets the Output Mapping to `output: $.text` when it still holds the default.
   </Step>
@@ -341,12 +341,41 @@ The text path is the same as for a plain answer: the path of each text piece, su
 
 `output_files` reads the assembled object too. Map it to a file in one event, as a URL or as base64, for example `$.byEvent.file[0]` or `$.final.files`. A file that comes in several text pieces is read from the joined text or from `json`, for example `$.json.files`. In `text`, send the file as a `data:` URI: a bare base64 string there is refused. Raw Response then shows the bytes once, as a short `<base64, size>` mark. If your agent's JSON encoder escapes `/` or `+` in the base64, the bytes also stay visible in `text`.
 
+## Tool Calls as Spans
+
+Many agents also send their tool calls in the stream. **Span Rules** turn those events into [spans](/concepts/product/version/session/span) of the trace, so you see each tool with its input and output. You do not change your agent.
+
+Take an agent that sends this event after each tool call:
+
+```text Stream
+event: tool_call
+data: {"tool":"search_policies","args":{"topic":"returns"},"result":"Returns are accepted within 30 days."}
+```
+
+A named preset already adds the spans of its agent stack. With Custom settings, add one rule under **Span Rules** in a Conversation connection:
+
+| Field | Value |
+|-------|-------|
+| **Items** | `$.byEvent.tool_call[*]` |
+| **Name** | `$.tool` |
+| **Type** | `TOOL` |
+| **Input** | `$.args` |
+| **Output** | `$.result` |
+
+Some agents send the call and its result in two events, or stream the arguments in pieces. See [Span Rules](/concepts/product/endpoint-connection-configuration#span-rules) for rules that join them, with examples for the Vercel AI SDK, Anthropic and OpenAI streams.
+
+## Widgets in the Output
+
+The OpenAI ChatKit preset already adds the widgets of ChatKit. If another agent streams widgets, such as cards or buttons, add one rule under **Widget Rules** with their path, for example `$.byEvent.widget[*]`. Each widget then goes after the text of the output, as JSON. Under **Keys to Leave Out**, list the keys that only describe the design. See [Widgets in the Output](/concepts/product/endpoint-connection-configuration#widgets-in-the-output) for an example and the limits.
+
 ## Test the Connection
 
 Click **Test Connection** at the bottom of the form. Galtea calls your agent with sample values, reads the stream as a real turn would, and shows two tabs:
 
 - **Raw Response** shows the assembled object. `byEvent` starts closed: open it to see each event and to copy the paths you need.
-- **Extracted Fields** shows the value of each Output Mapping key. A required key that matched nothing says "Required — no value extracted. Check your JSONPath expression."
+- **Extracted Fields** shows the value of each Output Mapping key. With [Widget Rules](#widgets-in-the-output) or the ChatKit preset, `output` also holds the widgets, after the text. A required key that matched nothing says "Required — no value extracted. Check your JSONPath expression."
+
+With [span rules](#tool-calls-as-spans), a **Spans** tab shows the spans they created and why some items gave none. It marks each span that comes from the preset.
 
 When the stream closes before its End marker, the test shows the text that came, with the mark "The streamed reply closed before its terminal event, so this output is partial". In a run, the turn keeps that text and shows a warning mark with the same message. See [the troubleshooting row](#troubleshooting) for a cut stream.
 
@@ -360,6 +389,8 @@ Test Connection reads at most 1 MB of the reply. A very long sample answer can f
 
 | Symptom | Error text | Fix |
 |---------|------------|-----|
+| The turn fails on its widgets | `"widgetRules[<N>]" did not add its widgets to the output. <limit>` | The widgets are past a [limit](/concepts/product/endpoint-connection-configuration#widget-limits). `<N>` is the position of the rule, from 0. Use a narrower path, or add the large keys, such as an inline image, to **Keys to Leave Out**. The turn is not retried. |
+| The turn fails on the widgets of a preset | `The widget rule of the preset OPENAI_CHATKIT did not add its widgets to the output. <limit>` | The error gives the way out. When it gives a path, add a widget rule with that path and your own **Keys to Leave Out**: it replaces the rule of the preset. When it gives none, use Custom settings. The turn is not retried. |
 | The turn fails after a pause | `The streamed reply sent nothing for 60 seconds (idle timeout)` | Your agent went silent after it started, for example during a long tool call. Send an SSE comment line such as `: keep-alive` while it works. A WebSocket agent sends a ping frame or a message instead; a ping or a pong restarts the idle timeout, until the first text starts the quiet period. 60 seconds is the default; a self-hosted deployment can change it with `ENDPOINT_STREAM_IDLE_TIMEOUT_SECONDS`. With retry on, the turn is retried. |
 | The turn fails with your agent's error | `The streamed reply sent an error event "<name>": <data>` | Your agent reported a failure in its stream. Read the data and fix the agent. Galtea fails a turn on this event only when the connection names it in `streamAssembly.errorEvent` (SDK: `error_event`). The OpenAI ChatKit, OpenAI Responses API, Anthropic Messages API and Vercel AI SDK presets name `error` for you. With Custom settings, set it in **Error event** under **More options**. With retry on, the turn is retried. |
 | The answer is cut short and marked partial | `The streamed reply closed before its terminal event, so this output is partial` | The stream closed before the End marker. Check that the End marker is the real last event of your agent, and that no proxy in front of it closes long responses. The turn keeps its text and is not retried. |

@@ -57,6 +57,23 @@ metric = galtea.metrics_v2.create(
 )
 ```
   </Tab>
+  <Tab title="Applicability rules">
+```python
+metric = galtea.metrics_v2.create(
+    name="premium_tone_" + run_identifier,
+    source="self_hosted",
+    description="Scores the tone of the agent. It applies only to premium customers.",
+    # Apply only to a premium customer who asks for a refund or a cancellation and writes at least two messages.
+    applicability_rules=MetricApplicabilityRules(
+        scope="all",
+        metadata_conditions=[MetadataCondition(key="customer_type", pattern="^premium$")],
+        filter_query="refund, cancel",
+        filter_target=ContentFilterTarget.INPUT,
+        message_conditions=[MonitorMessageCondition(count="user_messages", operator="gte", value=2)],
+    ),
+)
+```
+  </Tab>
   <Tab title="Decision model">
 ```python
 from galtea import DecisionScaleQuestion, DecisionYesNoQuestion, evenly_spaced_levels
@@ -195,6 +212,17 @@ human_transfer_metric = galtea.metrics.create(
 </ResponseField>
 <ResponseField name="applicability_threshold" type="float" optional>
   The lowest probability, from 0 to 1, that the metric applies to a session at which the metric is judged. A session below it is skipped. When omitted, the API uses `0.5`, and `metric.applicability_threshold` reads `None`. The API refuses it for a `self_hosted`, `human_evaluation` or G-Eval (deprecated) metric, and for a metric that scores only `spans`. It is fixed when you create the metric: to use another one, create a revision of the metric. See [Applicability check](/concepts/metric#applicability-check).
+</ResponseField>
+<ResponseField name="applicability_rules" type="MetricApplicabilityRules | dict" optional>
+  Which sessions the metric applies to, by the values, the words and the number of messages of the session. A session in the scope that does not meet every rule is skipped: nothing is scored and no credits are spent. When you evaluate one turn, the rules on words and on messages read that turn only. The rules work for every `source`. See [Applicability rules](/concepts/metric#applicability-rules).
+  - `scope`: `"production"` (the default), `"development"` or `"all"`, in any case. The API refuses `"none"`.
+  - `metadata_conditions`: a list of at most 10 [`MetadataCondition`](/sdk/api/monitor/create) objects, joined by AND. Each one has a `source` (`session_metadata`, the default, `version_facts` or `session_spans`), a `key` and an RE2 `pattern`.
+  - `filter_query`: words to include, separated by commas, up to 500 characters. At least one turn must contain one of them. Set it together with `filter_target`.
+  - `exclude_query`: words to exclude, in the same form. No turn may contain any of them. Set it together with `exclude_target`.
+  - `filter_target` and `exclude_target`: a `ContentFilterTarget` or its value, `"INPUT"`, `"OUTPUT"` or `"EITHER"`.
+  - `message_conditions`: a list of at most 10 [`MonitorMessageCondition`](/sdk/api/monitor/create) objects, joined by AND. A metric has no default condition.
+
+  Send at least one rule field: a `scope` alone is refused. A dict may use snake_case or camelCase keys, and a key that does not exist is refused. The rules are fixed when you create the metric: to use other rules, create a revision of the metric.
 </ResponseField>
 <ResponseField name="user_group_ids" type="list[string]" optional>
   A list of [user group](/concepts/user-group) IDs to associate with this metric. Only applicable when `source` is `human_evaluation`, and required then: the API refuses a Human Evaluation metric with no group. Each group must belong to your organization.

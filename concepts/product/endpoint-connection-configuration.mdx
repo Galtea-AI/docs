@@ -1,13 +1,13 @@
 ---
 title: "Templates & Mapping"
 sidebarTitle: "Templates & Mapping"
-description: "Configure how Galtea formats requests to your endpoint, extracts values from responses, sets custom headers, handles retries, and detects when your agent ends a conversation."
+description: "Configure how Galtea formats requests to your endpoint, extracts values from responses, turns tool events into spans, adds widgets to the output, sets custom headers, handles retries, and detects when your agent ends a conversation."
 icon: "code"
 ---
 
 import JudgeFileRule from '/snippets/judge-file-rule.mdx';
 
-This page covers the detailed configuration for [Endpoint Connection](/concepts/product/endpoint-connection) request formatting, response extraction, retry behavior, and conversation end rules.
+This page covers the detailed configuration for [Endpoint Connection](/concepts/product/endpoint-connection) request formatting, response extraction, span rules, widgets, retry behavior, and conversation end rules.
 
 ## URL Placeholders
 
@@ -141,7 +141,7 @@ The database cannot store a NUL character (`U+0000`) or half of a surrogate pair
 | `output` | **Required.** The AI's response content. |
 | `session_id` | Stored as the external session identifier, accessible via [`custom_id`](/concepts/product/version/session#session-properties). |
 | `retrieval_context` | Stored as a `RETRIEVER` span for RAG evaluations (derived at read time, not a directly-readable field). |
-| `traces` | Extracts an array of [span](/concepts/product/version/session/span) objects and stores them linked to the trace. Each object should contain at least a `name` field and can include any of the [Span properties](/concepts/product/version/session/span#span-properties): `type`, `description`, `inputData`, `outputData`, `error`, `latencyMs`, `metadata`, `startTime`, `endTime`. A `type` Galtea does not recognize is normalized to a known span type, and your original label is kept in that span's `metadata` under `galtea.span.original_type`. Galtea stores every valid span and drops only the invalid ones, and shows the [dropped count](/concepts/product/version/session/trace) on the trace. |
+| `traces` | Extracts an array of [span](/concepts/product/version/session/span) objects and stores them linked to the trace. Each object should contain at least a `name` field and can include any of the [Span properties](/concepts/product/version/session/span#span-properties): `type`, `description`, `inputData`, `outputData`, `error`, `latencyMs`, `metadata`, `startTime`, `endTime`. A `type` Galtea does not recognize is normalized to a known span type, and your original label is kept in that span's `metadata` under `galtea.span.original_type`. Galtea stores every valid span and drops only the invalid ones, and shows the [dropped count](/concepts/product/version/session/trace) on the trace. When your agent sends its tool calls in another shape, or in separate events of a stream, use [Span Rules](#span-rules). |
 | `output_files` | Stores each file your endpoint answers with, such as a generated report, as a Galtea file on the turn's output. The path can match one file or a list of files. See [Files in the Response](#files-in-the-response). |
 | Any other key | Stored in session metadata and available as `{{ key }}` in templates. When a reply does not hold the field, the session keeps the value of an earlier turn. A `null` is stored. |
 
@@ -262,7 +262,7 @@ In the dashboard form, choose **Streamed reply** and pick your agent stack, or *
 You can always fill `streamAssembly` in one of two ways:
 
 - **A preset**, when your agent uses a [stack that Galtea knows](#stream-presets). Send its name and no other field.
-- **`CUSTOM`**, for an agent with no preset, or when one setting of a preset does not fit yours. Set the fields below yourself. A preset is a saved set of these same fields, so `CUSTOM` reads every stream that a preset reads. Its one need: each chunk holds the answer text at the same JSONPath.
+- **`CUSTOM`**, for an agent with no preset, or when one setting of a preset does not fit yours. Set the fields below yourself. A preset is a saved set of these same fields plus some [rules](#what-a-preset-adds), so `CUSTOM` reads every stream that a preset reads. Its one need: each chunk holds the answer text at the same JSONPath.
 
 | `streamAssembly` field | Description |
 |------------------------|-------------|
@@ -308,11 +308,11 @@ The Output Mapping reads this object:
 - **SSE request header:** for `SSE`, Galtea sends `Accept: text/event-stream` unless a custom header sets `Accept`.
 - **Timeout:** the connection [timeout](#timeout) covers the whole stream, not only the first byte. Set it for your longest answer.
 - **Idle timeout:** once the agent has started its reply (its response headers have arrived), the idle timeout applies. A stream that sends nothing for 60 seconds then fails the turn with an idle timeout. This holds even when the connection timeout has time left. Before that, only the connection timeout applies. Any bytes reset it. An agent that runs a long tool can send an SSE comment line such as `: keep-alive` to stay live. A self-hosted deployment can change it with `ENDPOINT_STREAM_IDLE_TIMEOUT_SECONDS`.
-- **Time to first token:** a streamed turn stores how long the agent took to start its answer, when its stream carries text. The time runs from the moment Galtea sends the request to the first chunk that carries text. The trace view shows it beside the latency. The API answers it as [`timeToFirstToken`](/concepts/product/version/session/trace). It is never above the latency. A turn that did not stream, or whose stream carried no text, has none.
+- **Time to first token:** a streamed turn stores how long the agent took to start its answer, when its stream carries text. The text of a ChatKit widget counts too. The time runs from the moment Galtea sends the request to the first chunk that carries text. The trace view shows it beside the latency. The API answers it as [`timeToFirstToken`](/concepts/product/version/session/trace). It is never above the latency. A turn that did not stream, or whose stream carried no text, has none.
 - **Cut stream:** with a `terminalEvent`, a stream that closes before it keeps the text it sent. The turn is not an error. It is marked truncated in the trace view and in the API (`streamTruncated`). It is not retried. A cut stream with no text fails the turn. Without a `terminalEvent`, the end of the stream is the end of the reply.
 - **Error event:** with an `errorEvent`, that event fails the turn. Like an idle timeout, it is retried with the connection's [retry settings](#retry-configuration) when retry is on.
 - **Plain-text tokens in `SSE` and `WEBSOCKET`:** with `textPath` set to `$`, a token that is a whole JSON string, such as `"sí"` with its quotes, loses its quotes: the text is `sí`. A token that is not a whole JSON string stays as sent.
-- **Size limit:** the limit is an approximate memory limit of the assembled reply, not its raw size. The default is 32 MiB. Each chunk, and each `{`, `[` and `,` of its JSON, counts 64 bytes more than its size. Reading the joined text as `json` counts its `{`, `[` and `,` once more. When that does not fit, `json` is `null` and `text` is kept. So a stream of very many tiny chunks or small values reaches the limit sooner. An OpenAI-style stream of one token per event fits about 31,000 events. Each line of an event that has not ended yet, such as an `SSE` event with no blank line after it, also counts 64 bytes until the event ends. A longer stream fails the turn and is not retried. A self-hosted deployment can change the limit with `ENDPOINT_STREAM_MAX_BYTES`.
+- **Size limit:** the limit is an approximate memory limit of the assembled reply, not its raw size. The default is 32 MiB. Each chunk, and each `{`, `[` and `,` of its JSON, counts 64 bytes more than its size. With [span rules](#span-rules) or [widget rules](#widgets-in-the-output), your own or those of a preset, each chunk counts 24 bytes more. Reading the joined text as `json` counts its `{`, `[` and `,` once more. When that does not fit, `json` is `null` and `text` is kept. So a stream of very many tiny chunks or small values reaches the limit sooner. An OpenAI-style stream of one token per event fits about 31,000 events without span or widget rules. Each line of an event that has not ended yet, such as an `SSE` event with no blank line after it, also counts 64 bytes until the event ends. A longer stream fails the turn and is not retried. A self-hosted deployment can change the limit with `ENDPOINT_STREAM_MAX_BYTES`.
 - **Bad lines:** in `NDJSON`, a line that is not JSON fails the turn and is not retried. A bad line after the terminal event does not fail the turn, because Galtea stops reading there. Blank lines are skipped. A last line with no line break that is not JSON is read as a cut and dropped.
 - **Connection types:** Conversation and Initialization connections can stream. The API refuses both fields on a Finalization connection.
 - **Test Connection:** it accepts both fields, reads the stream the same way and shows the joined object. The health check before a run reads it the same way. Both read at most 1 MB of the reply. They read more when the output mapping reads output files. A longer stream fails them, even though a turn accepts up to the size limit. It reports an idle timeout and an error event with the same message as a turn. For a cut stream it shows the partial text and says it is partial (`streamTruncated` in the API). When no output came, it gives the same error as a turn. It also shows the time to first token of a streamed reply (`timeToFirstToken` in the API).
@@ -379,7 +379,7 @@ The status of the call decides the turn:
 
 #### Stream Presets
 
-A preset sets `streamAssembly` for a known agent framework, so you pick its name and add no other `streamAssembly` field. Send `streamFormat` with it:
+A preset sets `streamAssembly` for a known agent framework, so you pick its name and add no other `streamAssembly` field. On a `CONVERSATION` connection it also [adds the spans](#what-a-preset-adds) of that framework, and ChatKit adds its widgets. Send `streamFormat` with it:
 
 ```json Stream Assembly
 { "streamFormat": "SSE", "streamAssembly": { "preset": "OPENAI_RESPONSES" } }
@@ -394,13 +394,13 @@ No preset for your agent? Use `CUSTOM` and set the [fields](#streamed-replies) y
 }
 ```
 
-- **Follows the name:** the connection stores the preset name, and Galtea reads its settings at each call. A read of the connection returns `{ "preset": "OPENAI_RESPONSES" }` only. `GET /endpointConnections/streamPresets` lists every preset with its settings.
+- **Follows the name:** the connection stores the preset name, and Galtea reads its settings at each call. A read of the connection returns `{ "preset": "OPENAI_RESPONSES" }` only. `GET /endpointConnections/streamPresets` lists every preset with its settings and its rules.
 - **Fixed format:** every preset below streams `SSE`. Set `streamFormat` yourself: the API does not fill it, and it refuses a preset with another format.
-- **Your own settings:** to change one field of a preset, use `CUSTOM` and copy the preset's settings from the list. `CUSTOM` takes every setting a preset has.
+- **Your own settings:** to change one field of a preset, use `CUSTOM` and copy the preset's settings from the list. `CUSTOM` adds no rules, so copy the rules you want into `spanRules` and `widgetRules` too. With ChatKit, the text that a widget streams then stays in the text as well.
 - **Error event:** `OPENAI_CHATKIT`, `OPENAI_RESPONSES`, `ANTHROPIC_MESSAGES` and `VERCEL_AI_SDK` set `errorEvent` to `error`, so that event fails the turn with the vendor's error text. `OPENAI_CHAT_COMPLETIONS` and `GOOGLE_ADK` set none: their documentation names no error event.
 - **Refusals:** `OPENAI_RESPONSES` and `OPENAI_CHAT_COMPLETIONS` read the answer text only. A model refusal comes in its own event (`response.refusal.delta`) or field (`delta.refusal`), so such a turn has an empty output. `CUSTOM` reads the refusal alone when `textEvent` is `response.refusal.delta`. With `textEvent` unset, every chunk that matches `textPath` joins the output, so a refusal joins the answer text.
 - **Retrieval context:** no preset has a `retrieval_context` mapping, because Galtea has not tested one for these stacks. If your agent sends the passages it retrieved in an event of its own, map them from `$.byEvent`, as in the [example above](#streamed-replies).
-- **Source:** each preset is built from the vendor documentation linked below, as read on 2026-11-20. A vendor can change its stream later.
+- **Source:** each preset is built from the vendor documentation linked below, as read on 2026-12-25. A vendor can change its stream later.
 
 | Preset | Use it for | Output Mapping to start from | Source |
 |--------|------------|------------------------------|--------|
@@ -423,7 +423,359 @@ The preset reads the first part of the last event. When the agent sends thought 
 
 Test Connection sends a random `session_id`, so with this template it calls `threads.add_user_message` on a thread that does not exist, and the test fails. A run sends no id on its first turn, so the run works. To pass Test Connection too, branch on `{% if session_id and past_turns[0] %}`: Test Connection sends no past turns, so it takes the `threads.create` branch.
 
-Galtea joins the assistant text deltas of a ChatKit stream. A widget that streams text sends it in the same field, so Galtea joins that text too. A workflow item or a user message adds nothing. When a turn holds two assistant messages, their text is joined with no separator.
+Galtea joins the assistant text deltas of a ChatKit stream. On a `CONVERSATION` connection, each finished widget goes after that text. A widget that streams text sends it in the same field as the assistant, so the preset keeps that text apart and it appears only inside the widget. If the stream ends before the widget is finished, the text stays in the output, and the turn is [marked truncated](#streamed-replies). A workflow item or a user message adds nothing. When a turn holds two assistant messages, their text is joined with no separator.
+
+#### What a Preset Adds
+
+On a `CONVERSATION` connection, a named preset adds rules of its own. You set nothing, and they work as [span rules](#span-rules) and [widget rules](#widgets-in-the-output) that you write.
+
+| Preset | Spans | Widgets |
+|--------|-------|---------|
+| `OPENAI_CHATKIT` | An `EVENT` for each progress update, named after its text. A `TOOL` for each client tool call. No span for a client effect: your app picks its name and data, so use your own [span rules](#span-rules). The calls that the agent makes on its own server are not in the stream. | Each finished widget, without the keys that only describe the design. The action of a button stays, such as `onClickAction`. |
+| `OPENAI_RESPONSES` | A `TOOL` for each function, custom, MCP, web search, file search, code interpreter, shell, apply patch, computer and image generation call. The stream holds the result of MCP, file search, code interpreter and shell calls only. File search and code interpreter need `include` in your request to send it. | None |
+| `OPENAI_CHAT_COMPLETIONS` | A `TOOL` for each tool call. The stream holds no result. | None |
+| `ANTHROPIC_MESSAGES` | A `TOOL` for each tool call, server and MCP tools included, with no result. | None |
+| `GOOGLE_ADK` | A `TOOL` for each function call, with its response. | None |
+| `VERCEL_AI_SDK` | A `TOOL` for each tool call, with its result or its error. | None. The agent picks the name of its data events, so use your own [widget rules](#widgets-in-the-output). |
+
+For example, this ChatKit turn sends a progress text, an answer, and a card that streams its text:
+
+```text Stream
+data: {"type":"progress_update","text":"Looking for flights"}
+
+data: {"type":"thread.item.updated","item_id":"msg_1","update":{"type":"assistant_message.content_part.text_delta","content_index":0,"delta":"Here is your plan."}}
+
+data: {"type":"thread.item.updated","item_id":"wid_1","update":{"type":"widget.streaming_text.value_delta","component_id":"summary","delta":"Three days by the fjord.","done":true}}
+
+data: {"type":"thread.item.done","item":{"id":"wid_1","type":"widget","widget":{"type":"Card","children":[{"type":"Title","value":"Oslo trip","size":"lg"},{"type":"Text","id":"summary","value":"Three days by the fjord.","streaming":false}]}}}
+```
+
+The trace gets an `EVENT` span `Looking for flights`, and the output holds the card:
+
+<CodeGroup>
+````text Output with the preset
+Here is your plan.
+
+```json
+{"type":"Card","children":[{"type":"Title","value":"Oslo trip"},{"type":"Text","id":"summary","value":"Three days by the fjord."}]}
+```
+````
+
+```text Output before presets had rules, or with CUSTOM
+Here is your plan.Three days by the fjord.
+```
+</CodeGroup>
+
+- **Your rules replace those of the preset:** your span replaces the whole span of the preset that starts with an item that yours read, so the preset adds nothing to it. This holds also when your span passes a [limit](#items-that-give-no-span) and is dropped. In the same way, your widget rule replaces the widget of the preset on the same object. The connection form and `GET /endpointConnections/streamPresets` show the rules of each preset.
+- **Give a tool call another name:** copy each rule of the preset for that call and change the `name` in each copy. For example, `GOOGLE_ADK` has a rule for the call and a rule for its response. Copy both, because your rule for the call alone gives a span with no response:
+
+  ```json
+  [
+    {
+      "items": "$.byEvent.message[*].content.parts[*].functionCall",
+      "id": "$.id",
+      "name": "Agent tool",
+      "type": "TOOL",
+      "input": "$.args"
+    },
+    {
+      "items": "$.byEvent.message[*].content.parts[*].functionResponse",
+      "id": "$.id",
+      "name": "Agent tool",
+      "type": "TOOL",
+      "output": "$.response"
+    }
+  ]
+  ```
+
+- **What replaces nothing:** a rule for a result alone, and a path to an object around the item. With `GOOGLE_ADK`, a rule on `$.byEvent.message[*].content.parts[*]` gives a second span for the same call, also with the same `id`. With ChatKit, the preset reads `$.byEvent['thread.item.done'][*].item.widget`, so a rule on `$.byEvent['thread.item.done'][*].item` adds the widget twice.
+- **A widget that does not fit:** past a [limit](#widget-limits), the turn fails, and the error names the preset and the way out. When the error gives a path, add a widget rule with that path and your own `omitKeys`: it replaces the rule of the preset. When it gives none, your `omitKeys` cannot help: use `CUSTOM` with your own rules.
+- **An agent that already sends its spans:** when your agent sends its own [spans](/sdk/tutorials/tracing-agent-operations) or maps `traces`, each tool call appears twice. Use `CUSTOM` to keep only yours.
+- **Partial events of Google ADK:** `GOOGLE_ADK` reads a call from the final event, not from a partial one. Your own span rules read both. On `google-adk` 1.25 and 1.28, the two events can have two ids, so such a rule gives two spans.
+- **Computer calls:** `OPENAI_RESPONSES` reads their input from `actions`. A call of the older preview tool sends `action`, so its span has no input.
+
+## Span Rules
+
+Your agent may already say which tools it calls, in the events of its stream or in its JSON answer. Span rules turn those items into [spans](/concepts/product/version/session/span) of the [trace](/concepts/product/version/session/trace), with no code change in your agent. A plain JSON answer that already holds a list of span objects needs no rule: use the `traces` key of the [Output Mapping](#output-mapping). You can use both, and Galtea stores both sets.
+
+A [stream preset](#what-a-preset-adds) already adds the rules of its agent stack. Write your own for `CUSTOM`, for a plain JSON answer, or for the events that a preset does not read.
+
+Set `spanRules` on a `CONVERSATION` connection, as a list of at most 20 rules. The rules of a preset do not count. In the dashboard form, use **Span Rules**. The form shows `id` as **ID**, `when` as **Only when**, and the `APPEND` mode as the **Append** switch. Each rule finds items in the reply and says how to read a span from each one. The rules read the same reply as the Output Mapping: the [joined object](#streamed-replies) of a stream, or your JSON answer.
+
+| Field | Description |
+|-------|-------------|
+| `items` | **Required.** The JSONPath of the items in the reply, e.g. `$.byEvent.progress_update[*]`. Each match is one item. |
+| `when` | Reads only the items that hold one value. `path` is a path inside the item, and `equals` is the expected value, compared as text. |
+| `id` | A path inside the item to an id or a position. The items that share its value form one span, across rules. |
+| `name` | The span name. Required, except in a rule with `id` when another rule with `id` gives the name. |
+| `type` | The [span type](/concepts/product/version/session/span#span-types), such as `TOOL` or `EVENT`. Default: `SPAN`. |
+| `input` | The span input. |
+| `output` | The span output. |
+| `mode` | How `input` and `output` build when several items with one `id` give them. `LAST` (the default) keeps the last value. `APPEND` joins the texts, for an agent that streams them in pieces. It needs `id`. |
+
+- **Path or fixed value:** in `name`, `type`, `input` and `output`, a text that starts with `$` is a path inside the item. Any other text is a fixed value.
+- **Paths:** a path holds names and indexes. `items`, `input` and `output` also accept `[*]`. Filters, `..`, lists such as `[0,1]` and slices are refused when you save.
+- **Length:** each path or value holds at most 255 characters.
+
+### One Item per Span
+
+This agent sends one event for each finished tool call, and one for each progress text:
+
+```text Stream
+event: progress_update
+data: {"text":"Looking for flights"}
+
+event: client_effect
+data: {"name":"tool_trace","data":{"tool":"search_flights","args":{"to":"OSL"},"result":["F1","F2"]}}
+```
+
+```json Span Rules
+[
+  {
+    "items": "$.byEvent.client_effect[*]",
+    "when": { "path": "$.name", "equals": "tool_trace" },
+    "name": "$.data.tool",
+    "type": "TOOL",
+    "input": "$.data.args",
+    "output": "$.data.result"
+  },
+  { "items": "$.byEvent.progress_update[*]", "name": "$.text", "type": "EVENT" }
+]
+```
+
+The trace gets an `EVENT` span `Looking for flights`, then a `TOOL` span `search_flights` with its input and output.
+
+### A Call and Its Result in Two Events
+
+Use `id` when the call and its result come in two events with one id. This example reads a Vercel AI SDK stream. The `VERCEL_AI_SDK` [preset](#what-a-preset-adds) already adds these rules, so you need them only with `CUSTOM`:
+
+```json Span Rules
+[
+  {
+    "items": "$.byEvent['tool-input-available'][*]",
+    "id": "$.toolCallId",
+    "name": "$.toolName",
+    "type": "TOOL",
+    "input": "$.input"
+  },
+  {
+    "items": "$.byEvent['tool-output-available'][*]",
+    "id": "$.toolCallId",
+    "output": "$.output"
+  }
+]
+```
+
+### An Input in Pieces
+
+Some agents stream the arguments of a call as pieces of JSON text. Set `mode` to `APPEND` to join them. These two examples give the call and its input, because these streams do not hold the tool result. The [presets](#what-a-preset-adds) of these two stacks already add such rules.
+
+<CodeGroup>
+```json Anthropic Messages
+[
+  {
+    "items": "$.byEvent.content_block_start[*]",
+    "when": { "path": "$.content_block.type", "equals": "tool_use" },
+    "id": "$.index",
+    "name": "$.content_block.name",
+    "type": "TOOL"
+  },
+  {
+    "items": "$.byEvent.content_block_delta[*]",
+    "when": { "path": "$.delta.type", "equals": "input_json_delta" },
+    "id": "$.index",
+    "input": "$.delta.partial_json",
+    "mode": "APPEND"
+  }
+]
+```
+
+```json OpenAI Chat Completions
+[
+  {
+    "items": "$.byEvent.message[*].choices[0].delta.tool_calls[*]",
+    "id": "$.index",
+    "name": "$.function.name",
+    "type": "TOOL",
+    "input": "$.function.arguments",
+    "mode": "APPEND"
+  }
+]
+```
+</CodeGroup>
+
+OpenAI Chat Completions gives its events no name, so every chunk is in `$.byEvent.message`.
+
+Anthropic needs one rule for each block type that streams an input at `$.index`. For server tools, such as web search, add the first rule again with `server_tool_use` as the expected value. For the MCP connector, add it with `mcp_tool_use`. Then the pieces of those calls do not join a call with another name.
+
+### How Items Join
+
+- **Across rules:** each rule can use its own path to the shared value. For example, `$.id` in the call and `$.call_id` in the result.
+- **A text is an id:** all the items with one id form one span. Only an item with another name starts a new span.
+- **A number is a position:** an agent uses it again in its next model call. So an item with another name starts a new span. An item with the same name from the same rule does too. With `APPEND`, the same name starts a new span only once the joined values that arrived are complete JSON. At least one must have arrived. An item that brings only a value still missing joins the span. If the first piece is whole JSON, such as `[1]`, Galtea reads it as a finished call.
+- **A number and a text never join:** `0` and `"0"` are two values.
+- **`LAST`:** a later value replaces an earlier one, unless it is null.
+- **`APPEND`:** Galtea joins the texts of `input`, and those of `output`, in arrival order. It stores the result as JSON when it is an object or a list, and as text otherwise. A result that nests more than 32 levels stays a text. So does one with more objects, lists or names than the [limits of the reply](#items-that-give-no-span) leave. The `name` and the `type` never join.
+- **Pieces, then the whole value:** some agents send the pieces and then the whole input in another event. Read the pieces with an `APPEND` rule and the whole input with a `LAST` rule. The whole input replaces the pieces.
+
+### Span Times
+
+- **Start:** the time when the first event of the span arrived. Two events of the same millisecond are stored 1 ms apart, so the order stays.
+- **End:** the time when the last event arrived, for a span made of several events. A span of one event has no end time.
+- **No event time:** a plain JSON answer gives every span the time of the reply, and no end time. When several rules read one list, their spans keep the order of that list. The answer gives no order between two different lists, so those spans follow the order of the rules. An item outside `$.byEvent`, such as one under `$.final`, also gets the time of the end of the reply.
+
+### Items That Give No Span
+
+An item that does not match adds nothing. An item that matches and gives no valid span adds one to the [dropped span count](/concepts/product/version/session/trace) of the trace. The exceptions are items of a [preset](#what-a-preset-adds): an item with no name, and an item that [your span replaces](#what-a-preset-adds). Each adds nothing. Items that join count once. A refused item never fails the turn. These cases give no span:
+
+- The item has no name, or no text or number at `id`. An `id` text has at most 1,000 characters. A longer name is cut there.
+- A result has no call with the same `id` value.
+- The input or the output is not valid: it nests more than 32 levels, is larger than 10 MB as JSON, or holds an object of more than 100,000 names. A file inside it counts with its base64 text.
+- The reply is past a limit that all the rules share, those of a [preset](#what-a-preset-adds) too. Your spans take their part first:
+  - At most 1,000 spans.
+  - At most 20 MB of inputs and outputs together.
+  - At most 200,000 objects and lists inside all the inputs and outputs together. The texts and numbers in a list do not count. A joined text that does not fit stays a text. That alone does not drop its span.
+  - At most 200,000 list elements opened with `[*]`, and 20,000 items that the rules match. An item that `when` leaves out does not count here. A rule that stops while it looks for its items adds one to the count.
+
+The texts that `APPEND` joins have one more limit. When it reads them as JSON, Galtea takes at most 50,000 names (the keys of the objects) in one reply. Each repeated name counts. A text that does not fit stays a text. That alone does not drop its span.
+
+**Test Connection** runs the rules on the reply and stores nothing. It returns the first 50 spans (`spans`), the total (`spanCount`) and why some items gave no span (`spanRefusals`). Each span and each refusal has a `source`: `CONNECTION` for your rules, or `PRESET`. Each refusal names its rule by its position in that list (`ruleIndex`, from 0), with a `reason` and a `count`. An input or output of more than 10,000 characters shows its start and its total length.
+
+### Known Limits
+
+- **A position sent as text:** with `"0"` instead of `0`, two consecutive calls to the same tool become one span.
+- **A repeated name:** some servers send the name again after the last piece of the input. They give one more span, with no input.
+- **A call that no rule names:** in a stream with several model calls, its pieces join the last span with the same number. Add a rule for each kind of call.
+- **One fixed name in two rules:** with a number at `id`, two consecutive calls that two rules read become one span when both rules give the same name. Give each rule its own name.
+- **Two calls with no arguments:** two consecutive calls to the same tool, with the same number and an empty text as the arguments, become one span with `APPEND`.
+- **A repeated number in two lists of a plain JSON answer:** the calls are in one list and the results in another, so a result cannot find its call when several calls use its number. Galtea drops those spans instead of mixing them. Calls and results in one list join.
+- **No nesting:** every span is at the top level of the trace. A rule cannot set a parent span.
+
+For nested spans, send them from your agent. See [Tracing Agent Operations](/sdk/tutorials/tracing-agent-operations).
+
+## Widgets in the Output
+
+Your agent may answer with widgets, such as cards, lists or buttons, beside its text or in place of it. The Output Mapping reads only the text. Widget rules add the widgets to the output of the [trace](/concepts/product/version/session/trace), so a judge, a reviewer and the simulated user read the whole reply of your agent.
+
+The `OPENAI_CHATKIT` [preset](#what-a-preset-adds) already adds the widgets of ChatKit. For another agent, write your own rules.
+
+Set `widgetRules` on a `CONVERSATION` connection, as a list of at most 10 rules. In the dashboard form, use **Widget Rules**. The rules read the same reply as the Output Mapping: the [joined object](#streamed-replies) of a stream, or your JSON answer.
+
+| Field | Description |
+|-------|-------------|
+| `path` | **Required.** The JSONPath of the widgets in the reply, e.g. `$.byEvent.widget[*]`. Each match is one widget: an object, a list, or a text that holds one as JSON. It has the [same limits as the path of a span rule](#span-rules). |
+| `omitKeys` | Names of the keys to leave out, at any depth, such as the ones that only describe the design. A name matches the whole key, with its upper and lower case. At most 100 names. |
+
+This agent sends a text and a card:
+
+```text Stream
+event: delta
+data: {"text":"Which flight do you want?"}
+
+event: widget
+data: {"type":"Card","gap":3,"children":[{"type":"Button","label":"Oslo, 09:40","align":"start"},{"type":"Button","label":"Oslo, 17:15","align":"start"}]}
+```
+
+```json Widget Rules
+[{ "path": "$.byEvent.widget[*]", "omitKeys": ["gap", "align"] }]
+```
+
+The output of the trace holds the text, a blank line, and the card as JSON in a `json` code block:
+
+````text Output
+Which flight do you want?
+
+```json
+{"type":"Card","children":[{"type":"Button","label":"Oslo, 09:40"},{"type":"Button","label":"Oslo, 17:15"}]}
+```
+````
+
+- **Order:** the text comes first, then each widget in its own block, in arrival order. A plain JSON answer gives no order between two lists, so those widgets follow the order of the rules.
+- **A widget and no text:** the output holds only the blocks, and the turn is a valid answer.
+- **No match:** the output stays as it is. A match that is not an object or a list, such as a number, a plain text or `null`, adds nothing.
+- **Left-out keys:** `omitKeys` also removes data that has the same key name. Look at the result in Test Connection before you run.
+- **One widget, two rules:** a widget that two rules match is added once, under the first rule.
+- **Values:** Galtea does not translate, shorten or explain a value. It writes the widget again as compact JSON, so a number such as `1.0` becomes `1`.
+
+**Test Connection** applies the rules and shows the result as `output`, under **Extracted Fields**.
+
+### Widget Limits
+
+All the widgets of one reply share these limits:
+
+- At most 1 MiB in the output.
+- At most 100 levels in one widget.
+- At most 200,000 keys and list items read, with the ones that `omitKeys` leaves out.
+- At most 200,000 list elements opened with `[*]`, and 20,000 values that the rules match, a widget or not.
+- For widgets that arrive as text: at most 10 MiB of text, with 50,000 keys and 200,000 objects and lists.
+
+Past a limit, the turn fails, and the error names the rule, or the preset, and the limit. Galtea does not cut a widget, because a judge would then score an answer that lost a part. It does not call your agent again, and it stores no spans of that reply. Use a narrower path, or leave out the large keys. The usual case is an image inside the widget as base64: add its key to `omitKeys`.
+
+### What Reads the Widgets
+
+- **Metrics** read the whole output, with the JSON. A metric that compares texts scores lower when the expected output holds only the text. Add the same block to the expected output. [JSON Field Match](/concepts/metric/json-field-match) reads the JSON of the output, so an answer that is itself JSON should have no widget rules.
+- **The next turns:** `{{ past_turns[0].output }}` holds the blocks too, so your agent gets them back when its Input Template sends the history.
+- **Personal data masking** can replace a number in a widget with a label. A label in place of a number is not valid JSON. The text stays readable for a judge.
+
+## OAuth Client Credentials
+
+Use the `OAUTH2_CLIENT_CREDENTIALS` authentication type when your agent accepts only short-lived tokens from your identity provider. Galtea asks the provider for a token with the client credentials grant, renews it before it expires, and sends it as `Authorization: Bearer <token>` on every call to your agent.
+
+```mermaid
+sequenceDiagram
+    participant G as Galtea
+    participant I as Your identity provider
+    participant A as Your agent
+    G->>I: POST token URL (client ID and secret)
+    I-->>G: access token and lifetime
+    G->>A: call with the Bearer token
+    A-->>G: answer
+```
+
+<ResponseField name="Token URL" type="Text" required>
+  The token endpoint of your identity provider. It must start with `https://`, and it cannot hold a placeholder, a fragment, a user, or a password. Galtea must be able to reach it. When you save, Galtea refuses `localhost` and an IP address in a private or reserved range. A self-hosted deployment can allow some private ranges. A host name that points to such an address passes the save, and Galtea refuses it when it asks for the token.
+</ResponseField>
+
+<ResponseField name="Client ID" type="Text" required>
+  The client that you registered for Galtea in your identity provider.
+</ResponseField>
+
+<ResponseField name="Client Secret" type="Text" required>
+  The secret of that client. Galtea stores it encrypted and never returns it. When you edit the connection, leave it blank to keep the stored one.
+</ResponseField>
+
+<ResponseField name="Client Authentication" type="Enum">
+  How Galtea sends the client ID and the secret to the token URL. `CLIENT_SECRET_BASIC` uses an HTTP Basic header. `CLIENT_SECRET_POST` uses the form body. Default: `CLIENT_SECRET_BASIC`
+</ResponseField>
+
+<ResponseField name="Scope" type="Text">
+  The scopes to ask for, with a space between two. Fill it only if your provider needs it.
+</ResponseField>
+
+<ResponseField name="Audience" type="Text">
+  The audience to ask for. Fill it only if your provider needs it.
+</ResponseField>
+
+### How Galtea uses the token
+
+- **Lifetime:** Galtea reads `expires_in` and renews the token before that time. Without `expires_in`, it keeps the token for 5 minutes. It never keeps one for more than 24 hours.
+- **Timeout:** the connection's [timeout](#timeout) covers the token request and the call to your agent together.
+- **Agent answers `401`:** Galtea asks for a new token and repeats the call once. If your agent refuses the new token too, the turn fails and is not retried, even when `401` is in Retryable Status Codes. A `401` never matches a [conversation end rule](#conversation-end-rules).
+- **Identity provider down:** a provider that does not answer, or answers `408`, `429`, or a `5xx`, follows the [retry settings](#retry-configuration) of the connection. Keep retries enabled, so a short failure of the provider does not fail a turn. Any other refusal of the provider fails the turn at once.
+- **Redirects:** Galtea follows none, from the token URL or from your agent. Set the final address of each.
+- **Headers:** the API refuses an `Authorization` header in [Custom Headers](#custom-headers), because Galtea sends the token there. Other headers work as on any connection.
+
+### Test the login
+
+[Test Connection](/sdk/api/endpoint-connection/test-connection) asks for a new token each time, and says whether your provider gave one. When it did not, the result has the HTTP status of the provider and its standard error code, such as `invalid_client`. Galtea does not show any other text of the provider.
+
+| Error code | What to check |
+|---|---|
+| `oauth_token_refused` | The token URL, the client ID, the client secret, the scope, and the audience. |
+| `oauth_provider_unreachable` | The token URL, its certificate, and that the provider accepts connections from Galtea. |
+| `oauth_token_invalid` | The token URL: it did not answer with a Bearer token that Galtea can use. |
+| `agent_token_rejected` | The scope, the audience, and that your agent trusts this identity provider. |
+| `agent_redirect_refused` | The connection URL: your agent redirected to another address. |
 
 ## Custom Headers
 
@@ -476,7 +828,7 @@ Every other context placeholder renders empty in that call.
 ```
 
 <Tip>
-  If you define an `Authorization` or `X-API-Key` header in custom headers, Galtea will **not** add the default authentication header — your custom header takes precedence.
+  If you define an `Authorization` or `X-API-Key` header in custom headers, Galtea will **not** add the default authentication header, because your custom header takes precedence. With [OAuth 2.0 client credentials](#oauth-client-credentials), an `Authorization` header is refused.
 </Tip>
 
 ### Secret Header Values
@@ -488,13 +840,15 @@ Galtea treats a header value as a secret unless one of these is true:
 
 Galtea encrypts each secret value when you save the connection, and sends the real value to your endpoint. The Dashboard, the API, the SDK, and the CLI show a secret value as `••••••••`.
 
-Galtea binds a connection's stored secrets (auth token, password, secret header values, and gRPC client certificate and key) to the origin they were saved for. The origin is the scheme, the host, and the port. The path does not count, and `http` to `https` on the default ports is the same origin. The exception is a stored URL with a template placeholder in its host: its origin is unknown until send time, so only the identical URL counts as the same origin, and a change of path alone clears the stored secrets. The binding covers saving and testing a connection. A real call that your endpoint redirects to another host is not covered yet.
+Galtea binds a connection's stored secrets (auth token, password, OAuth client secret, secret header values, and gRPC client certificate and key) to the origin they were saved for. The origin is the scheme, the host, and the port. The path does not count, and `http` to `https` on the default ports is the same origin. The exception is a stored URL with a template placeholder in its host: its origin is unknown until send time, so only the identical URL counts as the same origin, and a change of path alone clears the stored secrets. The binding covers saving and testing a connection. A real call that your endpoint redirects to another host is not covered yet, except with OAuth 2.0 client credentials, where Galtea follows no redirect.
 
-A test of a saved connection sends the stored secrets only to that origin, and returns what the endpoint answers. While the connection holds a saved secret, a test with a URL of another origin fails with a `400` error and sends nothing. Another path on the same origin still works, except when the stored URL has a template placeholder in its host: that origin is unknown until send time, so only the identical URL passes.
+The OAuth client secret is also bound to the origin of the token URL. A new token URL of another origin clears it, so send the secret again in the same request. A test with such a token URL needs the secret too.
+
+A test of a saved connection sends the stored secrets only to that origin, and returns what the endpoint answers. While the connection holds a saved secret, a test with a URL of another origin fails with a `400` error and sends nothing. The exception is [OAuth 2.0 client credentials](#oauth-client-credentials): when the client secret is the only saved secret and the request sends it again, the test runs against the new URL. Another path on the same origin still works, except when the stored URL has a template placeholder in its host: that origin is unknown until send time, so only the identical URL passes.
 
 A test of a saved connection needs permission to edit it, for any URL. A member who can only view the connection gets a `403` error.
 
-When you save a new URL with another origin, Galtea clears the stored auth token, password, secret header values, and gRPC client certificate and key. Send the new token or password in the same request. Headers that are not secret stay. A URL with a template placeholder in the host is refused while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. A rename or a token rotation that leaves the URL alone still works.
+When you save a new URL with another origin, Galtea clears the stored auth token, password, OAuth client secret, secret header values, and gRPC client certificate and key. Send the new token, password, or OAuth client secret in the same request. Headers that are not secret stay. A URL with a template placeholder in the host is refused while the connection holds a secret, and so is the first secret written to such a row. A move to another origin clears the stored secrets first, so only a secret sent in the same request counts. A rename or a token rotation that leaves the URL alone still works.
 
 In the example above, only `X-Tenant-Id` is a secret. A header imported from a cURL command, such as `CF-Access-Client-Secret`, is a secret too.
 
@@ -595,7 +949,7 @@ Configure automatic retry behavior for failed requests. When enabled, Galtea ret
 <ResponseField name="Retryable Status Codes" type="Array of Numbers">
   HTTP status codes that should trigger a retry. Default: `[429, 500, 502, 503, 504]`. Each value must be a valid HTTP status code (`100`-`599`).
 
-  Codes are honored literally with no client-error short-circuit. Adding a deterministic `4xx` code (such as `401`, `403`, or `422`) makes Galtea retry a call that will always fail, which wastes the full retry budget and the credits for each attempt.
+  Codes are honored literally with no client-error short-circuit. Adding a deterministic `4xx` code (such as `401`, `403`, or `422`) makes Galtea retry a call that will always fail, which wastes the full retry budget and the credits for each attempt. With [OAuth 2.0 client credentials](#oauth-client-credentials), a `401` renews the token once and is never retried after that.
 </ResponseField>
 
 ## Conversation End Rules
@@ -633,6 +987,7 @@ The rule is status code `409`, Body JSONPath `$.error.code`, and Expected Value 
 - A missing field, an object, an array, `null`, or a body that is not JSON never matches.
 - On a [gRPC](#grpc-agents) connection, a failed call reaches the rules as the HTTP code of its status, such as `409` for `ABORTED` and `ALREADY_EXISTS`. The body is the status message as text, so use a rule with no body match. Any call that ends with that status then ends the conversation.
 - On a [streamed](#streamed-replies) connection, the body of a `2xx` reply is the joined object, so the path reads `$.text`, `$.byEvent`, `$.final` or `$.json`. The body of any other status stays as your agent sent it.
+- With [OAuth 2.0 client credentials](#oauth-client-credentials), a `401` never matches, because it means that your agent refused the token.
 - Rules apply only to the conversation calls of text sessions. Initialization and finalization calls, voice sessions, and the connection test ignore them.
 
 ### What happens to the session

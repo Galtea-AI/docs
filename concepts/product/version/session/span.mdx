@@ -21,6 +21,8 @@ Spans are **always linked to a [trace](/concepts/product/version/session/trace)*
 
 Spans can also be ingested directly from OpenTelemetry spans; see [Send OpenTelemetry Traces to Galtea](/sdk/tutorials/send-opentelemetry-traces-to-galtea).
 
+When Galtea calls your agent through an [endpoint connection](/concepts/product/endpoint-connection), it can also create spans from the reply. [Span rules](/concepts/product/endpoint-connection-configuration#span-rules) read the tool calls in the events of a stream or in a JSON answer.
+
 <Note>
   **This entity was called Trace before SDK 5.0.0.** The name `galtea.traces` now belongs to the
   [Trace](/concepts/product/version/session/trace), so span code must move to `galtea.spans`. See
@@ -93,7 +95,7 @@ Galtea reads the type you sent and never the span name, so a step you called `se
 
 A span you send with no type at all becomes **SPAN** too. The one exception is an OpenTelemetry span, where Galtea falls back to the span kind your own platform declares. See [Send OpenTelemetry traces to Galtea](/sdk/tutorials/send-opentelemetry-traces-to-galtea) for that order.
 
-A span is dropped only when its **data** is invalid, for example an empty name or a negative latency. One dropped span never costs the others sent with it, and the count appears on the [trace](/concepts/product/version/session/trace) so you can see it without reading a log.
+A span is dropped when its **data** is invalid, for example an empty name or a negative latency. [Span rules](/concepts/product/endpoint-connection-configuration#items-that-give-no-span) also drop an item that gives no valid span, and each span past their limit. The count leaves out an item of a [stream preset](/concepts/product/endpoint-connection-configuration#what-a-preset-adds) with no name. One dropped span never costs the others sent with it, and the count appears on the [trace](/concepts/product/version/session/trace) so you can see it without reading a log.
 
 ### Retrieval context in RETRIEVER spans
 
@@ -181,7 +183,9 @@ If your product uses RAG (retrieval-augmented generation, where the model reads 
 <ResponseField name="Metadata" type="any" optional>
   Additional custom metadata about the span. Maximum size: 10 MB by default ([configurable on request](mailto:support@galtea.ai)).
 
-  Six keys are reserved for Galtea and removed from anything you send, on every path and without an error: `galtea.synthetic`, `galtea.span.original_name`, `galtea.span.input_from_source_rule`, `galtea.span.output_from_source_rule`, `galtea.span.model` and `galtea.span.cache_read_above_input`. Galtea writes them itself, to record what it changed or recovered, for `galtea.span.model`, the [model name](/sdk/tutorials/send-opentelemetry-traces-to-galtea#model) it read off the span, and for `galtea.span.cache_read_above_input`, that the span reported more cached tokens than input tokens. A seventh, `galtea.span.original_type`, is removed from a direct span write and kept on OpenTelemetry ingest, where a replayed export legitimately carries your original label in it.
+  A span received over OpenTelemetry keeps its attributes, its events, its resource and its other fields under the key `opentelemetry`. See [Where your OpenTelemetry data stays](/sdk/tutorials/send-opentelemetry-traces-to-galtea#where-your-opentelemetry-data-stays).
+
+  Seven keys are reserved for Galtea and removed from anything you send, on every path and without an error: `galtea.synthetic`, `galtea.span.original_name`, `galtea.span.input_from_source_rule`, `galtea.span.output_from_source_rule`, `galtea.span.model`, `galtea.span.cache_read_above_input` and `galtea.span.mapped_values`. Galtea writes them itself, to record what it changed or recovered, for `galtea.span.model`, the [model name](/sdk/tutorials/send-opentelemetry-traces-to-galtea#model) it read off the span, and for `galtea.span.cache_read_above_input`, that the span reported more cached tokens than input tokens. An eighth, `galtea.span.original_type`, is removed from a direct span write and kept on OpenTelemetry ingest, where a replayed export legitimately carries your original label in it.
 </ResponseField>
 
 <ResponseField name="Model Name" type="string" optional>
