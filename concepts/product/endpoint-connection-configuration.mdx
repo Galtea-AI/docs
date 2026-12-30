@@ -159,6 +159,8 @@ The database cannot store a NUL character (`U+0000`) or half of a surrogate pair
 
 Filter and script expressions such as `[?(...)]` and `[(...)]` are refused when you save the mapping, because they would run code on every response.
 
+A path can hold at most 1,024 characters. The API refuses a longer one with a `400` that names the field. A longer path that was saved before this limit still works, and you can save the connection again without changing it.
+
 ### Example
 
 ```json
@@ -267,9 +269,9 @@ You can always fill `streamAssembly` in one of two ways:
 | `streamAssembly` field | Description |
 |------------------------|-------------|
 | `preset` | A named [stream preset](#stream-presets), or `CUSTOM` (the default) to set the fields below yourself. A named preset fills them, and the API refuses it with any of them. |
-| `textPath` | **Required with `CUSTOM`.** The JSONPath of the text in each chunk, e.g. `$.choices[0].delta.content`. Use `$` when each chunk is plain text. A path that returns a list of strings, such as `$.content.parts[*].text`, adds them joined in order. |
+| `textPath` | **Required with `CUSTOM`.** The JSONPath of the text in each chunk, e.g. `$.choices[0].delta.content`. Use `$` when each chunk is plain text. A path that returns a list of strings, such as `$.content.parts[*].text`, adds them joined in order. At most 1,024 characters. |
 | `mode` | **Required with `CUSTOM`.** `APPEND` joins the text of every chunk, for a stream of deltas. `LAST` keeps the text of the last chunk that has one, for a stream that resends the whole answer. |
-| `eventField` | The JSONPath of the event name inside each chunk, e.g. `$.type`. Leave it null to use the SSE `event:` name. A chunk with no name is a `message` event. |
+| `eventField` | The JSONPath of the event name inside each chunk, e.g. `$.type`. At most 1,024 characters. Leave it null to use the SSE `event:` name. A chunk with no name is a `message` event. |
 | `terminalEvent` | The event name, or the raw data such as `[DONE]`, that ends the reply. Galtea stops reading there, even if the connection stays open. Leave it null to read until the stream closes. With `SSE`, the event needs a `data:` line, which may be empty. With `WEBSOCKET`, an unset `terminalEvent` ends the reply at the `quietPeriodSeconds` instead, because a socket does not close after a reply. |
 | `textEvent` | The only event whose chunks add text, e.g. `response.output_text.delta`. Use it when other events carry a field at the same `textPath`. Leave it null to read text from every event. |
 | `errorEvent` | The event name that reports a failure, e.g. `error`. That event fails the turn, with its data in the error. Leave it null to read every event as data. With `SSE`, the event needs a `data:` line, which may be empty. With `NDJSON`, `WEBSOCKET` or `GRPC`, set `eventField` too: an NDJSON line, a WebSocket message or a gRPC message has no event name of its own. |
@@ -963,7 +965,7 @@ A rule has a status code and an optional body match. Default: no rules. A connec
 </ResponseField>
 
 <ResponseField name="Body JSONPath" type="Text">
-  Optional. A JSONPath into the response body, starting with `$` (for example `$.error.code`). See [JSONPath Syntax Reference](#jsonpath-syntax-reference). Filter expressions such as `[?(...)]` are refused.
+  Optional. A JSONPath into the response body, starting with `$` (for example `$.error.code`). At most 1,024 characters. See [JSONPath Syntax Reference](#jsonpath-syntax-reference). Filter expressions such as `[?(...)]` are refused.
 </ResponseField>
 
 <ResponseField name="Expected Value" type="Text">

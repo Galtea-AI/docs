@@ -62,6 +62,7 @@ galtea reports usage \
 | `--from` | Start of the period, inclusive, as an ISO 8601 date and time. |
 | `--to` | End of the period, exclusive. At most 92 days after `--from`, plus one hour of slack that always applies, so 92 local days fit across a clock change. |
 | `--time-zone` | IANA time zone copied into `window` as a label. It does not move the period or change any count, so give `--from` and `--to` with the offset of your local days. Default `UTC`. |
+| `--include` | `actions` adds what each person did, for a period of at most 2 days, plus the same hour of slack. `summary`, only with `actions`, also adds a paragraph written by AI for each organization. Organization owners cannot use either. |
 | `--people` | `names`, `ids` (default) or `aggregate`, which lists no one. |
 | `--format` | `json` (default) answers the report. `pdf` answers `downloadUrl`, the stored PDF. `both` answers `report` and `downloadUrl`. |
 
@@ -84,13 +85,13 @@ The file has one object with these fields:
 | `peopleDetail` | How people are shown: `names`, `ids` or `aggregate`. |
 | `sources` | The status of each source, with a reason when it is not `ok`. |
 | `organizations` | One entry for your organization, with its `products` and `people`. |
-| `truncated` | Five flags, `organizations`, `products`, `people`, `dashboard` and `recordings`, each `true` when that list or source was cut at its limit. |
+| `truncated` | One flag per list or source, `organizations`, `products`, `people`, `dashboard` and `recordings`, each `true` when it was cut at its limit. |
 
 Each entry of `products` has an `id`, a `name`, a `lastActivityAt` and a `created` object with the counts above. It also has `sessionsByUser` and `evaluationsByUser`, which count by person.
 
 Each entry of `people` has a `user` with a `userId`, plus a `name` when `peopleDetail` is `names`. It also has a `created` object and a `lastActivityAt`, and `isStaff`, which is `true` for Galtea staff or a staff email domain the deployment names. With `aggregate`, the people lists are empty.
 
-Each entry of `organizations` also has a `segment` (`client`, `self_serve`, or `null` where the deployment names no clients), a `dataRegion` such as `EU`, and a `flags` list. The flags are `first_evaluation` and `first_session_outside_run` (the first in 180 days falls in the period), `back_after_quiet_week` (active in the period after 7 quiet days) and `quiet_14_days` (no external activity in the 14 days before the period ends). The `UsageReportV1` schema in the API reference lists every field.
+Each entry of `organizations` also has a `segment` (`pilot`, `client`, `self_serve`, or `null` where the deployment names no pilots or clients), a `dataRegion` such as `EU`, and a `flags` list. The flags are `first_evaluation` and `first_session_outside_run` (the first in 180 days falls in the period), `back_after_quiet_week` (active in the period after 7 quiet days) and `quiet_14_days` (no external activity in the 14 days before the period ends). The `UsageReportV1` schema in the API reference lists every field.
 
 ## The PDF
 
@@ -100,7 +101,7 @@ The PDF holds the same report as the JSON file, in this order:
 | --- | --- |
 | Header | The organization, the days of the period in its time zone, and the sources read. |
 | Summary | Five rows: organizations that created anything, organizations that ran an evaluation, people active, sessions created and evaluations created. With `aggregate`, the people active row is not shown. |
-| Organizations | For each organization, a table of its products with the counts above and the last activity, then a table of people with what each created. |
+| Pilots, Clients, Self-serve or Organizations | For each organization, a table of its products with the counts above and the last activity, then a table of people with what each created. Where the deployment names pilots or clients, the organization is under **Pilots**, **Clients** or **Self-serve**. Otherwise the section is **Organizations**. |
 | Galtea staff and demos | Rows created by Galtea staff, which the counts leave out. |
 | Sources | The status of each source. |
 

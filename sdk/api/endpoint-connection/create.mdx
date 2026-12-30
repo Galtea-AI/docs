@@ -69,7 +69,7 @@ endpoint_connection = galtea.endpoint_connections.create(
   Input template with Jinja2 placeholders. Required for `CONVERSATION` type. Must name at least one input field, such as `{{ input.user_message }}`. Add `{{ input_files[0].url }}` or `{{ input_files[0].base64 }}` to send an attached file to your endpoint. A test case that attaches files is refused without one of them. See [Templates & Mapping](/concepts/product/endpoint-connection-configuration#input-template).
 </ResponseField>
 <ResponseField name="output_mapping" type="dict[string, string]" optional>
-  Output mapping configuration using JSONPath expressions. The API refuses a filter expression such as `[?(...)]`. Required for `INITIALIZATION` (needs `session_id`) and `CONVERSATION` (needs `output`) types. See [Templates & Mapping](/concepts/product/endpoint-connection-configuration#output-mapping).
+  Output mapping configuration using JSONPath expressions. The API refuses a filter expression such as `[?(...)]`, and a path over 1,024 characters. Required for `INITIALIZATION` (needs `session_id`) and `CONVERSATION` (needs `output`) types. See [Templates & Mapping](/concepts/product/endpoint-connection-configuration#output-mapping).
 </ResponseField>
 <ResponseField name="timeout" type="int" optional>
   Per-attempt request timeout in seconds. Defaults to `15`. Maximum `120` (values above this are rejected by the API).
@@ -101,7 +101,7 @@ endpoint_connection = galtea.endpoint_connections.create(
   Set to `true` to accept an `http://` or `ws://` URL. Required when `url` is not encrypted (HTTPS or WSS), unless the deployment allows plain HTTP for every connection. See [HTTP Endpoints](/concepts/product/endpoint-connection#http-endpoints).
 </ResponseField>
 <ResponseField name="conversation_end_rules" type="list[ConversationEndRule]" optional>
-  Replies that mean your agent ended the conversation. On a match, the session completes and is evaluated instead of failing, and the match is never retried. Each `ConversationEndRule` has a `status_code` (100–599) and an optional `body_match`, a `ConversationEndBodyMatch` with a JSONPath `path` and the expected value `equals`. A `2xx` rule needs a `body_match`. At most 20 rules, and only for `CONVERSATION` type. Defaults to no rules. For example, `ConversationEndRule(status_code=409, body_match=ConversationEndBodyMatch(path="$.error.code", equals="conversation_ended"))`. See [Conversation End Rules](/concepts/product/endpoint-connection-configuration#conversation-end-rules).
+  Replies that mean your agent ended the conversation. On a match, the session completes and is evaluated instead of failing, and the match is never retried. Each `ConversationEndRule` has a `status_code` (100–599) and an optional `body_match`, a `ConversationEndBodyMatch` with a JSONPath `path` (at most 1,024 characters) and the expected value `equals`. A `2xx` rule needs a `body_match`. At most 20 rules, and only for `CONVERSATION` type. Defaults to no rules. For example, `ConversationEndRule(status_code=409, body_match=ConversationEndBodyMatch(path="$.error.code", equals="conversation_ended"))`. See [Conversation End Rules](/concepts/product/endpoint-connection-configuration#conversation-end-rules).
 </ResponseField>
 <ResponseField name="stream_format" type="string" optional>
   How your agent frames a streamed reply: `SSE` (Server-Sent Events), `NDJSON` (one JSON object per line), `WEBSOCKET` (one message per chunk, on a `wss://` or `ws://` URL) or `GRPC` (one reply message per chunk, from the method that the URL path names; needs `grpc_schema`). Defaults to `None`, which reads one plain JSON reply. Set it together with `stream_assembly`. Other string values are sent to the API unchanged, so values added in newer API versions can be used; the API rejects invalid ones. See [Streamed Replies](/concepts/product/endpoint-connection-configuration#streamed-replies).
@@ -115,9 +115,9 @@ endpoint_connection = galtea.endpoint_connections.create(
   Use a named preset alone, for example `StreamAssembly(preset="OPENAI_CHAT_COMPLETIONS")`. The presets are `OPENAI_CHATKIT`, `OPENAI_RESPONSES`, `OPENAI_CHAT_COMPLETIONS`, `ANTHROPIC_MESSAGES`, `GOOGLE_ADK` and `VERCEL_AI_SDK`. They come from `GET /endpointConnections/streamPresets`, which also gives the stream format each preset needs, the settings it fills and the span and widget rules it [adds](/concepts/product/endpoint-connection-configuration#what-a-preset-adds). A preset name that a newer API adds can be passed as a plain string.
 
   For any other stack, use `CUSTOM` (or no preset) with these settings:
-  - `text_path`: JSONPath to the text in each chunk, for example `$.delta.text`. Required.
+  - `text_path`: JSONPath to the text in each chunk, for example `$.delta.text`. At most 1,024 characters. Required.
   - `mode`: `APPEND` joins the text of every chunk; `LAST` keeps the text of the last chunk. Required.
-  - `event_field`: JSONPath to the event name in each chunk. Unset uses the SSE event name.
+  - `event_field`: JSONPath to the event name in each chunk. At most 1,024 characters. Unset uses the SSE event name.
   - `terminal_event`: the event name, or the raw chunk data (for example `[DONE]`), that ends the reply. Unset reads to the end of the stream. With `WEBSOCKET`, unset ends the reply at `quiet_period_seconds` instead.
   - `text_event`: the only event whose chunks give text. Unset takes text from every chunk.
   - `error_event`: the event name that fails the turn, with the event data in the error. With `NDJSON`, `WEBSOCKET` or `GRPC`, set `event_field` too. A named preset fills its own `error_event`, so the API answers `400` to a preset sent with `error_event` beside it.

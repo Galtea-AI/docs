@@ -1238,6 +1238,16 @@
             "example": "passes_tests",
             "description": "The stable key of a platform default specification (passes_tests, similar_changes). It survives a rename. Null for a specification a user wrote, except a user's copy that has the exact name and description of \"Passes the tests\", which the platform keyed too."
           },
+          "origin": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HUMAN",
+              "AI_GENERATED"
+            ],
+            "example": "HUMAN",
+            "description": "Who wrote the specification: `HUMAN` for a person, `AI_GENERATED` for text that Galtea's AI generated. Null when the client that created it did not say."
+          },
           "metricIds": {
             "type": "array",
             "items": {
@@ -1983,6 +1993,16 @@
             "type": "string",
             "example": "passes_tests",
             "description": "The stable key of a platform default, as product configuration generation returns it. Unlike the other read-only fields of a read, it is not ignored: a body copied from a read must drop it, or the create answers 400 when the key is not a default of the product's primary task, or when the type and test type are not the default's. Omit it for a specification a user writes.",
+            "nullable": true
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "HUMAN",
+              "AI_GENERATED"
+            ],
+            "example": "HUMAN",
+            "description": "Who wrote the specification: `HUMAN` for a person, `AI_GENERATED` for text that Galtea's AI generated. Omit it when unknown.",
             "nullable": true
           },
           "metricIds": {
@@ -3588,7 +3608,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "JSONPath expressions to extract values from API response. Filter and script expressions are refused. Must include \"output\" key. Special keys: \"retrieval_context\", \"session_id\" (initialization), \"traces\", and \"output_files\". \"output_files\" matches one file or a list of files the endpoint answers with, each a data: URI, an http(s) URL, the storage URI of a Galtea file, or an object with \"base64\", \"url\" or \"uri\" plus optional \"mime_type\" and \"filename\". Each file is stored as a Galtea file on the turn output: at most 20 files and 20 MB per output by default (configurable on request), an accepted file type (the file extension decides it), and a URL is downloaded once without the connection headers or credentials, over plain http only when the connection acknowledged it. A Galtea file is linked rather than copied, and must be an uploaded file of the product organization. A file that cannot be stored fails the turn. A metric scores an output file only when its judge model reads that kind of file (PNG, JPEG, WebP, GIF or PDF, or a text file (TXT, CSV, Markdown, JSON, XML or HTML), read as its text); any other metric that reads the output is skipped, except a human evaluation or self-hosted one, and the reason names the file. Every other key is stored on the session metadata.",
+            "description": "JSONPath expressions to extract values from API response. Filter and script expressions are refused, and so is a new path over 1,024 characters. Must include \"output\" key. Special keys: \"retrieval_context\", \"session_id\" (initialization), \"traces\", and \"output_files\". \"output_files\" matches one file or a list of files the endpoint answers with, each a data: URI, an http(s) URL, the storage URI of a Galtea file, or an object with \"base64\", \"url\" or \"uri\" plus optional \"mime_type\" and \"filename\". Each file is stored as a Galtea file on the turn output: at most 20 files and 20 MB per output by default (configurable on request), an accepted file type (the file extension decides it), and a URL is downloaded once without the connection headers or credentials, over plain http only when the connection acknowledged it. A Galtea file is linked rather than copied, and must be an uploaded file of the product organization. A file that cannot be stored fails the turn. A metric scores an output file only when its judge model reads that kind of file (PNG, JPEG, WebP, GIF or PDF, or a text file (TXT, CSV, Markdown, JSON, XML or HTML), read as its text); any other metric that reads the output is skipped, except a human evaluation or self-hosted one, and the reason names the file. Every other key is stored on the session metadata.",
             "example": {
               "output": "$.choices[0].message.content",
               "output_files": "$.files"
@@ -3697,7 +3717,7 @@
                   "properties": {
                     "path": {
                       "type": "string",
-                      "description": "JSONPath into the response body, starting with $. Surrounding spaces are trimmed, and filter expressions are refused. Only the first match is compared, and only a string, number or boolean value.",
+                      "description": "JSONPath into the response body, starting with $. A new path holds at most 1,024 characters. Surrounding spaces are trimmed, and filter expressions are refused. Only the first match is compared, and only a string, number or boolean value.",
                       "example": "$.error.code"
                     },
                     "equals": {
@@ -3875,7 +3895,7 @@
               },
               "textPath": {
                 "type": "string",
-                "description": "Required with CUSTOM. JSONPath to the text in each chunk, starting with $. Surrounding spaces are trimmed, and filter expressions are refused.",
+                "description": "Required with CUSTOM. JSONPath to the text in each chunk, starting with $. A new path holds at most 1,024 characters. Surrounding spaces are trimmed, and filter expressions are refused.",
                 "example": "$.delta"
               },
               "mode": {
@@ -3890,7 +3910,7 @@
               "eventField": {
                 "type": "string",
                 "nullable": true,
-                "description": "JSONPath to the event name in each chunk, starting with $. Unset uses the SSE event name, or \"message\" when a chunk names none.",
+                "description": "JSONPath to the event name in each chunk, starting with $. A new path holds at most 1,024 characters. Unset uses the SSE event name, or \"message\" when a chunk names none.",
                 "example": "$.type"
               },
               "terminalEvent": {
@@ -4180,7 +4200,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "JSONPath expressions to extract values from API response. Filter and script expressions are refused. Must include \"output\" key. Special keys: \"retrieval_context\", \"session_id\" (initialization), \"traces\", and \"output_files\". \"output_files\" matches one file or a list of files the endpoint answers with, each a data: URI, an http(s) URL, the storage URI of a Galtea file, or an object with \"base64\", \"url\" or \"uri\" plus optional \"mime_type\" and \"filename\". Each file is stored as a Galtea file on the turn output: at most 20 files and 20 MB per output by default (configurable on request), an accepted file type (the file extension decides it), and a URL is downloaded once without the connection headers or credentials, over plain http only when the connection acknowledged it. A Galtea file is linked rather than copied, and must be an uploaded file of the product organization. A file that cannot be stored fails the turn. A metric scores an output file only when its judge model reads that kind of file (PNG, JPEG, WebP, GIF or PDF, or a text file (TXT, CSV, Markdown, JSON, XML or HTML), read as its text); any other metric that reads the output is skipped, except a human evaluation or self-hosted one, and the reason names the file. Every other key is stored on the session metadata.",
+            "description": "JSONPath expressions to extract values from API response. Filter and script expressions are refused, and so is a new path over 1,024 characters. Must include \"output\" key. Special keys: \"retrieval_context\", \"session_id\" (initialization), \"traces\", and \"output_files\". \"output_files\" matches one file or a list of files the endpoint answers with, each a data: URI, an http(s) URL, the storage URI of a Galtea file, or an object with \"base64\", \"url\" or \"uri\" plus optional \"mime_type\" and \"filename\". Each file is stored as a Galtea file on the turn output: at most 20 files and 20 MB per output by default (configurable on request), an accepted file type (the file extension decides it), and a URL is downloaded once without the connection headers or credentials, over plain http only when the connection acknowledged it. A Galtea file is linked rather than copied, and must be an uploaded file of the product organization. A file that cannot be stored fails the turn. A metric scores an output file only when its judge model reads that kind of file (PNG, JPEG, WebP, GIF or PDF, or a text file (TXT, CSV, Markdown, JSON, XML or HTML), read as its text); any other metric that reads the output is skipped, except a human evaluation or self-hosted one, and the reason names the file. Every other key is stored on the session metadata.",
             "example": {
               "output": "$.choices[0].message.content",
               "output_files": "$.files"
@@ -4290,7 +4310,7 @@
                   "properties": {
                     "path": {
                       "type": "string",
-                      "description": "JSONPath into the response body, starting with $. Surrounding spaces are trimmed, and filter expressions are refused. Only the first match is compared, and only a string, number or boolean value.",
+                      "description": "JSONPath into the response body, starting with $. A new path holds at most 1,024 characters. Surrounding spaces are trimmed, and filter expressions are refused. Only the first match is compared, and only a string, number or boolean value.",
                       "example": "$.error.code"
                     },
                     "equals": {
@@ -4470,7 +4490,7 @@
               },
               "textPath": {
                 "type": "string",
-                "description": "Required with CUSTOM. JSONPath to the text in each chunk, starting with $. Surrounding spaces are trimmed, and filter expressions are refused.",
+                "description": "Required with CUSTOM. JSONPath to the text in each chunk, starting with $. A new path holds at most 1,024 characters. Surrounding spaces are trimmed, and filter expressions are refused.",
                 "example": "$.delta"
               },
               "mode": {
@@ -4485,7 +4505,7 @@
               "eventField": {
                 "type": "string",
                 "nullable": true,
-                "description": "JSONPath to the event name in each chunk, starting with $. Unset uses the SSE event name, or \"message\" when a chunk names none.",
+                "description": "JSONPath to the event name in each chunk, starting with $. A new path holds at most 1,024 characters. Unset uses the SSE event name, or \"message\" when a chunk names none.",
                 "example": "$.type"
               },
               "terminalEvent": {
@@ -4952,7 +4972,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "JSONPath expressions applied to a successful response. The result is returned in `extractedOutput`. It is not read from the stored connection."
+            "description": "JSONPath expressions applied to a successful response. A path over 1,024 characters is refused, unless the stored connection already holds it. The result is returned in `extractedOutput`. It is not read from the stored connection."
           },
           "streamFormat": {
             "type": "string",
@@ -5392,7 +5412,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "JSONPath expressions to extract values from API response. Filter and script expressions are refused. Must include \"output\" key. Special keys: \"retrieval_context\", \"session_id\" (initialization), \"traces\", and \"output_files\". \"output_files\" matches one file or a list of files the endpoint answers with, each a data: URI, an http(s) URL, the storage URI of a Galtea file, or an object with \"base64\", \"url\" or \"uri\" plus optional \"mime_type\" and \"filename\". Each file is stored as a Galtea file on the turn output: at most 20 files and 20 MB per output by default (configurable on request), an accepted file type (the file extension decides it), and a URL is downloaded once without the connection headers or credentials, over plain http only when the connection acknowledged it. A Galtea file is linked rather than copied, and must be an uploaded file of the product organization. A file that cannot be stored fails the turn. A metric scores an output file only when its judge model reads that kind of file (PNG, JPEG, WebP, GIF or PDF, or a text file (TXT, CSV, Markdown, JSON, XML or HTML), read as its text); any other metric that reads the output is skipped, except a human evaluation or self-hosted one, and the reason names the file. Every other key is stored on the session metadata.",
+            "description": "JSONPath expressions to extract values from API response. Filter and script expressions are refused, and so is a new path over 1,024 characters. Must include \"output\" key. Special keys: \"retrieval_context\", \"session_id\" (initialization), \"traces\", and \"output_files\". \"output_files\" matches one file or a list of files the endpoint answers with, each a data: URI, an http(s) URL, the storage URI of a Galtea file, or an object with \"base64\", \"url\" or \"uri\" plus optional \"mime_type\" and \"filename\". Each file is stored as a Galtea file on the turn output: at most 20 files and 20 MB per output by default (configurable on request), an accepted file type (the file extension decides it), and a URL is downloaded once without the connection headers or credentials, over plain http only when the connection acknowledged it. A Galtea file is linked rather than copied, and must be an uploaded file of the product organization. A file that cannot be stored fails the turn. A metric scores an output file only when its judge model reads that kind of file (PNG, JPEG, WebP, GIF or PDF, or a text file (TXT, CSV, Markdown, JSON, XML or HTML), read as its text); any other metric that reads the output is skipped, except a human evaluation or self-hosted one, and the reason names the file. Every other key is stored on the session metadata.",
             "example": {
               "output": "$.choices[0].message.content",
               "output_files": "$.files"
@@ -5502,7 +5522,7 @@
                   "properties": {
                     "path": {
                       "type": "string",
-                      "description": "JSONPath into the response body, starting with $. Surrounding spaces are trimmed, and filter expressions are refused. Only the first match is compared, and only a string, number or boolean value.",
+                      "description": "JSONPath into the response body, starting with $. A new path holds at most 1,024 characters. Surrounding spaces are trimmed, and filter expressions are refused. Only the first match is compared, and only a string, number or boolean value.",
                       "example": "$.error.code"
                     },
                     "equals": {
@@ -5682,7 +5702,7 @@
               },
               "textPath": {
                 "type": "string",
-                "description": "Required with CUSTOM. JSONPath to the text in each chunk, starting with $. Surrounding spaces are trimmed, and filter expressions are refused.",
+                "description": "Required with CUSTOM. JSONPath to the text in each chunk, starting with $. A new path holds at most 1,024 characters. Surrounding spaces are trimmed, and filter expressions are refused.",
                 "example": "$.delta"
               },
               "mode": {
@@ -5697,7 +5717,7 @@
               "eventField": {
                 "type": "string",
                 "nullable": true,
-                "description": "JSONPath to the event name in each chunk, starting with $. Unset uses the SSE event name, or \"message\" when a chunk names none.",
+                "description": "JSONPath to the event name in each chunk, starting with $. A new path holds at most 1,024 characters. Unset uses the SSE event name, or \"message\" when a chunk names none.",
                 "example": "$.type"
               },
               "terminalEvent": {
@@ -7661,7 +7681,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the input text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the input text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -7670,6 +7690,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -7716,7 +7737,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the output text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the output text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -7725,6 +7746,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -7950,7 +7972,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the input text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the input text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -7959,6 +7981,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -8005,7 +8028,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the output text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the output text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -8014,6 +8037,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -15139,7 +15163,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the input text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the input text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -15148,6 +15172,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -15185,7 +15210,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the output text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the output text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -15194,6 +15219,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -15328,7 +15354,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the input text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the input text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -15337,6 +15363,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -15383,7 +15410,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the output text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the output text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -15392,6 +15419,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -15867,7 +15895,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the input text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the input text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -15876,6 +15904,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -15922,7 +15951,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the output text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the output text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -15931,6 +15960,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -16252,7 +16282,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the input text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the input text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -16261,6 +16291,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -16307,7 +16338,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the output text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the output text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -16316,6 +16347,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -16835,7 +16867,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the input text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the input text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -16844,6 +16876,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -16890,7 +16923,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the output text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the output text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -16899,6 +16932,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -17196,7 +17230,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the input text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the input text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -17205,6 +17239,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -17251,7 +17286,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "JSONPath into the parsed attribute value, resolving to the output text. Must start with the $ root; a filter expression such as [?(...)] is refused.",
+                "description": "JSONPath into the parsed attribute value, resolving to the output text. A new path holds at most 1,024 characters. Must start with the $ root; a filter expression such as [?(...)] is refused.",
                 "example": "$[0].message.content"
               },
               "predicate": {
@@ -17260,6 +17295,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
+                    "description": "JSONPath to the value to compare. A new path holds at most 1,024 characters.",
                     "example": "$[0].message.role"
                   },
                   "equals": {
@@ -17707,6 +17743,410 @@
           "confidence"
         ]
       },
+      "UsageReportActionProduct": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isDemo": {
+            "type": "boolean",
+            "description": "Copied from a demo of the platform."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isDemo"
+        ]
+      },
+      "UsageReportActionDataset": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "UsageReportActionIncluded": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "test_case",
+              "specification",
+              "conversation"
+            ]
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ]
+      },
+      "UsageReportLookedSection": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "product",
+              "analytics",
+              "tutorial",
+              "specification",
+              "version",
+              "dataset",
+              "conversation",
+              "evaluation",
+              "run",
+              "endpoint_connection",
+              "monitor",
+              "metric",
+              "model",
+              "human_review",
+              "user",
+              "test_case",
+              "production_turn",
+              "api_key"
+            ]
+          },
+          "product": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageReportActionProduct"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          }
+        },
+        "required": [
+          "section",
+          "product"
+        ]
+      },
+      "UsageReportActionFailure": {
+        "type": "object",
+        "properties": {
+          "verb": {
+            "type": "string",
+            "enum": [
+              "create",
+              "generate",
+              "run",
+              "review",
+              "edit",
+              "delete",
+              "list",
+              "invite",
+              "test"
+            ]
+          },
+          "httpStatus": {
+            "type": "integer",
+            "nullable": true
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "A stable code. Null for a cause without one."
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Failed at least twice with no later success."
+          },
+          "recovered": {
+            "type": "boolean",
+            "description": "Succeeded later."
+          }
+        },
+        "required": [
+          "verb",
+          "httpStatus",
+          "errorCode",
+          "blocked",
+          "recovered"
+        ]
+      },
+      "UsageReportAction": {
+        "type": "object",
+        "properties": {
+          "verb": {
+            "type": "string",
+            "enum": [
+              "create",
+              "run",
+              "send",
+              "review",
+              "edit",
+              "delete",
+              "invite",
+              "look",
+              "sign_in",
+              "abandon",
+              "fail"
+            ],
+            "description": "`send`: conversations of an agent of their own. `look`: read, in the dashboard or by a listing. `abandon`: closed a form unsaved. `fail`: a request that failed, see `failure`."
+          },
+          "kind": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "product",
+              "version",
+              "specification",
+              "dataset",
+              "test_case",
+              "metric",
+              "conversation",
+              "production_turn",
+              "evaluation",
+              "human_review",
+              "monitor",
+              "endpoint_connection",
+              "api_key",
+              "user",
+              "model",
+              null
+            ],
+            "description": "Null for `look` and `sign_in`."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageReportUser"
+            },
+            "description": "Who did it. Several only for a `look` they share, none when no source is sure."
+          },
+          "channel": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "dashboard",
+              "sdk",
+              "cli",
+              "api",
+              "opentelemetry",
+              null
+            ],
+            "description": "Null when no source tells it."
+          },
+          "at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "The first moment. Null when no source tells it."
+          },
+          "count": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Null when only the fact is known, not how many."
+          },
+          "product": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageReportActionProduct"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "dataset": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageReportActionDataset"
+              },
+              {
+                "nullable": true,
+                "description": "Null when there are several."
+              }
+            ]
+          },
+          "datasetCount": {
+            "type": "integer",
+            "description": "How many datasets the action touched. 0 when some of what it touched has no dataset"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the thing, when it is one."
+          },
+          "origin": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HUMAN",
+              "AI_GENERATED",
+              "UPLOADED",
+              null
+            ],
+            "description": "Who wrote the content of a created thing. Null when it has none, or nothing tells it."
+          },
+          "included": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageReportActionIncluded"
+              },
+              {
+                "nullable": true,
+                "description": "Rows that came with it, such as the test cases of a new dataset."
+              }
+            ]
+          },
+          "failedCount": {
+            "type": "integer",
+            "description": "Evaluations that failed"
+          },
+          "metricCount": {
+            "type": "integer",
+            "description": "Metrics of the evaluations"
+          },
+          "staffMetricCount": {
+            "type": "integer",
+            "description": "Metrics of the evaluations that staff created"
+          },
+          "runOwner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageReportUser"
+              },
+              {
+                "nullable": true,
+                "description": "Who launched the reviewed run, when somebody else."
+              }
+            ]
+          },
+          "looked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageReportLookedSection"
+            }
+          },
+          "errors": {
+            "type": "integer",
+            "description": "Errors the dashboard showed there"
+          },
+          "failure": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageReportActionFailure"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "For `abandon`: whether the form held something."
+          },
+          "isFirst": {
+            "type": "boolean",
+            "description": "For `sign_in`: the first one of the person."
+          }
+        },
+        "required": [
+          "verb",
+          "kind",
+          "people",
+          "channel",
+          "at",
+          "count",
+          "product",
+          "dataset",
+          "datasetCount",
+          "name",
+          "origin",
+          "included",
+          "failedCount",
+          "metricCount",
+          "staffMetricCount",
+          "runOwner",
+          "looked",
+          "errors",
+          "failure",
+          "changed",
+          "isFirst"
+        ]
+      },
+      "UsageReportActivity": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "blocked",
+              "unfinished",
+              "active",
+              "looked"
+            ],
+            "description": "`blocked`: an error stopped somebody. `unfinished`: something was left half done. `active`: somebody did something. `looked`: nobody did more than look."
+          },
+          "firstTimes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "product",
+                "evaluation",
+                "human_review",
+                "monitor",
+                "agent"
+              ]
+            },
+            "description": "What people of the organization did in the window and never before."
+          },
+          "newPeople": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageReportUser"
+            },
+            "description": "Who signed in for the first time."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageReportAction"
+            },
+            "description": "Earliest first."
+          },
+          "staffActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageReportAction"
+            },
+            "description": "What staff did in the organization."
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true,
+            "description": "One plain paragraph written by AI over `actions`, only with `include=summary`. Null when there is too little to tell, or the model gave no usable answer."
+          }
+        },
+        "required": [
+          "status",
+          "firstTimes",
+          "newPeople",
+          "actions",
+          "staffActions"
+        ]
+      },
       "UsageReportOrganization": {
         "type": "object",
         "properties": {
@@ -17720,11 +18160,12 @@
             "type": "string",
             "nullable": true,
             "enum": [
+              "pilot",
               "client",
               "self_serve",
               null
             ],
-            "description": "Client or self-serve, where the deployment names its clients; null elsewhere."
+            "description": "Pilot, client or self-serve, where the deployment names its pilots or clients; null elsewhere."
           },
           "dataRegion": {
             "type": "string",
@@ -17779,6 +18220,16 @@
               "$ref": "#/components/schemas/UsageReportRecording"
             },
             "description": "Only when the `posthog` source is `ok`. Recordings of staff visitors are left out."
+          },
+          "activity": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageReportActivity"
+              },
+              {
+                "description": "Only with `include=actions` and people shown. Absent as well when the database could not answer it."
+              }
+            ]
           }
         },
         "required": [
@@ -17894,7 +18345,7 @@
             "items": {
               "$ref": "#/components/schemas/UsageReportOrganization"
             },
-            "description": "The organization asked for, or every organization with external activity in the window (and every client), most active first, then those only the `posthog` or `loki` source saw, at most 1,000. Counts leave out soft-deleted rows, seed sessions, demo clones and rows staff created."
+            "description": "The organization asked for, or every organization with external activity in the window (and every pilot and client), most active first, then those only the `posthog` or `loki` source saw, then, only with `include=actions`, those where only staff worked, at most 1,000. Counts leave out soft-deleted rows, seed sessions, demo clones and rows staff created."
           },
           "truncated": {
             "type": "object",
@@ -17914,6 +18365,10 @@
               },
               "recordings": {
                 "type": "boolean"
+              },
+              "actions": {
+                "type": "boolean",
+                "description": "Lines of `activity` are missing. Set with it."
               }
             },
             "required": [
@@ -19166,6 +19621,17 @@
             "example": "passes_tests",
             "description": "The stable key of a platform default specification (passes_tests, similar_changes). It survives a rename. Null for a specification a user wrote, except a user's copy that has the exact name and description of \"Passes the tests\", which the platform keyed too."
           },
+          "origin": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HUMAN",
+              "AI_GENERATED",
+              null
+            ],
+            "example": "HUMAN",
+            "description": "Who wrote the specification: `HUMAN` for a person, `AI_GENERATED` for text that Galtea's AI generated. Null when the client that created it did not say."
+          },
           "metricIds": {
             "type": "array",
             "items": {
@@ -19198,6 +19664,7 @@
           "useForTestAlignment",
           "isCritical",
           "defaultKey",
+          "origin",
           "metricIds",
           "createdAt",
           "deletedAt"
@@ -49544,6 +50011,17 @@
             "required": false,
             "description": "Comma-separated sources: `db` (the application database), `posthog` (dashboard visits and recordings) and `loki` (API requests per client type). Default `db`, which every report reads. `posthog` and `loki` need `organization.readUsageTelemetry`, else 403.",
             "name": "sources",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated additions. `actions` adds `activity` to each organization: what each person did, in order, with the channel and who wrote the content. It needs `organization.readUsageTelemetry`, else 403, and a window of at most 2 days, else 400. Ask for every source as well: `loki` tells the channel, the failures, the edits and the invitations, and `posthog` what people looked at. A deployment that shows aggregates only answers no `activity`. `summary`, only with `actions` (else 400), adds a short paragraph written by AI to `activity.summary`. It sends the facts of the lines, with product and dataset names and no person name, email or user id, to the LLM gateway in the data region of the organization.",
+              "example": "actions,summary"
+            },
+            "required": false,
+            "description": "Comma-separated additions. `actions` adds `activity` to each organization: what each person did, in order, with the channel and who wrote the content. It needs `organization.readUsageTelemetry`, else 403, and a window of at most 2 days, else 400. Ask for every source as well: `loki` tells the channel, the failures, the edits and the invitations, and `posthog` what people looked at. A deployment that shows aggregates only answers no `activity`. `summary`, only with `actions` (else 400), adds a short paragraph written by AI to `activity.summary`. It sends the facts of the lines, with product and dataset names and no person name, email or user id, to the LLM gateway in the data region of the organization.",
+            "name": "include",
             "in": "query"
           },
           {
