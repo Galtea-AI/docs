@@ -7,15 +7,15 @@ description: "Upload a local file so it can be attached to a trace output."
 import JudgeFileRule from '/snippets/judge-file-rule.mdx';
 import { Deprecated } from '/snippets/version-tags.mdx';
 
-Use this when you build the trace output yourself. To attach files while logging a turn, pass `output_file_paths` to [Create Trace](/sdk/api/trace/create), [Update Trace](/sdk/api/trace/update) or [Create and Evaluate Trace](/sdk/api/trace/create-and-evaluate) instead: it is shorter and does the same upload.
+Use this to attach one document to many turns. Upload it once, and pass the `AttachedFile` it returns in the `output_file_paths` of each turn.
 
-The one thing this method gives you that `output_file_paths` does not is reuse. Upload a document once and attach the same `AttachedFile` to many turns, rather than uploading it per turn.
+For a file that one turn uses, pass its local path in `output_file_paths` to [Create Trace](/sdk/api/trace/create), [Update Trace](/sdk/api/trace/update) or [Create and Evaluate Trace](/sdk/api/trace/create-and-evaluate) instead: it is shorter and does the same upload.
 
 This is the answer-side twin of [Upload Input File](/sdk/api/test-case/upload-input-file).
 
 ## Returns
 
-Returns an `AttachedFile` with `uri`, `filename` and `mime_type`. Place it in the output's `content` list.
+Returns an `AttachedFile` with `uri`, `filename` and `mime_type`. Pass it in `output_file_paths` of [Create Trace](/sdk/api/trace/create) or [Update Trace](/sdk/api/trace/update).
 
 The `uri` still carries the upload's signature and expires. The API replaces it with a signature-free storage reference when the turn is written, so `trace.actual_output_files` reads back a uri that does not expire and grants nobody the bytes on its own. Never treat either form as a link to the bytes: ask for a fresh one with [`galtea.storage.download()`](/sdk/api/storage/download) or [`galtea.storage.read()`](/sdk/api/storage/read).
 
@@ -35,7 +35,8 @@ for question in ["Send me the lease again", "And a copy for my records"]:
     galtea.traces.create(
         session_id=session.id,
         input=question,
-        output={"assistant_message": "Attached.", "content": [lease.model_dump(by_alias=True)]},
+        output="Attached.",
+        output_file_paths=[lease],
     )
 ```
 

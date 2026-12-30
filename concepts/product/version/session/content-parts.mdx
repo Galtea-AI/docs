@@ -27,14 +27,56 @@ A **Galtea file** is a file you uploaded to Galtea, or one that Galtea stored fr
 
 A `file` part is a Galtea file when the path of its `uri` is that key. The path can also start with one extra segment, the storage bucket or container. Galtea reads the key on any host, and also in a signed URL. The URI that [`galtea.storage.upload()`](/sdk/api/storage/upload) returns with the default `file_type` is a Galtea file. So is any URL that Galtea returns for a Galtea file, even when its path has more segments before the key. In the example above, the second part is a Galtea file and the third part is not. See [Audio Parts](#audio-parts) for audio, which follows its own rules.
 
-To get a key, upload the file with the SDK or attach it in the dashboard. The SDK `input_file_paths` and `output_file_paths` parameters upload a local file for you. See [Upload File](/sdk/api/storage/upload).
+To get a key, upload the file with the SDK or attach it in the dashboard. The SDK `input_file_paths` and `output_file_paths` parameters upload a local file for you. See [Upload File](/sdk/api/storage/upload). Then [send the file beside the value](#attach-files-beside-the-value).
 
 When you attach a Galtea `file` part of your organization, Galtea does these things:
 
 - It stores the `uri` without its upload signature, so the reference you read back never expires.
 - It fills `mimeType` from the stored file when you leave it out, and `filename` too where the storage keeps the name. It measures `sizeBytes` from the stored file and ignores a value you send for it. A part that an older release saved can still hold the size its sender gave.
-- It checks the file type. A type that is not accepted fails with the message `"<name>" is not an accepted file type.` The accepted types are listed in [File inputs](/concepts/product/dataset/test-case#file-inputs).
+- It checks the file type. A type that is not accepted fails with the message `"<name>" is not an accepted file type.` The accepted types are listed in [File inputs](/concepts/product/dataset/test-case#file-inputs). The extension of `filename` gives the type. If the name has no extension, the extension of the key gives it.
 - It checks the limits: at most 20 files and 20 MB in total for one input or one output. These are the default limits, and they are configurable. If your files need more, contact [support@galtea.ai](mailto:support@galtea.ai).
+
+## Attach Files Beside the Value
+
+Send Galtea files in a list next to the input or the output. The value then holds only your text and your own data.
+
+```json
+{
+  "input": "Summarize this contract",
+  "inputAttachments": [
+    {
+      "uri": "s3://bucket/files/org_123/2f6c0a9e41b84d7f9c3e5a1b2d4f6e80.pdf",
+      "filename": "lease-agreement.pdf"
+    }
+  ]
+}
+```
+
+| Record | Input files | Output files |
+|---|---|---|
+| Test case, on create and update | `inputAttachments` | None |
+| Trace, on create and update | `inputAttachments` | `outputAttachments` |
+| Span, on create, alone or in a batch | `inputAttachments` | `outputAttachments` |
+
+A batch of traces does not take these lists.
+
+Each entry has a `uri`, and can have a `filename` and a `mimeType`. An entry of the `attachments` list that a read answers is valid as it is, when its file type is accepted. Copied inline audio is not. The `uri` must name a Galtea file. For a file on your own host, use a [part of your own](#your-own-parts) in the `content` list.
+
+- **The value is optional.** Send the list alone for an input or an output that is only files.
+- **Your own parts stay in `content`.** You can send them in the value together with the list. A Galtea file in `content` together with the list is refused with a `400`.
+- **On an update, the list replaces all the Galtea files of that side.** Send the list without the value to keep the text. Send an empty list to remove the files. A test case with no text must keep one file.
+- **A value sent without the list works as before.** The files in its `content` list are the files that stay.
+- **On a span, the value must be an object, null or absent** when you send the list.
+
+Galtea stores these files in the `content` list of the value, after your own parts, so a read shows them there too. The checks and limits of [Galtea files](#galtea-files) are the same in both forms.
+
+The SDK uses this list for its `input_file_paths` and `output_file_paths` parameters. It puts the files in `content` instead in two cases: a value that already holds a Galtea file, and a platform that does not take the list yet. In the SDK, `traces.update()` with `input_file_paths` and no `input` still replaces the whole input, so the text goes. The output follows the same rule.
+
+In the CLI, the list has the name of the API field:
+
+```bash
+galtea test-cases create 'testId: test_123, input.user_message: Summarize this contract, inputAttachments: [{uri: "s3://bucket/files/org_123/2f6c0a9e41b84d7f9c3e5a1b2d4f6e80.pdf", filename: "lease-agreement.pdf"}]'
+```
 
 ## Your Own Parts
 
@@ -46,9 +88,50 @@ Every element that is not a Galtea file is yours. Galtea stores it as you sent i
 - An element with no `type`.
 - A file URL on your own host, such as `https://cdn.example.com/files/acme/report.pdf`.
 
-Galtea does not fetch a URL on your own host when it stores one of these elements. A run sends only Galtea files to your endpoint, through `input_files`. Your own `file` parts are left out of `input_files`, and the turn runs without them. A file that an endpoint connection returns in its response follows other rules: see [Files in the Response](/concepts/product/endpoint-connection-configuration#files-in-the-response).
+Galtea does not fetch a URL on your own host when it stores one of these elements. A run through an endpoint connection sends only Galtea files to your endpoint, in the `input_files` of the [template](/concepts/product/endpoint-connection-template-syntax#attached-files-and-audio). It leaves your own `file` parts out, and the turn runs without them. A file that an endpoint connection returns in its response follows other rules: see [Files in the Response](/concepts/product/endpoint-connection-configuration#files-in-the-response).
 
-The SDK lists every `file` part that has a `uri` in `.input_files` and `.actual_output_files`, your own included. Only a Galtea file can be fetched with [`galtea.storage.download()`](/sdk/api/storage/download) or [`galtea.storage.read()`](/sdk/api/storage/read). For any other URL the platform answers that the file is not found, so fetch it with your own client.
+The `.input_files` and `.actual_output_files` of the SDK are different: they list every `file` part that has a `uri`, your own included. Those lists also hold a file that only an [attachment](#list-the-files-of-a-record) with a `position` names. Copied inline media is not in them: find it in `.attachments`. Only a Galtea file can be fetched with [`galtea.storage.download()`](/sdk/api/storage/download) or [`galtea.storage.read()`](/sdk/api/storage/read). For any other URL the platform answers that the file is not found, so fetch it with your own client.
+
+## List the Files of a Record
+
+The read of a test case, a trace or a span answers an `attachments` list. It holds the files that Galtea registered as attachments of that record. For a trace and a span, that includes the inline media that Galtea [copied into storage](#what-happens-to-each-element), one entry for each place that names it. A field with more than 5,000 of them lists none. A write of new records with more than 20,000 of them in total, such as a large span batch, lists none for those records. Copied media also has no entry when its path inside the field, written as a JSON Pointer, is longer than 2,048 bytes. The limits of 5,000 and 20,000 apply when Galtea writes a record. A trace or span stored before Galtea listed copied media can list more entries. It lists no media more than 100 levels deep in a field. The next update of that field corrects both. A file on your own host is not in it: that file stays in the `content` list. A Galtea file with no attachment is not listed either, even when the record names it. A test case of a dataset with no product always answers an empty list.
+
+The SDK gives the list as `test_case.attachments`, `trace.attachments` and `span.attachments`. Each entry is a `galtea.Attachment`. The CLI shows the same `attachments` key in its JSON output, with the API names.
+
+In the dashboard, a test case, a trace and a span also show the input and output files of this list that have a `position` and that the stored value does not hold. Each shows at its `position`, unless the value has another Galtea `file` part of your organization there. A file that the value holds stays where the value has it. The CSV export of the evaluations table names the same files in the **Input files** and **Output files** columns. Copied inline media has no name, so these columns leave it out.
+
+```python
+test_case = galtea.test_cases.get(test_case.id)
+
+for attachment in test_case.attachments:
+    print(attachment.id, attachment.field, attachment.filename, attachment.size_bytes)
+    file_bytes = galtea.storage.read(attachment.uri)
+```
+
+<ResponseField name="id" type="string">
+  The id of the attachment.
+</ResponseField>
+<ResponseField name="field" type="string">
+  The field that holds the file, by its API name, in the SDK too. It is `input` for a test case, `input` or `actualOutput` for a trace, and `inputData` or `outputData` for a span. It can also be `metadata`. Accept other values: Galtea can add one.
+</ResponseField>
+<ResponseField name="position" type="int | null">
+  The index of the file in the `content` list of that field, from 0. Empty for a file with no place in that list, such as copied inline media.
+</ResponseField>
+<ResponseField name="uri" type="string">
+  The lasting reference to the file, with no signature. Pass it to [`galtea.storage.download()`](/sdk/api/storage/download) or [`galtea.storage.read()`](/sdk/api/storage/read). To use the file again, send it in the [list beside a value](#attach-files-beside-the-value).
+</ResponseField>
+<ResponseField name="filename" type="string | null">
+  The name of the file, when it is known.
+</ResponseField>
+<ResponseField name="mimeType" type="string | null">
+  The type of the file, when it is known. In the SDK it is `mime_type`.
+</ResponseField>
+<ResponseField name="sizeBytes" type="int | null">
+  The size known when the file was attached. For an older file it can be the size that the caller sent. In the SDK it is `size_bytes`.
+</ResponseField>
+<ResponseField name="downloadUrl" type="string" optional>
+  A temporary link that downloads the file with no other credential. Only the read of one test case, trace or span gives it. Lists and the answers to a create or an update do not. It is also absent when Galtea could not make the link. One read makes links for at most 100 different files, and the files of the `content` list go first. For the others, use the `uri`. In the SDK it is `download_url`, and it is `None` in these cases. Do not log it.
+</ResponseField>
 
 ## What Happens to Each Element
 
@@ -77,4 +160,4 @@ Only a Galtea file is sent to the judge, the model that scores a metric. A file 
 
 ## SDK Checks
 
-In the SDK, each entry of `input_file_paths` and `output_file_paths` is a local path or a Galtea file reference, such as the `uri` of a Galtea file in `trace.input_files`. A URL whose path does not end in a Galtea key, such as `https://cdn.example.com/files/acme/report.pdf`, raises a `ValueError` before the SDK uploads anything. To keep a file on your own host, put its URL in a `file` part of `input` or `output` yourself.
+In the SDK, each entry of `input_file_paths` and `output_file_paths` is a local path, a Galtea file reference such as the `uri` of a Galtea file in `trace.input_files`, or an `AttachedFile` that names a Galtea file. The `AttachedFile` also keeps the name of the file. A URL whose path does not end in a Galtea key, such as `https://cdn.example.com/files/acme/report.pdf`, raises a `ValueError` before the SDK uploads anything. To keep a file on your own host, put its URL in a `file` part of `input` or `output` yourself.

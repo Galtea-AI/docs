@@ -26,6 +26,86 @@
       }
     },
     "schemas": {
+      "Attachment": {
+        "type": "object",
+        "description": "One file of a test case, a trace or a span.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "attachment_123"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "input",
+              "actualOutput",
+              "inputData",
+              "outputData",
+              "metadata"
+            ],
+            "example": "input",
+            "description": "The field that holds the file, by its name on the test case, trace or span. Accept a value that is not in this list: Galtea can add one."
+          },
+          "position": {
+            "type": "integer",
+            "nullable": true,
+            "example": 0,
+            "description": "The index of the file in the `content` list of the field, from 0. Null for a file that has no place in that list."
+          },
+          "uri": {
+            "type": "string",
+            "example": "s3://bucket/files/org_123/0123456789abcdef0123456789abcdef.pdf",
+            "description": "The reference of the file, with no signature. Send it as the `uri` of a file part to use the file again."
+          },
+          "filename": {
+            "type": "string",
+            "nullable": true,
+            "example": "invoice.pdf"
+          },
+          "mimeType": {
+            "type": "string",
+            "nullable": true,
+            "example": "application/pdf"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "nullable": true,
+            "example": 48213,
+            "description": "The size known when the file was attached. For an older file it can be the size that the caller sent."
+          },
+          "downloadUrl": {
+            "type": "string",
+            "example": "https://bucket.example.com/files/org_123/0123456789abcdef0123456789abcdef.pdf?signature=...",
+            "description": "A temporary link that downloads the file with no other credential. Only the read of one test case, trace or span gives it. A list leaves this key out, and so does a read that could not make the link. A read makes links for at most 100 different files, and the files of the `content` list go first. Without a link, ask for one with the `uri`."
+          }
+        }
+      },
+      "AttachmentInput": {
+        "type": "object",
+        "description": "One file that is already in Galtea, to attach to a test case, a trace or a span. An entry of `attachments` from a read is valid as it is when its file type is accepted, which copied inline audio is not. The other keys are ignored.",
+        "required": [
+          "uri"
+        ],
+        "properties": {
+          "uri": {
+            "type": "string",
+            "example": "s3://bucket/files/org_123/0123456789abcdef0123456789abcdef.pdf",
+            "description": "The reference that the upload of the file or a read of `attachments` gave. A file on your own host is not valid here: send it as a `file` part of the `content` list of the value."
+          },
+          "filename": {
+            "type": "string",
+            "nullable": true,
+            "example": "invoice.pdf",
+            "description": "Filled from storage when absent, where the storage records it: AWS does, Azure Blob does not."
+          },
+          "mimeType": {
+            "type": "string",
+            "nullable": true,
+            "example": "application/pdf",
+            "description": "Filled from storage when absent."
+          }
+        }
+      },
       "TestCase": {
         "type": "object",
         "properties": {
@@ -45,7 +125,7 @@
           "input": {
             "type": "object",
             "nullable": true,
-            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent, except text that the organization's personal data filter masks. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
+            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. A write can send the uploaded files in `inputAttachments`, or in a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A read shows them in the `content` array. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent, except text that the organization's personal data filter masks. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
             "example": {
               "user_message": "Summarize this contract",
               "content": [
@@ -57,6 +137,14 @@
                   "sizeBytes": 1468006
                 }
               ]
+            }
+          },
+          "inputAttachments": {
+            "type": "array",
+            "writeOnly": true,
+            "description": "The files of the input, beside its text: at most 20 files and 20 MB by default. Write-only: read them in `attachments`. On an update, the list replaces all the Galtea files of the input. Send it alone to keep the text, and send an empty list to remove every Galtea file. An update that sends an `input` with no file and no list is refused when the test case has files. A Galtea file in the `content` list of `input` together with this list is a 400.",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentInput"
             }
           },
           "expectedOutput": {
@@ -282,6 +370,14 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "attachments": {
+            "type": "array",
+            "readOnly": true,
+            "description": "The files of the input. Empty when there is none. Each entry names one file stored in Galtea. A file that you host yourself is only in the `content` list. Only the read of one test case gives a `downloadUrl`, for at most 100 different files. The answer of a create or an update leaves this key out when Galtea stored the test case and could not read its files back. The list is also empty for a test case of a dataset with no product.",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
           }
         }
       },
@@ -925,6 +1021,14 @@
             "items": {
               "$ref": "#/components/schemas/Comment"
             }
+          },
+          "attachments": {
+            "type": "array",
+            "readOnly": true,
+            "description": "The files of the input and the output. Empty when there is none. Each entry names one file stored in Galtea, inline media that Galtea copied into storage included. A file that you host yourself is only in the `content` list. Only the read of one trace gives a `downloadUrl`, for at most 100 different files. The answer of a create or an update leaves this key out when Galtea stored the trace and could not read its files back.",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
           }
         }
       },
@@ -1106,6 +1210,14 @@
             "readOnly": true,
             "example": 0.0026,
             "description": "Cost of this call at the frozen rates. Null when no rates were found. A turn's cost sums the costs of the spans it counts. A call counts once for each side, input and output, from the deepest span that reports it. Two sibling spans that report the same call both count, as a Mistral SDK span and its `llm_call_details` event do. A span that loses one side to a span below is priced again for the side it keeps. Null without `evaluation.readInference` on the product."
+          },
+          "attachments": {
+            "type": "array",
+            "readOnly": true,
+            "description": "The files of the input, the output and the metadata. Empty when there is none. Each entry names one file stored in Galtea, inline media that Galtea copied into storage included. A file that you host yourself is only in the `content` list. Only the read of one span gives a `downloadUrl`, for at most 100 different files. The answer of a create or an update leaves this key out when Galtea stored the span and could not read its files back.",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
           }
         }
       },
@@ -1678,7 +1790,7 @@
             "example": "user_123"
           },
           "input": {
-            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. Uploaded files ride a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent, except text that the organization's personal data filter masks. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
+            "description": "Structured input data. For plain text input, format is { user_message: \"...\" }. A write can send the uploaded files in `inputAttachments`, or in a `content` array of parts, each `{ type: \"file\", uri, filename, mimeType }`, beside an optional `user_message`. A read shows them in the `content` array. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`); every other element is stored as sent, except text that the organization's personal data filter masks. For a Galtea file, `mimeType` is filled from the stored object when omitted, and `filename` is filled only where the storage records it: AWS does, Azure Blob does not, so send `filename` on an Azure deployment. The server measures the `sizeBytes` of a Galtea file part from the stored object when it saves the part, and ignores a value sent for it. A part that an older release saved can still hold the size its sender gave.",
             "example": {
               "user_message": "Summarize this contract",
               "content": [
@@ -1700,6 +1812,14 @@
                 "nullable": true
               }
             ]
+          },
+          "inputAttachments": {
+            "type": "array",
+            "writeOnly": true,
+            "description": "The files of the input, beside its text: at most 20 files and 20 MB by default. Write-only: read them in `attachments`. On an update, the list replaces all the Galtea files of the input. Send it alone to keep the text, and send an empty list to remove every Galtea file. An update that sends an `input` with no file and no list is refused when the test case has files. A Galtea file in the `content` list of `input` together with this list is a 400.",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentInput"
+            }
           },
           "expectedOutput": {
             "type": "string",
@@ -1926,6 +2046,14 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "attachments": {
+            "type": "array",
+            "readOnly": true,
+            "description": "The files of the input. Empty when there is none. Each entry names one file stored in Galtea. A file that you host yourself is only in the `content` list. Only the read of one test case gives a `downloadUrl`, for at most 100 different files. The answer of a create or an update leaves this key out when Galtea stored the test case and could not read its files back. The list is also empty for a test case of a dataset with no product.",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
           }
         }
       },
@@ -19866,6 +19994,16 @@
               }
             ]
           },
+          "acceptsAttachmentLists": {
+            "type": "boolean",
+            "description": "Whether this deployment takes the files of a test case, a trace or a span in `inputAttachments` and `outputAttachments`. A deployment older than this field ignores both, so a client that finds it absent must send the files inside `content`.",
+            "example": true
+          },
+          "acceptsInputFilePathsColumn": {
+            "type": "boolean",
+            "description": "Whether this deployment reads the `input_file_paths` column of a dataset CSV. A deployment older than this field ignores the column, so a client that finds it absent must send the files inside the `content` of the `input` cell.",
+            "example": true
+          },
           "sdk": {
             "$ref": "#/components/schemas/ClientCompatibility"
           },
@@ -20172,7 +20310,7 @@
           "uri": {
             "type": "string",
             "nullable": true,
-            "description": "Presigned GET URL for a fully prepared custom test file previously uploaded via the storage PUT-presign endpoint. When provided, no test-case generation runs: the file is ingested as-is, the test is created in `SUCCESS` state, and `maxTestCases`, generator-related fields, and credit checks are skipped. Cannot be combined with `sourceTestId` or `dataCatalogUri`. Must be non-empty.",
+            "description": "Presigned GET URL for a fully prepared custom test file previously uploaded via the storage PUT-presign endpoint. When provided, no test-case generation runs: the file is ingested as-is, the test is created in `SUCCESS` state, and `maxTestCases`, generator-related fields, and credit checks are skipped. Cannot be combined with `sourceTestId` or `dataCatalogUri`. Must be non-empty. An `input_file_paths` column in a CSV attaches files to the input of each row: file references that Galtea returned for your organization, separated by `;`. A local path, or a URL that does not name a Galtea file, answers 400 with the number of the row.",
             "example": "https://my-bucket.s3.amazonaws.com/tests/test.csv?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=...&X-Amz-Signature=..."
           },
           "empty": {
@@ -28367,7 +28505,7 @@
           {
             "name": "input",
             "in": "query",
-            "description": "Case-insensitive substring filter applied across the test case input JSON values",
+            "description": "Case-insensitive substring filter applied across the test case input JSON values and the names of its attached files",
             "required": false,
             "schema": {
               "type": "string"
@@ -28718,7 +28856,7 @@
           "test-cases"
         ],
         "summary": "Export test cases as CSV",
-        "description": "Generate a CSV from the current DB state of the given test cases, upload to storage, and return a presigned download URL. See [Datasets](https://docs.galtea.ai/concepts/product/dataset).",
+        "description": "Generate a CSV from the current DB state of the given test cases, upload to storage, and return a presigned download URL. When a test case has files, the last column is `input_file_paths`, with the references of the files attached to each input, separated by `;`. A dataset of the same organization takes them back. See [Datasets](https://docs.galtea.ai/concepts/product/dataset).",
         "operationId": "exportTestCasesCsv",
         "x-cli-name": "export-csv",
         "security": [
@@ -29787,13 +29925,28 @@
                     "nullable": true,
                     "description": "Structured input data. For plain text, use { user_message: \"...\" }. Each element of a `content` array is read on its own. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`, on any host): it is stored signature-free and checked as on a test case input (at most 20 files and 20 MB by default, an accepted file type, a file of this organization), otherwise 400. A Galtea file missing from storage is stored signature-free without its sizeBytes, and every other element as sent. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD."
                   },
+                  "inputAttachments": {
+                    "type": "array",
+                    "description": "The files of the input, beside its text. At most 20 files and 20 MB by default. Read them in `attachments`. A Galtea file in the `content` list of `input` together with this list is a 400.",
+                    "items": {
+                      "$ref": "#/components/schemas/AttachmentInput"
+                    }
+                  },
+                  "outputAttachments": {
+                    "type": "array",
+                    "description": "The files of the output, beside its text. At most 20 files and 20 MB by default. Read them in `attachments`. A Galtea file in the `content` list of `actualOutput` together with this list is a 400.",
+                    "items": {
+                      "$ref": "#/components/schemas/AttachmentInput"
+                    }
+                  },
                   "actualOutput": {
                     "oneOf": [
                       {
                         "type": "string"
                       },
                       {
-                        "type": "object"
+                        "type": "object",
+                        "nullable": true
                       }
                     ],
                     "nullable": true,
@@ -30168,7 +30321,8 @@
                         "type": "string"
                       },
                       {
-                        "type": "object"
+                        "type": "object",
+                        "nullable": true
                       }
                     ],
                     "nullable": true,
@@ -30194,11 +30348,26 @@
                         "type": "string"
                       },
                       {
-                        "type": "object"
+                        "type": "object",
+                        "nullable": true
                       }
                     ],
                     "nullable": true,
                     "description": "Agent input for this turn. Plain text by default; for voice, an envelope carrying audio content parts. Each element of a `content` array is read on its own. A file part is a Galtea file when its uri names a Galtea storage key (`files/<organization>/<32 hex>.<extension>`, on any host): it is stored signature-free and checked as on a test case input (at most 20 files and 20 MB by default, an accepted file type, a file of this organization), otherwise 400. A Galtea file missing from storage is stored signature-free without its sizeBytes, and every other element as sent. With `INLINE_MEDIA_COPY_ENABLED` on, a binary file of 1,024 base64 characters or more, held in a data URI or in the byte field of a provider object, is stored as a Galtea file token instead. A NUL character or half a surrogate pair in any string is stored as U+FFFD."
+                  },
+                  "inputAttachments": {
+                    "type": "array",
+                    "description": "The files of the input. The list replaces all the Galtea files of the input. Send it alone to keep the text with its token counts and cost, and send an empty list to remove every Galtea file. At most 20 files and 20 MB by default. Read them in `attachments`. A Galtea file in the `content` list of `input` together with this list is a 400.",
+                    "items": {
+                      "$ref": "#/components/schemas/AttachmentInput"
+                    }
+                  },
+                  "outputAttachments": {
+                    "type": "array",
+                    "description": "The files of the output. The list replaces all the Galtea files of the output. Send it alone to keep the text with its token counts and cost, and send an empty list to remove every Galtea file. At most 20 files and 20 MB by default. Read them in `attachments`. A Galtea file in the `content` list of `actualOutput` together with this list is a 400. A list with files is an answer: the trace becomes GENERATED, unless you send `status`.",
+                    "items": {
+                      "$ref": "#/components/schemas/AttachmentInput"
+                    }
                   },
                   "status": {
                     "type": "string",
@@ -30868,6 +31037,20 @@
                       }
                     ]
                   },
+                  "inputAttachments": {
+                    "type": "array",
+                    "description": "The files of the input, beside `inputData`, which must then be an object, null or absent. At most 20 files and 20 MB by default. Read them in `attachments`. A Galtea file in the `content` list of `inputData` together with this list is a 400.",
+                    "items": {
+                      "$ref": "#/components/schemas/AttachmentInput"
+                    }
+                  },
+                  "outputAttachments": {
+                    "type": "array",
+                    "description": "The files of the output, beside `outputData`, which must then be an object, null or absent. At most 20 files and 20 MB by default. Read them in `attachments`. A Galtea file in the `content` list of `outputData` together with this list is a 400.",
+                    "items": {
+                      "$ref": "#/components/schemas/AttachmentInput"
+                    }
+                  },
                   "error": {
                     "type": "string",
                     "example": "Error message"
@@ -31126,6 +31309,20 @@
                           ],
                           "nullable": true,
                           "description": "Output data from the span (an object, or a plain string)"
+                        },
+                        "inputAttachments": {
+                          "type": "array",
+                          "description": "The files of the input, beside `inputData`, which must then be an object, null or absent. At most 20 files and 20 MB by default. Read them in `attachments`. A Galtea file in the `content` list of `inputData` together with this list is a 400.",
+                          "items": {
+                            "$ref": "#/components/schemas/AttachmentInput"
+                          }
+                        },
+                        "outputAttachments": {
+                          "type": "array",
+                          "description": "The files of the output, beside `outputData`, which must then be an object, null or absent. At most 20 files and 20 MB by default. Read them in `attachments`. A Galtea file in the `content` list of `outputData` together with this list is a 400.",
+                          "items": {
+                            "$ref": "#/components/schemas/AttachmentInput"
+                          }
                         },
                         "error": {
                           "type": "string",

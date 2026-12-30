@@ -45,6 +45,10 @@ The Galtea SDK allows you to create, view, and manage test cases programmaticall
   An input can also carry uploaded files, for products that read documents. See [File inputs](#file-inputs) below.
 </ResponseField>
 
+<ResponseField name="Attachments" type="Attachment[]" optional>
+  The files that Galtea stores for the test case, each with its id. A file on your own host is not listed here. See [List the Files of a Record](/concepts/product/version/session/content-parts#list-the-files-of-a-record).
+</ResponseField>
+
 ### File inputs
 
 A test case input can attach one or more files beside the text, or carry only files and no text at all. Use this when the thing you are testing is a document: a scanned contract, an invoice, a report.
@@ -70,7 +74,7 @@ document_only = galtea.test_cases.create(
 
 To have Galtea run the inference for you, name the files in your [endpoint connection template](/concepts/product/endpoint-connection-template-syntax#attached-files-and-audio). Read the files back from `test_case.input_files` instead when you run your own pipeline, and fetch the bytes with [`galtea.storage.download()`](/sdk/api/storage/download), passing the `AttachedFile` straight from `test_case.input_files`. A [file part of your own](/concepts/product/version/session/content-parts#your-own-parts) is listed there too; fetch it with your own client. [Evaluate Document Inputs](/sdk/tutorials/evaluate-document-inputs) walks that whole round trip, from the CSV to a scored answer.
 
-To attach files to many test cases at once, add an `input_file_paths` column to your dataset CSV. Separate several paths with `;` or `|`. The SDK uploads each file and rewrites the row before the file is sent, so the column never reaches the platform and the paths stay private:
+To attach files to many test cases at once, add an `input_file_paths` column to your dataset CSV. Separate several paths with `;` or `|`. The SDK uploads each file and puts its storage reference in place of the path, so your local paths stay private:
 
 ```csv
 input,expected_output,input_file_paths
@@ -79,6 +83,12 @@ Summarize this contract,A 12-month lease at 900 EUR,lease-agreement.pdf
 ```
 
 A cell may also hold a Galtea file reference from an earlier upload instead of a local path. That file is attached as it is, so one document can serve several datasets without being uploaded again. The SDK refuses any other URL in the cell, before it uploads anything.
+
+When a test case has Galtea files, the CSV export of test cases has the same column, as its last one, with the files of each input. So you can upload an exported CSV as a new dataset, and its files come with it. These rules apply:
+
+- The files must belong to the organization that owns the new dataset. A file of another organization is refused with a `400`.
+- The column holds only the reference. The new test case takes the name and the type of each file from storage, and loses any key of your own on its `file` part. The files go after your own parts in `content`.
+- With no SDK, such as an upload in the dashboard, each entry must be a storage reference. A local path is refused with a `400` that names the row. That number counts the data rows, so the first row after the header is row 1. A row with Galtea files both in `input` and in the column is refused too.
 
 ```python
 dataset = galtea.datasets.create(
@@ -89,20 +99,23 @@ dataset = galtea.datasets.create(
 )
 ```
 
-Through the API instead, upload each file first and send the storage URI the upload returned. The files ride the input as a `content` array:
+Through the API instead, upload each file first and send the storage URI the upload returned. The files go in a list beside the input:
 
 ```json
 {
-  "user_message": "Summarize this contract",
-  "content": [
-    { "type": "file", "uri": "s3://bucket/files/org_123/2f6c0a9e41b84d7f9c3e5a1b2d4f6e80.pdf" }
+  "testId": "test_123",
+  "input": "Summarize this contract",
+  "inputAttachments": [
+    { "uri": "s3://bucket/files/org_123/2f6c0a9e41b84d7f9c3e5a1b2d4f6e80.pdf" }
   ]
 }
 ```
 
+You can also send them as `file` parts in a `content` list inside `input`, but not in both places. See [Attach Files Beside the Value](/concepts/product/version/session/content-parts#attach-files-beside-the-value).
+
 Galtea reads each element of `content` on its own. A Galtea file is a `file` part whose `uri` names the key an upload returned. Galtea checks it and stores it without its upload signature. Every other element is yours and is stored as sent, such as a file URL on your own host, an `image_url` part or a `file` part with an OpenAI `file_id`. A judge reads such an element as its JSON text, in its place in the input. A Galtea file of another organization, or one that no longer exists, is refused with a `400`. See [Content Parts](/concepts/product/version/session/content-parts).
 
-`mimeType` is filled from the stored file. `filename` is filled too on Galtea Cloud, so the download offers the name you uploaded rather than a random id. A self-hosted deployment on Azure Blob Storage cannot keep that name, so send `filename` yourself there. Your own values override the filled ones, with one exception: Galtea measures `sizeBytes` from the stored file when it saves the part, and ignores a value you send for it. The 20 MB limit below is read from that measurement. A part that an older release saved can still hold the size its sender gave. The SDK sends `filename` and `mimeType`, read from the local file, so they are right on every deployment.
+`mimeType` is filled from the stored file. `filename` is filled too on Galtea Cloud, so the download offers the name you uploaded rather than a random id. A self-hosted deployment on Azure Blob Storage cannot keep that name, so send `filename` yourself there. Your own values override the filled ones, with one exception: Galtea measures `sizeBytes` from the stored file when it saves the part, and ignores a value you send for it. The 20 MB limit below is read from that measurement. A part that an older release saved can still hold the size its sender gave. In `test_cases.create()`, the SDK sends `filename` and `mimeType`, read from the local file, so they are right on every deployment. A dataset CSV holds no file name, so on Azure Blob Storage a file attached through the CSV has none.
 
 You can also attach a file from the dashboard, on the test case create and update forms. An attached image shows a thumbnail; click it to view the image at full size. If you have no dataset to add the test case to, create one with the [manual origin](/concepts/product/dataset#dataset-origin).
 
@@ -127,7 +140,9 @@ A file test case runs as a single turn, so a metric that reads the input reads t
 
 You can also score the run with a metric that reads only the output, such as a JSON Field Match metric comparing your output field by field.
 
-Editing a test case that has files follows the usual [revision](/concepts/product/dataset/test-case#revisions) behaviour: a revision may add or replace files, and the superseded revision keeps its own. Send `input` as the whole object, including the files you want to keep. **The edit must leave at least one `file` part.** Your own `file` parts count; an `image_url` part does not. Plain text is refused, and so is an object with an empty `content`, because either one would turn a document test case into a text one. To get the text-only test case, create it and delete this one. A Galtea file you keep unchanged is not read from storage again, so the edit succeeds even when the file was deleted after you attached it.
+Editing a test case that has files follows the usual [revision](/concepts/product/dataset/test-case#revisions) behaviour: a revision may add or replace files, and the superseded revision keeps its own. Through the API, `inputAttachments` replaces all the Galtea files of the input. Send it alone to keep the text. Send an empty list to remove the files of a test case that has text. The dashboard form does the same.
+
+On a test case with files, an `input` without `inputAttachments` must hold the whole object, including the files you want to keep. **That edit must leave at least one `file` part.** Your own `file` parts count; an `image_url` part does not. Plain text is refused, and so is an object with an empty `content`, because the edit does not say that the files must go. A Galtea file you keep unchanged is not read from storage again, so the edit succeeds even when the file was deleted after you attached it.
 
 <ResponseField name="Expected Output" type="Text">
   The expected output for the evaluation. This represents the ideal response you want your AI model to provide. **Example**: "The operating system of the Samsung Galaxy A8 is Android 8.1." For a JSON object, a field can hold a [field rule](/concepts/metric/json-field-match#field-rules) (`$norm`, `$regex`, `$num` or `$date`) instead of a value. Rules work only in the four JSON Field Match metrics. Every other metric reads a rule as plain JSON text.

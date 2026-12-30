@@ -53,7 +53,8 @@ lease = galtea.test_cases.upload_input_file("path/to/lease-agreement.pdf")
 for question in ["Which clauses limit the cover?", "What is the excess?"]:
     galtea.test_cases.create(
         dataset_id=dataset.id,
-        input={"user_message": question, "content": [lease.model_dump(by_alias=True)]},
+        input=question,
+        input_file_paths=[lease],
     )
 # @end upload_input_file
 

@@ -63,7 +63,8 @@ for question in ["Send me the lease again", "And a copy for my records"]:
     galtea.traces.create(
         session_id=session.id,
         input=question,
-        output={"assistant_message": "Attached.", "content": [lease.model_dump(by_alias=True)]},
+        output="Attached.",
+        output_file_paths=[lease],
     )
 # @end upload_output_file
 

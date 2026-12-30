@@ -22,6 +22,22 @@ A specification now has an `origin`: `HUMAN` when a person wrote it, `AI_GENERAT
 
 `galtea products generate-config` and `galtea products regenerate-config` now send local documents. Write each file as `@path`, for example `galtea products regenerate-config YOUR_PRODUCT_ID 'productSpecs: [@spec.md]'`. Before, both commands failed before they sent anything.
 
+## Export a Dataset with Its Files and Upload It Again
+
+When test cases have files, their CSV export now names the files of each input in an [`input_file_paths`](/concepts/product/dataset/test-case#file-inputs) column, the last one of the file, and the `input` cell no longer holds the Galtea files. Upload that CSV as a new dataset of the same organization, with the SDK, the API or the dashboard, and its files come with it. An upload that has a missing field or a wrong file reference now answers an error that names the row.
+
+## Attach Files Beside an Input or an Output
+
+You can now send the files of a test case, a trace or a span in [`inputAttachments` and `outputAttachments`](/concepts/product/version/session/content-parts#attach-files-beside-the-value), next to the input and the output, so the value holds only your text and your own data. On an update of a test case or a trace, the list alone replaces the files and keeps the text, and an empty list removes them. The API and the CLI take both lists, the SDK also accepts an `AttachedFile` in `input_file_paths` and `output_file_paths`, and files inside `content` still work. A trace made from a test case now keeps the names of its files.
+
+## See the Files of a Span, and Export File Names
+
+An expanded span now shows its files as rows that you can open and download, in place of the address of each file. A trace, a span and a test case also show input and output files that only their [`attachments`](/concepts/product/version/session/content-parts#list-the-files-of-a-record) list names, when the list gives them a place that no other file of yours holds. The CSV export of the evaluations table names the files in two new columns, **Input files** right after **Input** and **Output files** right after **Output**, so the columns after **Input** move to the right.
+
+## List the Files of a Test Case, Trace or Span
+
+A read of a test case, a trace or a span now answers an [`attachments`](/concepts/product/version/session/content-parts#list-the-files-of-a-record) list of the files that Galtea stores for it, including the inline media that Galtea copied out of a trace or a span. A read of one record also gives temporary download links, for up to 100 files. The list is in the API, in the SDK as `.attachments` and in the CLI JSON output.
+
 </Update>
 
 <Update label="5.34.0" description="2026-12-30">
