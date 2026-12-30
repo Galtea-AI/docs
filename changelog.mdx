@@ -38,6 +38,14 @@ An expanded span now shows its files as rows that you can open and download, in 
 
 A read of a test case, a trace or a span now answers an [`attachments`](/concepts/product/version/session/content-parts#list-the-files-of-a-record) list of the files that Galtea stores for it, including the inline media that Galtea copied out of a trace or a span. A read of one record also gives temporary download links, for up to 100 files. The list is in the API, in the SDK as `.attachments` and in the CLI JSON output.
 
+## Filter and sort revisions by their metric
+
+`GET /v2/revisions` (`galtea revisions list`) now filters by the metric's `name`, `description`, `tags`, `sources` and `userGroupIds`, by who maintains it (`includeOwnEntities`, `includeDefaultEntities`), and by the revision's creation date (`fromCreatedAt`, `toCreatedAt`) and analytics exclusion (`includeExcludedFromAnalytics`), and can leave out revisions being optimized (`includeBeingOptimized`). They narrow a list that `metricId`, `ids`, `productIds`, `organizationIds` or `specificationIds` selects. The list also sorts by more fields than `createdAt`, such as `name` and `legacyAt`.
+
+In the dashboard, a finished optimization attempt that nobody selected now shows **Legacy** in every list, as Revision History already did. It showed **Discarded** in the metric tab of a specification or user group, also when the attempt had only found no better prompt.
+
+In the dashboard, name search in the metric tab of a specification or user group, in the metric list with legacy revisions, in **Link existing metrics** and in the metric pickers now matches the metric's name only. Before, when no metric name contained the text, it also found a revision by its own name, such as "stricter rubric".
+
 </Update>
 
 <Update label="5.34.0" description="2026-12-30">
